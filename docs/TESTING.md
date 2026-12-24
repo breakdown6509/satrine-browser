@@ -2672,6 +2672,123 @@ bookmarks bar that shows the bookmarks that do not fit.
   default dark theme were not checked for the arrow; middle-click in the native menu (Windows
   native menus only report Ctrl/Shift/Alt modifiers; chips still support middle-click).
 
+## 1au. Satine search: SQLite index, synonyms, better ranking and index health panel (December 24, 2026)
+
+Start of 1.6.0 Phase 2 session 2. The user asked to improve Satine search: move the index from JSON
+to a database, add synonyms and better ranking, and add an index health panel to the dashboard.
+
+- **Storage moved from JSON to SQLite:** new `lib/search/storage.js` (`PageDatabase`) uses Node's
+  built-in `node:sqlite` (`DatabaseSync`; works in Node 24 and in Electron 45, which ships Node
+  24.24; no new npm package, no WASM). `index.sqlite` has a `pages` table (columns for url, title,
+  host, content hash, dates, word count, file type, category, language, spam count and `data` for
+  the full document JSON, with indexes on host, hash, crawled time and category) and a `meta` table
+  (schema version 2, created and saved time, `legacy_import_done`). Pages are written one
+  transaction at a time when they are indexed, changed, removed or cleared; `_savePages()`
+  (whole-file JSON rewrite) is gone. `SearchEngine` opens the database synchronously on start,
+  reads all pages, keeps the in-memory inverted index as before, and has `close()` (called by the
+  app quit handler and by the test cleanup). Backup copy `index.sqlite.bak` is made before the
+  first change of a filled database in a session. A damaged file is kept as
+  `index.sqlite.corrupt-<time>`, the backup is restored and `recoveredFromBackup` is set; a corrupt
+  backup gives a fresh database and an error in the health panel. `storageBytes()` counts
+  `index.sqlite`, `index.sqlite.bak` and `state.json`.
+- **Old JSON import (hardened after audit):** runs only on a first-run database (or a retry after
+  a failed import), guarded by the `meta` flag `legacy_import_done`, so a stray `pages.json` can
+  never bring cleared pages back. Valid pages are imported in one transaction and only then is
+  `pages.json` renamed `pages.json.migrated`; if the import fails, `pages.json` is kept and
+  `lastError` says so. A damaged `pages.json` falls back to `pages.json.bak` (damaged file copied
+  to `pages.json.corrupt-<time>`, `recoveredFromBackup` set, note shown in the health panel); a
+  damaged file with no usable backup is kept as `pages.json.corrupt-<time>` and the index starts
+  empty. `pages.json.bak` is never changed.
+- **Database open (hardened after audit):** the SQLite driver is loaded before any file is
+  touched. If `node:sqlite` is missing, `open()` returns false with `driverMissing`, no copy is
+  made and `index.sqlite` stays in place; the health panel shows Problem found with the reason,
+  Recovery is a failed check and `_dbWrite` records "not saved" in `lastError`. The app and the
+  unit tests close engines through `close()`, so Windows file handles do not block temp folder
+  cleanup.
+- **Synonyms:** new `lib/search/synonyms.js`: 32 groups with 84 words, both directions, no stop
+  words, each word in one group only (for example car → automobile, vehicle; cheap → affordable,
+  inexpensive, budget; fast → quick, rapid, speedy; fix → repair, mend; moon → satellite).
+  `_synonymWords` looks up a typed word as written and as its stem, so word forms work (buying →
+  buy → purchase; bikes → bike → bicycle). `_scoreSub` searches synonym stems with weight 0.45
+  (typed words stay at 1), `_termKnown` accepts a known synonym so typo correction does not
+  change a valid related word, results get `synonymsUsed`, and each result explanation says
+  "Found with related words: car → automobile". A page that already contains the typed word gets
+  no related-words line and no synonym bonus for that word (truthful explanations).
+- **Better ranking:** `rank.js` `TextIndex.search(stems, weights)` supports weighted stems and has
+  `postingCount()` for the health panel. Ranking additions in `_scoreSub`: coverage is
+  2.2 × share + 0.4 when all typed words match; synonym matches add up to 1.0; title and heading
+  matches add 0.55 and 0.25 × share; the 40 best candidates get a word-closeness bonus from the
+  smallest window of stems that holds all typed words in title, headings, description and the
+  first 6000 characters of text (window 24 words, up to 0.9 for adjacent words). New explanation
+  lines: related words, title matches, words close together. `RANKING_SIGNALS` lists 11 signals
+  now. `spamSignals` no longer marks metadata-only documents (PDF/Office) as "very little text"
+  because their text is not extracted by design.
+- **Index health panel:** the status rules and wording moved to the pure builder
+  `lib/search/health.js` (`buildHealth(input)`, no disk or crawler access, tested directly).
+  `SearchEngine.indexHealth()` collects the numbers, caches only the integrity check (full
+  `PRAGMA integrity_check` when idle and the index changed, fast `PRAGMA quick_check` at most
+  every 10 s while a crawl runs) and calls the builder; counts, queue, discovered URLs and crawler
+  state are fresh on every call. Statuses: `healthy` (Healthy: database open, integrity ok, rows
+  read, no recovery needed), `attention` (Needs attention: recovered from backup or unreadable
+  rows), `empty` (Empty index), `unhealthy` (Problem found: database not open or integrity
+  failed). Spam signals and pages due for a recrawl are advisory: the row shows Check but the
+  headline stays Healthy; a missing backup copy is OK until the next change to a filled index.
+  12 checks: Database file, Database integrity, Indexed pages, Stored rows, Search terms,
+  Vocabulary, Synonym groups, Spam signals, Pages due for a fresh crawl, Backup copy, Recovery,
+  Crawler. `status()` includes `health` and `database`. Dashboard (`app/renderer.js`,
+  `app/styles.css`): the panel sits under the Dashboard tiles (status pill, pages/database/size/
+  time line, rows with dot, label, OK/Check/Problem badge and detail, `role="region"` with label
+  "Index health"; no live region because the 0.9 s poll redraws it), the Ranking signals card is
+  separate, the recovered-from-backup warning names `index.sqlite.bak`, the test result meta
+  shows related words, and light-theme color rules were added for the health badges.
+- **Unit tests:** `npm run test:unit` 148 of 148, exit 0. `test/search-engine.test.mjs` now 21
+  tests: the persistence test inspects `index.sqlite` with `DatabaseSync` (tables, rows,
+  schema_version, columns, stored JSON without internal fields), reload, health checks and
+  backup/corrupt-file recovery; old JSON import and `.migrated` rename; a corrupt `pages.json`
+  with a valid `pages.json.bak`; a stray `pages.json` after Clear index; a missing `node:sqlite`
+  (stubbed `Module._load`) leaving the database file untouched and health reporting Problem found;
+  the synonym list (unique words, no stop words, both directions, 84 words); synonym ranking,
+  word closeness, title match boost, health checks, counts and database row match; pure
+  `buildHealth()` status rules (advisory spam/due notes, missing backup OK, single fresh page
+  Healthy, unreadable rows and recovery → Needs attention, failed integrity or closed database →
+  Problem found, empty index); word forms (buying → purchase), truthful related-words lines, and
+  fresh health after `addSeeds`. All engines are closed in `test.after` before temp folders are
+  removed.
+- **Satine E2E:** `npm run test:satine` 9 of 9 steps, exit 0. New checks: empty dashboard shows the
+  Index health panel with status `empty`, "SQLite database index.sqlite", `PRAGMA integrity_check:
+  ok`, synonym groups and "for example car → automobile"; after the crawl the panel shows status
+  `healthy` (the short test page's spam note shows a CHECK badge on the spam row only) with real
+  page/term counts, `index.sqlite.bak exists` and the backup check OK; the dashboard test search
+  for `satellite` shows "related words: satellite → moon", finds the moon pages and explains the
+  synonym; before restart the test reads `index.sqlite` directly (row count equals indexed pages,
+  no `pages.json`) and checks `index.sqlite.bak`; after restart status reports SQLite, intact
+  health, `healthy` and real counts; after Clear index the `pages` table has 0 rows, the backup
+  stays and the health panel shows `empty`.
+- **Benchmark (real, this release):** 500 synthetic pages × ~255 words, one SQLite write per page:
+  build 2.44 s (~5 ms per page), `index.sqlite` 2,166,784 bytes = 2.07 MB in the panel's binary
+  units (about 4.2 KB per page), `.bak` 36 KB, search average 5.74 ms over 60 searches (12 query
+  shapes × 5 rounds), worst 47.7 ms, `PRAGMA integrity_check` 3 ms, health `healthy`. Docs:
+  `docs/SEARCH_ENGINE.md` sections 1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 15, 16, 17 updated.
+- **Audit note:** one audit pass; fixed the upgrade/data-safety gaps (missing SQLite driver no
+  longer copies/removes the database; old JSON import uses `.bak`, runs only on a first-run or
+  retried import, keeps the source on a failed import; stray JSON cannot undo Clear index;
+  closed-database writes report "not saved"; migration/health/queue probes now have tests), the
+  health semantics gaps (spam/due notes stay advisory, missing first backup is OK, counts and
+  queue refresh on every call, integrity cache separated), and the quality points (pure
+  `health.js` builder, word-form synonyms, truthful related-words lines, `close()` wired into app
+  exit and test cleanup, light-theme badge colors, `role="region"`, benchmark units).
+- **Visual check:** screenshots of the real dev app modal: empty index health panel (pill
+  "Empty index", 12 checks, "CHECK" badge on Indexed pages), crawled healthy panel (pill
+  "Healthy", real counts, "index.sqlite.bak exists"), and the `satellite` test search showing
+  "related words: satellite → moon" in the result meta and in each explanation. Layout is one row
+  per check with aligned badges; nothing overlaps.
+- **Not checked:** a real screen reader reading the panel (region label and text are in the DOM);
+  the light-theme badge colors were added from the theme palette but not viewed on screen; power
+  cut during a database write (SQLite transactions protect against app crashes; not tested by
+  killing the process mid-write); indexes larger than the 500-page synthetic benchmark; Node 22 on
+  the GitHub Actions runner (local runs use Node 24.22 and Electron 45 Node 24.24; the Actions run
+  for the pushed commit is checked after the push).
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

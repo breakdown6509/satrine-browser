@@ -13,6 +13,7 @@ import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
 const { _electron: electron } = require('playwright-core');
+const { DatabaseSync } = require('node:sqlite');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -221,6 +222,24 @@ async function run() {
     assert.equal(await page.locator('#modal-root .sa-page').count(), 0, 'no fake page rows are shown');
     assert.match(info.text, /never bypasses logins, paywalls or CAPTCHAs/i);
     assert.equal(hits.get('/'), undefined, 'opening the dashboard does not crawl anything by itself');
+    // Index health panel: real database checks, empty state, synonym list.
+    const healthPanel = page.locator('#modal-root .sa-health');
+    assert.equal(await healthPanel.count(), 1, 'the dashboard has an Index health panel');
+    assert.equal(await healthPanel.getAttribute('data-health-status'), 'empty', 'a clean profile has an empty index');
+    const health0 = await healthPanel.innerText();
+    assert.match(health0, /Empty index/);
+    assert.match(health0, /Database file/);
+    assert.match(health0, /SQLite database index\.sqlite/);
+    assert.match(health0, /PRAGMA integrity_check: ok/);
+    assert.match(health0, /All stored rows loaded without errors/);
+    assert.match(health0, /Synonym groups/);
+    assert.match(health0, /for example car → automobile/);
+    const stHealth0 = await satineStatus();
+    assert.equal(stHealth0.database.engine, 'sqlite');
+    assert.equal(stHealth0.health.status, 'empty');
+    assert.equal(stHealth0.health.ok, true);
+    assert.equal(stHealth0.health.database.integrity, 'ok');
+    assert.ok(stHealth0.health.counts.synonymGroups >= 25 && stHealth0.health.counts.synonymWords > 60);
   });
 
   await step('Crawl: a real local website is fetched, robots.txt is obeyed and the pages are indexed', async () => {
@@ -257,6 +276,40 @@ async function run() {
     assert.ok(pageRows.some((t) => t.includes('Saturn Guide for Stargazers')), 'the guide is in the indexed pages list');
     assert.ok(st.history.some((h) => h.url === `${BASE}/private/secret` && h.status === 'skipped'), 'crawl history records the robots.txt skip');
     assert.ok(st.history.every((h) => h.status !== 'indexed' || !String(h.url).includes('/private/')), 'history never reports a private page as indexed');
+    // Index health panel after the crawl: Healthy with real checks, counts, SQLite database
+    // and a backup copy. A very short test page can carry a spam signal ("very little text"):
+    // that row shows Check, but content notes do not change the Healthy headline.
+    await waitFor(async () => (await page.locator('#modal-root .sa-health').getAttribute('data-health-status')) === 'healthy', 'index health becomes healthy after the crawl', 8000, 250);
+    const healthText = await page.locator('#modal-root .sa-health').innerText();
+    const stHealth = st.health;
+    assert.equal(stHealth.ok, true);
+    assert.equal(stHealth.status, 'healthy');
+    assert.equal(stHealth.label, 'Healthy');
+    assert.match(healthText, /Healthy/);
+    assert.match(healthText, /SQLite database index\.sqlite/);
+    assert.match(healthText, /PRAGMA integrity_check: ok/);
+    assert.match(healthText, new RegExp(`${indexedCount} page\\(s\\) in the database`));
+    assert.match(healthText, /index\.sqlite\.bak exists/);
+    assert.match(healthText, /No indexed page is due for a recrawl/);
+    assert.match(healthText, /All stored rows loaded without errors/);
+    assert.equal(stHealth.checks.find((c) => c.id === 'integrity').status, 'ok');
+    assert.equal(stHealth.checks.find((c) => c.id === 'backup').status, 'ok');
+    const spamCheck = stHealth.checks.find((c) => c.id === 'spam');
+    if (stHealth.counts.spamFlagged > 0) {
+      assert.equal(spamCheck.status, 'warn');
+      assert.match(spamCheck.detail, /\d+ page\(s\) carry spam signals and rank lower/);
+      assert.equal(await page.locator('#modal-root .sa-health-row[data-check="spam"] .sa-health-badge').innerText(), 'CHECK');
+    } else {
+      assert.equal(spamCheck.status, 'ok');
+    }
+    assert.equal(stHealth.database.engine, 'sqlite');
+    assert.equal(stHealth.database.file, 'index.sqlite');
+    assert.equal(stHealth.database.integrity, 'ok');
+    assert.equal(stHealth.database.backupExists, true);
+    assert.equal(stHealth.counts.pages, indexedCount);
+    assert.ok(stHealth.counts.terms > 20 && stHealth.counts.postings >= stHealth.counts.terms, 'the health panel counts the real inverted index');
+    assert.ok(stHealth.counts.synonymGroups >= 25);
+    assert.equal(st.database.engine, 'sqlite');
   });
 
   await step('Dashboard test search: ranking, highlights, explanations, typo correction, filters and suggestions', async () => {
@@ -276,6 +329,14 @@ async function run() {
     await waitFor(async () => /spelled as/.test(await dash().locator('.sa-test-meta').innerText()), 'typo correction is shown', 8000, 150);
     assert.match(await dash().locator('.sa-test-meta').innerText(), /spelled as “python guide”/);
     assert.equal(await dash().locator('.sa-hit').first().locator('.sa-hit-title').innerText(), 'Saturn Guide for Stargazers');
+    // Synonyms: "satellite" also finds the indexed pages that say "moon", and the dashboard says so.
+    await page.fill('#sa-test-q', 'satellite');
+    await page.click('#modal-root [data-action="satine-test"]');
+    await waitFor(async () => /related words/.test(await dash().locator('.sa-test-meta').innerText()), 'synonyms are shown in the test result', 8000, 150);
+    assert.match(await dash().locator('.sa-test-meta').innerText(), /satellite → moon/);
+    const synTitles = await dash().locator('.sa-hit-title').allInnerTexts();
+    assert.ok(synTitles.some((t) => t.includes('Saturn Guide for Stargazers') || t.includes('Telescope News')), 'a synonym finds the pages about the moon');
+    assert.match(await dash().locator('.sa-hit-why').first().innerText(), /related words/i, 'the result explains the synonym');
     // File type operator.
     await page.fill('#sa-test-q', 'filetype:pdf manual');
     await page.click('#modal-root [data-action="satine-test"]');
@@ -391,11 +452,19 @@ async function run() {
     await sleep(400);
     await app.close();
     await sleep(900);
-    const pagesFile = path.join(USER_DATA, 'search', 'pages.json');
-    assert.equal(fs.existsSync(pagesFile), true, 'pages.json exists in the user data folder');
-    const diskPages = JSON.parse(fs.readFileSync(pagesFile, 'utf8'));
-    const stored = Array.isArray(diskPages) ? diskPages : (diskPages.pages || diskPages.docs || []);
-    assert.equal(stored.length, indexedCount, 'every indexed page is on disk');
+    const dbFile = path.join(USER_DATA, 'search', 'index.sqlite');
+    assert.equal(fs.existsSync(dbFile), true, 'the SQLite index database exists in the user data folder');
+    assert.equal(fs.existsSync(path.join(USER_DATA, 'search', 'pages.json')), false, 'new indexes are not stored in pages.json');
+    assert.equal(fs.existsSync(`${dbFile}.bak`), true, 'a backup copy of the index database exists');
+    const diskDb = new DatabaseSync(dbFile);
+    const stored = diskDb.prepare('SELECT COUNT(*) AS n FROM pages').get();
+    const dbTables = diskDb.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name);
+    const storedDocs = diskDb.prepare('SELECT data FROM pages').all().map((r) => JSON.parse(r.data));
+    diskDb.close();
+    assert.equal(Number(stored.n), indexedCount, 'every indexed page is in the SQLite database');
+    assert.ok(dbTables.includes('pages') && dbTables.includes('meta'), 'the database has pages and meta tables');
+    assert.ok(storedDocs.some((d) => String(d.url).endsWith('/guide')), 'the guide page is stored as a database row');
+    assert.equal(fs.existsSync(path.join(USER_DATA, 'search', 'pages.json')), false);
     const stateFile = JSON.parse(fs.readFileSync(path.join(USER_DATA, 'search', 'state.json'), 'utf8'));
     assert.equal(stateFile.config.defaultDelayMs, 50, 'crawl limits are saved');
     await launch();
@@ -405,6 +474,12 @@ async function run() {
     assert.equal(st.indexed, indexedCount, 'indexed pages survive a restart');
     assert.equal(st.config.defaultDelayMs, 50);
     assert.equal(st.running, false);
+    assert.equal(st.database.engine, 'sqlite');
+    assert.equal(st.health.database.integrity, 'ok');
+    assert.equal(st.health.ok, true);
+    assert.equal(st.health.status, 'healthy');
+    assert.ok(st.health.counts.pages === indexedCount && st.health.counts.terms > 0);
+    assert.equal(fs.existsSync(path.join(USER_DATA, 'search', 'pages.json')), false, 'no pages.json is created on a restart');
     await page.evaluate(() => window.satrine.go('satine://search/?q=saturn%20rings%20guide', { newTab: true }));
     await waitTab('q=saturn%20rings%20guide');
     const info = await satinePageEval('q=saturn%20rings%20guide', PAGE_INFO);
@@ -420,11 +495,14 @@ async function run() {
     assert.ok(dialogs.some((m) => /Clear the whole Satine index/.test(m)), 'clearing asked for confirmation first');
     await waitFor(async () => /No pages are indexed yet/.test((await modalInfo()).text), 'dashboard shows the empty state', 8000, 250);
     assert.equal(await page.locator('#modal-root .sa-page').count(), 0);
+    await waitFor(async () => (await page.locator('#modal-root .sa-health').getAttribute('data-health-status')) === 'empty', 'index health shows the empty state after clearing', 8000, 250);
+    assert.match(await page.locator('#modal-root .sa-health').innerText(), /Empty index/);
     await page.evaluate(() => window.SatrineUI.closeModal());
     await waitFor(modalHidden, 'dashboard closed', 5000);
-    const dir = fs.readFileSync(path.join(USER_DATA, 'search', 'pages.json'), 'utf8');
-    const diskPages = JSON.parse(dir);
-    assert.equal((Array.isArray(diskPages) ? diskPages : (diskPages.pages || diskPages.docs || [])).length, 0, 'cleared pages are removed from disk');
+    const clearedDb = new DatabaseSync(path.join(USER_DATA, 'search', 'index.sqlite'));
+    assert.equal(Number(clearedDb.prepare('SELECT COUNT(*) AS n FROM pages').get().n), 0, 'cleared pages are removed from the database');
+    clearedDb.close();
+    assert.equal(fs.existsSync(`${path.join(USER_DATA, 'search', 'index.sqlite')}.bak`), true, 'the backup copy stays after clearing');
     // The built-in directory still works without the crawled index.
     await page.evaluate(() => window.satrine.go('satine://search/?q=tor%20check', { newTab: true }));
     await waitTab('q=tor%20check');

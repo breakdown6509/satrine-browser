@@ -39,7 +39,7 @@ available; portable, standalone and zip files for 1.6.0 are not built yet.
 ```bash
 npm install    # installs Electron and downloads + checks Tor and the Free VPN engine
 npm start      # opens Satrine from source
-npm test       # 142 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
+npm test       # 148 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
 npm run dist       # builds dist/Install Satrine.exe
 npm run dist:signed    # same, with code signing (needs CSC_LINK and CSC_KEY_PASSWORD)
 npm run verify:signature # checks the Authenticode signatures of the built files
@@ -68,7 +68,10 @@ missing at start, the app runs the same checked setup again.
   Me cookie controls.
 - **Search:** **Satine**, Satrine's own search engine with its own small index, bookmarks and
   history, is the default. DuckDuckGo, Google, Bing, Yahoo, Brave Search, Startpage and Ecosia can
-  be picked in Settings.
+  be picked in Settings. Important: the Satine page index is a local SQLite database
+  (`index.sqlite`); an old `pages.json` index is imported once. A built-in synonym list widens
+  searches (for example car → automobile), ranking boosts pages where your words are close
+  together or in the title, and the Satine dashboard has an **Index health** panel.
 - **Satrine AI:** a free side panel with no API key. It explains or summarizes the current page,
   has a local fallback, and **Simple Help** answers common questions offline.
 - **Torrents:** a built-in downloader with legal sources. Torrents are blocked while the Tor
@@ -168,11 +171,12 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
   app icon. **Code signing:** `npm run dist:signed` signs the build with `CSC_LINK` and
   `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and then checks the signatures. How to get a
   certificate and where to put it: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
-- **Tests:** `npm test` runs 142 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
-  Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar,
-  `npm run test:phase1` runs 22 checks of tab search, vertical tabs and the restore bar,
-  `npm run test:bookmark-overflow` runs 26 checks of the bookmarks bar arrow and menu, and
-  `npm run test:update` runs 26 checks of the GitHub releases update check.
+- **Tests:** `npm test` runs 148 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
+  Quick Shortcuts steps. `npm run test:satine` runs 9 steps of the Satine dashboard, crawl,
+  index health panel, synonyms, search and restart. `npm run test:google-signin` runs 21 checks
+  of the Google sign-in bar, `npm run test:phase1` runs 22 checks of tab search, vertical tabs and
+  the restore bar, `npm run test:bookmark-overflow` runs 26 checks of the bookmarks bar arrow and
+  menu, and `npm run test:update` runs 26 checks of the GitHub releases update check.
 - **Updates:** Satrine 1.6.0 and newer read the public GitHub releases of
   `breakdown6509/satrine-browser`. Check for updates in Settings downloads and starts the
   installer at once when a newer release is uploaded. `npm run publish:update` uploads the

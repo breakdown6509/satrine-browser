@@ -1447,3 +1447,41 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   handler used instead; the menu is the standard Electron native menu used by the tab menu);
   themes other than light and the default dark theme were not checked for the arrow; middle-click
   in the native menu.
+
+## 42. Satine search: SQLite index, synonyms, better ranking and index health panel (December 24, 2026)
+
+- **Request:** improve Satine search: move the index from JSON to a database, add synonyms and
+  better ranking, and add an index health panel to the dashboard.
+- **Implementation:** new `lib/search/storage.js` (`PageDatabase` on Node's built-in `node:sqlite`:
+  `pages` and `meta` tables, per-page transactions, driver loaded before any file is touched,
+  backup before first change, integrity check, corrupt-file recovery, backup restore, bulk import
+  with `legacy_import_done` flag); new `lib/search/synonyms.js` (32 groups, 84 words, both
+  directions, word forms through the stemmer); new `lib/search/health.js` (pure `buildHealth()`
+  with 12 checks, advisory spam/due notes, status rules, `fmtBytes`); `lib/search/rank.js` weighted
+  BM25 search, `postingCount()`, metadata-only spam fix; `lib/search/engine.js` SQLite
+  load/save/clear, `pages.json` first-run import with `.bak` fallback and `.migrated` rename,
+  `close()`, synonym expansion with `synonymsUsed`, truthful related-words lines,
+  coverage/title/heading/synonym/word-closeness boosts and explanation lines, cached integrity
+  check, fresh `indexHealth()` with `status().health`/`database`; `main.js` closes the engine and
+  database on quit; `app/renderer.js` Index health panel (`role="region"`), Ranking signals card,
+  related-words meta, recovered warning text; `app/styles.css` health panel styles with light-theme
+  badge colors; tests (unit 148 total, `test/search-engine.test.mjs` 21, updated
+  `test/satine-e2e.mjs` 9 steps with health panel, synonym search and direct SQLite checks; engines
+  closed in test cleanup); `docs/SEARCH_ENGINE.md`, README, CHANGELOG, docs/TESTING.md section 1au.
+- **Audit:** one audit pass; fixed the upgrade and data-safety gaps (missing `node:sqlite` leaves
+  the database untouched and health says Problem found; old JSON import falls back to
+  `pages.json.bak`, only runs on a first-run/retried import, and renames only after a successful
+  import; a stray `pages.json` cannot restore cleared pages; closed-database writes report "not
+  saved"; driver-missing, corrupt-JSON-with-backup, stray-JSON and failed-import paths have unit
+  tests), health semantics (spam and recrawl-due are advisory notes; a missing first backup is
+  OK; queue/seen/running are never stale; integrity cached separately), ranking notes (word forms
+  work, related-words lines only when the typed word is absent), quality (`close()` used on app
+  exit and in tests, pure `health.js`, light-theme colors, benchmark units corrected to 2.07 MB /
+  4.2 KB per page, stale "JSON + memory" wording fixed).
+- **Checks:** unit 148 of 148; search engine tests 21 of 21; `npm run test:satine` 9 of 9 steps;
+  benchmark 500 synthetic pages (2.44 s build, 2,166,784 byte database = 2.07 MB, 5.74 ms average
+  search, 3 ms integrity check); screenshots of the dashboard (empty panel, healthy panel, synonym
+  result); `node --check` on changed JS; GitHub Actions Unit tests for the pushed commit.
+- **Not checked:** real screen reader output, the light-theme panel colors on screen, a power cut
+  during a database write, indexes larger than the 500-page synthetic benchmark, and Node 22 vs
+  Node 24 behaviour of `node:sqlite` beyond the GitHub Actions unit run.

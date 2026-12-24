@@ -8500,7 +8500,7 @@ if (gotLock) {
       if (vpnManager) vpnManager.shutdown();
     } catch (_) { /* ignore */ }
     try { if (advanced) advanced.shutdown(); } catch (_) { /* ignore */ }
-    try { if (satineEngine) { satineEngine.stop(); satineEngine.schedulerStop(); } } catch (_) { /* ignore */ }
+    try { if (satineEngine) satineEngine.close(); } catch (_) { /* ignore */ }
     log('Satrine exited.');
   });
 }

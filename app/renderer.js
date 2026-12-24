@@ -5155,7 +5155,31 @@
         <div class="sa-stats">${stats.map(([label, value]) => `<div class="sa-stat"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('')}</div>
         ${workers.length ? `<p class="sa-workers">Workers: ${workers.map((w) => `#${esc(String(w.id))} ${esc(String(w.state || 'idle'))}${w.url ? ` (${esc(String(w.url))})` : ''}`).join(' · ')}</p>` : ''}
         ${st.lastError ? `<div class="sa-warn">Last crawl error: ${esc(String(st.lastError))}</div>` : ''}
-        ${st.recoveredFromBackup ? '<div class="sa-warn">The page file was damaged. Satine restored the index from the backup copy (pages.json.bak).</div>' : ''}`;
+        ${st.recoveredFromBackup ? '<div class="sa-warn">The index database was damaged. Satine restored the index from the backup copy (index.sqlite.bak).</div>' : ''}`;
+
+      const health = st.health || null;
+      if (health && Array.isArray(health.checks)) {
+        const badgeText = { ok: 'OK', warn: 'Check', bad: 'Problem' };
+        const dbInfo = health.database || {};
+        const dbKind = dbInfo.engine === 'sqlite' ? 'SQLite database' : 'Database';
+        const healthPages = health.counts && health.counts.pages != null ? health.counts.pages : st.indexed;
+        inner += `<div class="feature-group-title">Index health</div>
+          <div class="sa-card sa-health" role="region" aria-label="Index health" data-health-status="${esc(String(health.status || ''))}">
+            <div class="sa-health-head">
+              <span class="sa-health-pill ${esc(String(health.status || ''))}">${esc(String(health.label || 'Index health'))}</span>
+              <span class="sa-health-sum">${esc(String(healthPages))} page(s) · ${esc(dbKind)} ${esc(String(dbInfo.file || 'index.sqlite'))}${dbInfo.bytes ? ` (${esc(fmtBytes(dbInfo.bytes))})` : ''} · checked ${esc(fmtTime(health.generatedAt))} in ${esc(String(health.tookMs == null ? 0 : health.tookMs))} ms</span>
+            </div>
+            <div class="sa-health-list">${health.checks.map((c) => `<div class="sa-health-row" data-check="${esc(String(c.id || ''))}">
+              <span class="sa-health-dot ${esc(String(c.status || 'ok'))}" aria-hidden="true"></span>
+              <span class="sa-health-label">${esc(String(c.label || ''))}</span>
+              <span class="sa-health-badge ${esc(String(c.status || 'ok'))}">${esc(badgeText[c.status] || 'OK')}</span>
+              <span class="sa-health-detail">${esc(String(c.detail || ''))}</span>
+            </div>`).join('')}</div>
+          </div>`;
+      } else {
+        inner += `<div class="feature-group-title">Index health</div>
+          <div class="sa-card"><p class="pw-note">The engine did not report index health yet. Click Refresh.</p></div>`;
+      }
 
       inner += `<div class="feature-group-title">Crawler</div>
         <div class="sa-card">
@@ -5186,7 +5210,7 @@
         testHtml += `<div class="sa-suggest"><span>Suggestions:</span>${satineState.suggestions.map((s) => `<button type="button" class="sa-sug" data-action="satine-suggest" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
       }
       if (tr) {
-        testHtml += `<div class="sa-test-res"><div class="sa-test-meta">${esc(String(tr.total))} result(s) in ${esc(String(tr.tookMs))} ms · ${esc(String(tr.indexedPages))} indexed page(s) searched${tr.didYouMean ? ` · spelled as “${esc(tr.didYouMean)}”` : ''}</div>`;
+        testHtml += `<div class="sa-test-res"><div class="sa-test-meta">${esc(String(tr.total))} result(s) in ${esc(String(tr.tookMs))} ms · ${esc(String(tr.indexedPages))} indexed page(s) searched${tr.didYouMean ? ` · spelled as “${esc(tr.didYouMean)}”` : ''}${Array.isArray(tr.synonymsUsed) && tr.synonymsUsed.length ? ` · related words: ${esc(tr.synonymsUsed.join(', '))}` : ''}</div>`;
         const hits = Array.isArray(tr.results) ? tr.results : [];
         if (!hits.length) testHtml += `<p class="pw-note">${tr.empty ? 'Type a query first.' : 'No indexed page matched this query. Crawl a website that has these words, or try fewer words. Only pages stored in the Satine index are searched here.'}</p>`;
         for (const r of hits) {
@@ -5224,10 +5248,10 @@
 
       const q = st.quality || {};
       const signals = Array.isArray(st.rankingSignals) ? st.rankingSignals : [];
-      inner += `<div class="feature-group-title">Ranking signals and index health</div>
+      inner += `<div class="feature-group-title">Ranking signals</div>
         <div class="sa-card">
           <ul class="sa-list">${signals.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
-          <p class="pw-note">Index health: vocabulary ${esc(String(q.vocabulary || 0))} words · average ${esc(String(q.avgWords || 0))} words per page · ${esc(String(q.spamFlagged || 0))} page(s) with spam signals · ${esc(String(q.adults || 0))} adult page(s) hidden by SafeSearch · ${esc(String(q.metadataOnly || 0))} metadata-only document(s) · ${esc(String(q.duplicates || 0))} duplicate(s) skipped.</p>
+          <p class="pw-note">Index counts: average ${esc(String(q.avgWords || 0))} words per page · ${esc(String(q.spamFlagged || 0))} page(s) with spam signals · ${esc(String(q.adults || 0))} adult page(s) hidden by SafeSearch · ${esc(String(q.metadataOnly || 0))} metadata-only document(s) · ${esc(String(q.duplicates || 0))} duplicate(s) skipped · ${esc(String(q.terms || 0))} search term(s).</p>
         </div>`;
     }
     return `<div class="modal-card wide companion-modal satine-admin-modal">

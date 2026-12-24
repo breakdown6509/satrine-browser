@@ -22,9 +22,23 @@ All versions of Satrine Browser for Windows. The full notes for each version are
   pick one to open it in the current tab, or Ctrl+click it to open a new tab. The bar recalculates
   when bookmarks change or the window resizes, and the arrow hides when every bookmark fits. The
   bar no longer scrolls sideways.
-- Tests: 142 unit tests and `npm run test:phase1` (22 checks); `npm run test:bookmark-overflow`
+- **Satine search improvements:** the page index moved from `pages.json` to a SQLite database
+  (`index.sqlite`, built on Node's own SQLite, no new dependency). An old `pages.json` index is
+  imported once (a damaged `pages.json` falls back to `pages.json.bak`) and kept as
+  `pages.json.migrated`; no new `pages.json` is written. A backup copy (`index.sqlite.bak`) is
+  made before the first change of a filled database, and a damaged database is restored from it.
+  Search uses 32 built-in synonym groups (for example car → automobile), also for word forms like
+  buying → purchase; pages rank higher when your words are close together or in the title and
+  headings, and each result explains these signals. The Satine dashboard has a new **Index
+  health** panel with real checks: database file and integrity, indexed pages, stored rows,
+  search terms, vocabulary, synonym groups, spam signals, pages due for a recrawl, backup copy,
+  recovery and crawler state. Spam signals and pages due for a recrawl show a Check badge without
+  changing the Healthy headline. Metadata-only documents (PDF and Office files) no longer get the
+  "very little text" spam warning.
+- Tests: 148 unit tests and `npm run test:phase1` (22 checks); `npm run test:bookmark-overflow`
   adds 26 checks of the bookmarks bar arrow and menu; `npm run test:update` adds 26 checks of the
-  GitHub releases update check.
+  GitHub releases update check; `npm run test:satine` runs 9 steps of the Satine engine (health
+  panel, synonyms, SQLite storage, restart).
 - **Updates now come from GitHub releases:** Settings → Updates → Check for updates reads the
   public releases of `breakdown6509/satrine-browser` on GitHub. When a newer release with
   `Install-Satrine-<version>.exe` is uploaded, Satrine downloads it, checks its size and

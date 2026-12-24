@@ -1449,6 +1449,9 @@ body[data-theme="light"]:not(.high-contrast) .icon-btn { color: #3f5c7a; }
 body[data-theme="light"]:not(.high-contrast) .icon-btn:hover:not(:disabled) { background: rgba(49, 139, 203, .14); color: #102a43; }
 body[data-theme="light"]:not(.high-contrast) .bm-manage, body[data-theme="light"]:not(.high-contrast) .bm-more { color: #3f5c7a; }
 body[data-theme="light"]:not(.high-contrast) .bm-manage:hover, body[data-theme="light"]:not(.high-contrast) .bm-more:hover, body[data-theme="light"]:not(.high-contrast) .bm-more[aria-expanded="true"] { background: rgba(49, 139, 203, .14); color: #102a43; }
+body[data-theme="light"]:not(.high-contrast) .sa-health-badge.ok { color: #0b6b45; background: rgba(61, 220, 151, .2); border-color: rgba(11, 107, 69, .35); }
+body[data-theme="light"]:not(.high-contrast) .sa-health-badge.warn { color: #7a4a00; background: rgba(255, 170, 70, .22); border-color: rgba(122, 74, 0, .35); }
+body[data-theme="light"]:not(.high-contrast) .sa-health-badge.bad { color: #8f2416; background: rgba(255, 120, 90, .2); border-color: rgba(143, 36, 22, .35); }
 body[data-theme="light"]:not(.high-contrast) #address-form { background: #ffffff; border-color: #c6d1db; }
 body[data-theme="light"]:not(.high-contrast) #address-form:focus-within { border-color: #318bcb; box-shadow: 0 0 0 3px rgba(49, 139, 203, .22); }
 body[data-theme="light"]:not(.high-contrast) #address-input { color: #102a43; }
@@ -1792,6 +1795,27 @@ body[data-theme="light"]:not(.high-contrast) ::-webkit-scrollbar-thumb { backgro
 .sa-hist-badge.bad { color: #ffc0a8; background: rgba(255, 120, 90, .12); border: 1px solid rgba(255, 120, 90, .3); }
 .sa-hist-url { color: var(--nx-ink); overflow-wrap: anywhere; }
 .sa-hist-note { grid-column: 1 / -1; font-size: 11px; opacity: .9; }
+.sa-health-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sa-health-pill { padding: 3px 11px; border-radius: 99px; border: 1px solid var(--nx-line); font-size: 11.8px; font-weight: 700; letter-spacing: .2px; color: var(--nx-ink); }
+.sa-health-pill.healthy { border-color: rgba(61, 220, 151, .45); background: rgba(61, 220, 151, .12); }
+.sa-health-pill.attention { border-color: rgba(255, 170, 70, .5); background: rgba(255, 170, 70, .12); }
+.sa-health-pill.empty { border-color: rgba(0, 207, 255, .4); background: rgba(0, 207, 255, .08); }
+.sa-health-pill.unhealthy { border-color: rgba(255, 120, 90, .5); background: rgba(255, 120, 90, .12); }
+.sa-health-sum { color: var(--nx-muted); font-size: 11.4px; overflow-wrap: anywhere; }
+.sa-health-list { display: flex; flex-direction: column; gap: 5px; }
+.sa-health-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; font-size: 11.8px; line-height: 1.45; padding-top: 5px; border-top: 1px solid var(--nx-line); }
+.sa-health-row:first-child { padding-top: 0; border-top: 0; }
+.sa-health-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; background: var(--nx-muted); }
+.sa-health-dot.ok { background: #3ddc97; }
+.sa-health-dot.warn { background: #ffaa46; }
+.sa-health-dot.bad { background: #ff785a; }
+.sa-health-label { color: var(--nx-ink); font-weight: 650; min-width: 132px; }
+.sa-health-badge { flex: none; border-radius: 99px; padding: 1px 7px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; border: 1px solid var(--nx-line); color: var(--nx-muted); }
+.sa-health-badge.ok { color: #9bf0c8; background: rgba(61, 220, 151, .12); border-color: rgba(61, 220, 151, .3); }
+.sa-health-badge.warn { color: #ffd4a0; background: rgba(255, 170, 70, .12); border-color: rgba(255, 170, 70, .35); }
+.sa-health-badge.bad { color: #ffc0a8; background: rgba(255, 120, 90, .12); border-color: rgba(255, 120, 90, .3); }
+.sa-health-detail { flex: 1 1 220px; color: var(--nx-muted); overflow-wrap: anywhere; }
+@media (max-width: 620px) { .sa-health-label { min-width: 0; } }
 .sa-list { margin: 0; padding-left: 18px; color: var(--nx-ink); font-size: 12px; line-height: 1.55; }
 @media (max-width: 620px) { .sa-hist-row { grid-template-columns: 1fr; } .sa-hist-badge { justify-self: start; } }
 .qs-chosen div span { color: var(--nx-muted); font-size: 12px; overflow-wrap: anywhere; }

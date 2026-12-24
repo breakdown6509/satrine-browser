@@ -15,7 +15,11 @@ const U = require('../lib/search/urls.js');
 const R = require('../lib/search/robots.js');
 const H = require('../lib/search/html.js');
 const Q = require('../lib/search/query.js');
-const { SearchEngine } = require('../lib/search/engine.js');
+const { SearchEngine, SCHEMA_VERSION } = require('../lib/search/engine.js');
+const SN = require('../lib/search/synonyms.js');
+const { buildHealth } = require('../lib/search/health.js');
+const Module = require('node:module');
+const { DatabaseSync } = require('node:sqlite');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const tempDirs = [];
@@ -24,7 +28,12 @@ function makeDir(tag) {
   tempDirs.push(dir);
   return dir;
 }
-test.after(() => { for (const dir of tempDirs) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* ignore */ } } });
+const engines = [];
+const engineOf = (opts) => { const e = new SearchEngine(opts); engines.push(e); return e; };
+test.after(() => {
+  for (const e of engines) { try { e.close(); } catch (_) { /* ignore */ } }
+  for (const dir of tempDirs) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* ignore */ } }
+});
 
 async function waitCrawl(engine, timeout = 30000) {
   const started = Date.now();
@@ -329,7 +338,7 @@ test('Satine query parser: every documented operator', () => {
 
 test('Satine crawler crawls a real local website: robots.txt, sitemap, links, redirects, duplicates and errors', async () => {
   const dir = makeDir('crawl');
-  const engine = new SearchEngine({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 3, recrawlIntervalMinutes: 30 } });
+  const engine = engineOf({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 3, recrawlIntervalMinutes: 30 } });
   const added = engine.addSeeds([`${ORIGIN}/`, 'not a url', 'ftp://example.com/file', `${ORIGIN}/photo.jpg`]);
   assert.equal(added.added, 1);
   assert.equal(added.rejected.length, 3, 'bad addresses, non-web schemes and binary files are refused');
@@ -405,7 +414,7 @@ test('Satine crawler crawls a real local website: robots.txt, sitemap, links, re
 
 test('Satine search: ranking, operators, filters, typo correction, SafeSearch and explanations', async () => {
   const dir = makeDir('search');
-  const engine = new SearchEngine({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 3 } });
+  const engine = engineOf({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 3 } });
   engine.addSeeds([`${ORIGIN}/`]);
   engine.start();
   await waitCrawl(engine);
@@ -508,38 +517,396 @@ test('Satine search: ranking, operators, filters, typo correction, SafeSearch an
   assert.equal(report.details.length, 4);
 });
 
-test('Satine index is saved on disk, reloads, backs up and recovers from a corrupt file', async () => {
+test('Satine index lives in a SQLite database: saves, reloads, backs up and recovers from a corrupt file', async () => {
   const dir = makeDir('store');
-  const first = new SearchEngine({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 2 } });
+  const first = engineOf({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 2 } });
   first.addSeeds([`${ORIGIN}/guide/python`]);
   first.start();
   await waitCrawl(first);
   const count = first.docs.size;
   assert.ok(count >= 2);
-  assert.equal(fs.existsSync(path.join(dir, 'pages.json')), true);
+  const dbFile = path.join(dir, 'index.sqlite');
+  assert.equal(fs.existsSync(dbFile), true, 'the pages are stored in index.sqlite');
+  assert.equal(fs.existsSync(path.join(dir, 'pages.json')), false, 'no pages.json is written any more');
   assert.equal(fs.existsSync(path.join(dir, 'state.json')), true);
-  const second = new SearchEngine({ dir });
+  assert.equal(fs.existsSync(`${dbFile}.bak`), true, 'a backup copy is kept before the database is changed again');
+  // Inspect the database directly with Node's SQLite driver.
+  const raw = new DatabaseSync(dbFile);
+  const tables = raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r.name);
+  assert.ok(tables.includes('pages') && tables.includes('meta'), 'the database has pages and meta tables');
+  const rows = raw.prepare('SELECT COUNT(*) AS n FROM pages').get();
+  assert.equal(Number(rows.n), count, 'one row per indexed page');
+  const meta = raw.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get();
+  assert.equal(Number(meta.value), SCHEMA_VERSION);
+  const sample = JSON.parse(raw.prepare('SELECT data FROM pages WHERE url = ?').get(`${ORIGIN}/guide/python`).data);
+  assert.equal(sample.title, 'Python Guide: Learn Python Programming');
+  assert.equal(sample._fields, undefined, 'internal helper fields are not stored');
+  assert.equal(raw.prepare('SELECT title, host, content_hash FROM pages WHERE url = ?').get(`${ORIGIN}/guide/python`).host, '127.0.0.1');
+  raw.close();
+  // Reload.
+  const second = engineOf({ dir });
   assert.equal(second.docs.size, count);
   assert.equal(second.search('python guide').results[0].url, `${ORIGIN}/guide/python`, 'search works after a reload');
   assert.ok(second.status().storageBytes > 0);
-  // A backup copy is made before the page file is replaced; a corrupt page file restores from it.
-  second._savePages();
-  assert.equal(fs.existsSync(path.join(dir, 'pages.json.bak')), true);
-  fs.writeFileSync(path.join(dir, 'pages.json'), '{ this is not json', 'utf8');
-  const third = new SearchEngine({ dir });
+  const health = second.status().health;
+  assert.equal(health.status, 'healthy');
+  assert.equal(health.database.engine, 'sqlite');
+  assert.equal(health.database.integrity, 'ok');
+  assert.ok(Array.isArray(health.checks) && health.checks.some((c) => c.id === 'database' && c.status === 'ok' && /SQLite database index\.sqlite/.test(c.detail)));
+  assert.ok(health.checks.some((c) => c.id === 'integrity' && c.status === 'ok' && /PRAGMA integrity_check: ok/.test(c.detail)));
+  // The first change of a filled database makes the backup copy, then clear the index.
+  const cleared = second.clearIndex();
+  assert.equal(cleared.indexed, 0);
+  assert.equal(fs.existsSync(`${dbFile}.bak`), true);
+  const backupDb = new DatabaseSync(`${dbFile}.bak`);
+  assert.equal(Number(backupDb.prepare('SELECT COUNT(*) AS n FROM pages').get().n), count, 'the backup copy holds the pages before the change');
+  backupDb.close();
+  // A corrupt database file is kept and the backup copy is restored.
+  fs.writeFileSync(dbFile, 'this is not a sqlite database', 'utf8');
+  const third = engineOf({ dir });
   assert.equal(third.recoveredFromBackup, true);
   assert.equal(third.docs.size, count);
-  assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('pages.json.corrupt-')), 'the corrupt file is kept for inspection');
+  assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('index.sqlite.corrupt-')), 'the corrupt file is kept for inspection');
+  assert.equal(third.status().health.database.recoveredFromBackup, true);
+  assert.ok(third.status().health.checks.some((c) => c.id === 'recovery' && c.status === 'warn'));
+  assert.equal(third.search('python guide').results[0].url, `${ORIGIN}/guide/python`);
   // A state file that is not valid JSON does not stop the engine.
   fs.writeFileSync(path.join(dir, 'state.json'), 'broken', 'utf8');
-  const fourth = new SearchEngine({ dir });
+  const fourth = engineOf({ dir });
   assert.equal(fourth.docs.size, count);
   assert.equal(fourth.queue.length, 0);
 });
 
+test('Satine imports the old pages.json index into SQLite once and keeps the old file as .migrated', async () => {
+  const sourceDir = makeDir('legacy-src');
+  const source = engineOf({ dir: sourceDir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 1 } });
+  source.addSeeds([`${ORIGIN}/guide/python`]);
+  source.start();
+  await waitCrawl(source);
+  const docs = [...source.docs.values()].map((doc) => { const out = { ...doc }; for (const k of Object.keys(out)) if (k.startsWith('_')) delete out[k]; return out; });
+  const legacyDir = makeDir('legacy');
+  fs.writeFileSync(path.join(legacyDir, 'pages.json'), JSON.stringify({ version: 1, savedAt: Date.now(), pages: docs }), 'utf8');
+  fs.writeFileSync(path.join(legacyDir, 'pages.json.bak'), JSON.stringify({ version: 1, pages: docs.slice(0, 1) }), 'utf8');
+  const engine = engineOf({ dir: legacyDir });
+  assert.equal(engine.docs.size, docs.length, 'all old JSON pages are loaded');
+  assert.equal(engine.migratedFromJson, true);
+  assert.equal(fs.existsSync(path.join(legacyDir, 'index.sqlite')), true, 'a SQLite database is created');
+  assert.equal(fs.existsSync(path.join(legacyDir, 'pages.json')), false, 'the old pages.json is renamed');
+  assert.equal(fs.existsSync(path.join(legacyDir, 'pages.json.migrated')), true, 'the old file is kept as pages.json.migrated');
+  assert.equal(engine.search('python guide').results[0].url, `${ORIGIN}/guide/python`);
+  const db = new DatabaseSync(path.join(legacyDir, 'index.sqlite'));
+  assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM pages').get().n), docs.length);
+  db.close();
+  const health = engine.indexHealth();
+  assert.ok(health.database.migratedFromJson && health.checks.some((c) => c.id === 'database' && /imported from the old pages\.json file/.test(c.detail)));
+  // A second start reads SQLite, not the old file, and makes a backup before the first change.
+  const again = engineOf({ dir: legacyDir });
+  assert.equal(again.docs.size, docs.length);
+  assert.equal(again.migratedFromJson, false, 'the import happens only once');
+  again.deletePage(`${ORIGIN}/guide/python`);
+  assert.equal(fs.existsSync(path.join(legacyDir, 'index.sqlite.bak')), true, 'the first change after the import makes a backup');
+  // A corrupt old pages.json does not stop start-up and is kept as a .corrupt copy.
+  const badDir = makeDir('legacy-bad');
+  fs.writeFileSync(path.join(badDir, 'pages.json'), '{ broken json', 'utf8');
+  const fresh = engineOf({ dir: badDir });
+  assert.equal(fresh.docs.size, 0);
+  assert.ok(fs.readdirSync(badDir).some((f) => f.startsWith('pages.json.corrupt-')));
+  assert.equal(fs.existsSync(path.join(badDir, 'pages.json')), true, 'a damaged old file with no backup is left in place');
+  assert.equal(fresh.indexHealth().status, 'empty');
+});
+
+test('Satine synonym list: groups are clean, have no stop words and work in both directions', () => {
+  const groups = SN.synonymGroups();
+  assert.ok(groups.length >= 25, `enough synonym groups (${groups.length})`);
+  const seen = new Map();
+  for (const group of groups) {
+    assert.ok(Array.isArray(group) && group.length >= 2, 'every group has at least two words');
+    for (const word of group) {
+      assert.equal(word, word.toLowerCase().trim());
+      assert.match(word, /^[a-z]{2,}$/);
+      assert.equal(T.STOP_WORDS.has(word), false, `${word} is not a stop word`);
+      assert.equal(seen.has(word), false, `${word} appears in only one group`);
+      seen.set(word, group);
+    }
+  }
+  assert.ok(SN.synonymsFor('car').includes('automobile'));
+  assert.ok(SN.synonymsFor('AUTOMOBILE').includes('car'));
+  assert.ok(SN.synonymsFor('  Fast ').includes('quick'));
+  assert.deepEqual(SN.synonymsFor('zzzznone'), []);
+  assert.deepEqual(SN.synonymsFor(''), []);
+  assert.equal(SN.synonymWordCount(), seen.size);
+  assert.ok(SN.synonymWordCount() > 60);
+});
+
+test('Satine synonyms, word closeness and title matches improve ranking; index health reports real state', () => {
+  const dir = makeDir('rank2');
+  const T0 = 1766000000000;
+  const engine = engineOf({ dir, now: () => T0 });
+  let seq = 0;
+  const add = (over) => {
+    seq += 1;
+    const doc = engine._buildDoc({
+      url: `https://example.test/${over.slug || `p${seq}`}`, title: over.title || '', description: over.description || '',
+      headings: over.headings || [], text: over.text || '', lang: 'en', fileType: 'html', contentType: 'text/html',
+      schemaTypes: [], publishedAt: 0, canonical: '', links: [], redirectedFrom: '', jsVersion: false,
+    });
+    doc.crawledAt = T0;
+    doc.updatedAt = T0;
+    doc.publishedAt = 0;
+    doc.wordCount = 120; // keep the quality factor equal so the test compares the ranking signals only
+    if (!over.spam) doc.spam = []; // the short test pages are clean; only the spam page keeps its signals
+    engine._indexDoc(doc);
+    return doc;
+  };
+  const filler = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda omicron sigma tau upsilon omega north south east west river stone cloud paper window garden lantern compass meadow harbor';
+  const carFiller = 'repair engine wheel brake garage driver road journey manual handbook motor paint polish mirror buckle seat belt oil filter battery';
+  add({ slug: 'automobile', title: 'Automobile Buying Guide', description: 'How to choose an automobile', text: `An automobile is a motor vehicle for a family. ${filler}. An automobile needs care.` });
+  add({ slug: 'car-repair', title: 'Car Repair Handbook', description: 'Fix a car at home', text: `A car needs care and a car needs repair. ${carFiller}.` });
+  add({ slug: 'barn-close', title: 'Garden Notes', description: 'Short notes from the garden', text: `red barn ${filler}.` });
+  add({ slug: 'barn-far', title: 'Garden Notes', description: 'Short notes from the garden', text: `red ${filler} barn.` });
+  add({ slug: 'title-match', title: 'Quantum Mechanics Explained', description: 'A clear lesson', text: `quantum mechanics ${filler}.` });
+  add({ slug: 'body-only', title: 'Science Notes', description: 'A clear lesson', text: `quantum mechanics ${filler}.` });
+
+  const urls = (res) => res.results.map((r) => r.url);
+
+  // Synonyms: the exact word ranks first, the synonym match still appears and says why.
+  const auto = engine.search('automobile');
+  assert.equal(auto.results[0].url, 'https://example.test/automobile');
+  assert.ok(urls(auto).includes('https://example.test/car-repair'), 'a page about a car is found by the word automobile');
+  const carEntry = auto.results.find((r) => r.url === 'https://example.test/car-repair');
+  assert.ok(carEntry.explanation.some((l) => l.includes('related words') && l.includes('automobile \u2192 car')), 'the result explains the synonym');
+  assert.ok(Array.isArray(auto.synonymsUsed) && auto.synonymsUsed.includes('automobile \u2192 car'), 'the search reports the synonyms used');
+  const car = engine.search('car');
+  assert.equal(car.results[0].url, 'https://example.test/car-repair');
+  assert.ok(urls(car).includes('https://example.test/automobile'), 'the synonym works in both directions');
+  const autoEntry = car.results.find((r) => r.url === 'https://example.test/automobile');
+  assert.ok(autoEntry.explanation.some((l) => l.includes('car \u2192 automobile')));
+  assert.ok(autoEntry.score < car.results[0].score, 'a synonym match scores lower than the typed word');
+
+  // Word closeness: the same words next to each other beat the same words far apart.
+  const red = engine.search('red barn');
+  assert.equal(red.results[0].url, 'https://example.test/barn-close');
+  assert.ok(red.results[0].explanation.some((l) => l.includes('close together')), 'the result explains the word closeness');
+  const far = red.results.find((r) => r.url === 'https://example.test/barn-far');
+  assert.ok(far && red.results[0].score > far.score, 'words close together rank higher than the same words far apart');
+
+  // Title match: the same words in the title rank higher than in the body only.
+  const quantum = engine.search('quantum mechanics');
+  assert.equal(quantum.results[0].url, 'https://example.test/title-match');
+  assert.ok(quantum.results[0].explanation.some((l) => l.includes('in the title')), 'the result explains the title match');
+  const bodyOnly = quantum.results.find((r) => r.url === 'https://example.test/body-only');
+  assert.ok(bodyOnly && quantum.results[0].score > bodyOnly.score);
+
+  // Index health: healthy after real writes, with real counts and an intact database.
+  const health = engine.indexHealth();
+  assert.equal(health.ok, true);
+  assert.equal(health.status, 'healthy');
+  assert.equal(health.label, 'Healthy');
+  const ids = health.checks.map((c) => c.id);
+  for (const id of ['database', 'integrity', 'pages', 'rows', 'terms', 'vocabulary', 'synonyms', 'spam', 'due', 'backup', 'recovery', 'crawler']) {
+    assert.ok(ids.includes(id), `health has the ${id} check`);
+  }
+  assert.equal(health.checks.every((c) => c.status === 'ok'), true, `all checks ok: ${health.checks.filter((c) => c.status !== 'ok').map((c) => `${c.id}: ${c.detail}`).join('; ')}`);
+  assert.equal(health.database.engine, 'sqlite');
+  assert.equal(health.database.file, 'index.sqlite');
+  assert.equal(health.database.integrity, 'ok');
+  assert.equal(health.database.backupExists, true, 'a backup copy exists after the writes');
+  assert.equal(health.database.migratedFromJson, false);
+  assert.equal(health.counts.pages, engine.docs.size);
+  assert.ok(health.counts.terms > 20 && health.counts.postings >= health.counts.terms);
+  assert.ok(health.counts.vocabulary > 20);
+  assert.ok(health.counts.synonymGroups >= 25 && health.counts.synonymWords > 60);
+  assert.equal(health.counts.spamFlagged, 0);
+  assert.equal(engine.status().health.status, 'healthy');
+  assert.equal(engine.status().database.engine, 'sqlite');
+  assert.equal(engine.status().database.file, 'index.sqlite');
+  assert.equal(engine.status().quality.terms, health.counts.terms);
+  assert.equal(engine.status().quality.postings, health.counts.postings);
+  assert.ok(engine.status().rankingSignals.some((s) => /synonym/i.test(s)) && engine.status().rankingSignals.some((s) => /closeness/i.test(s)));
+  const db = new DatabaseSync(path.join(dir, 'index.sqlite'));
+  assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM pages').get().n), engine.docs.size, 'the health counts match the database rows');
+  db.close();
+
+  // A spam page lowers the health status to "Needs attention" with a warning on the spam check.
+  add({ slug: 'casino', title: 'Casino Watches Cheap Watches Casino', description: 'Casino deals', text: 'casino watches cheap watches casino deals today', spam: true });
+  const noted = engine.indexHealth();
+  assert.equal(noted.status, 'healthy', 'spam signals are a content note and do not change the headline');
+  assert.equal(noted.label, 'Healthy');
+  assert.equal(noted.ok, true);
+  assert.equal(noted.checks.find((c) => c.id === 'spam').status, 'warn');
+  assert.match(noted.checks.find((c) => c.id === 'spam').detail, /carry spam signals and rank lower/);
+  assert.ok(noted.counts.spamFlagged >= 1);
+});
+
+test('Satine health rules: content notes stay advisory, real problems change the headline', () => {
+  const base = {
+    now: 1766000000000, running: false, queue: 0, seenCount: 2, pages: 2, terms: 10, postings: 25, vocabulary: 12,
+    synonymGroups: 32, synonymWords: 84, spamFlagged: 0, adults: 0, due: 0, recrawlIntervalMinutes: 30, badRows: 0,
+    dbOpen: true, openError: '', integrity: { ok: true, detail: 'ok', ms: 1, mode: 'integrity_check' },
+    stats: { file: 'index.sqlite', bytes: 40960, dataBytes: 2000, schemaVersion: 2, backupExists: true, backupBytes: 36864, lastSavedAt: 1 },
+    migratedFromJson: false, recoveredFromBackup: false, recoveryNote: '',
+  };
+  const healthy = buildHealth(base);
+  assert.equal(healthy.status, 'healthy');
+  assert.equal(healthy.label, 'Healthy');
+  assert.equal(healthy.ok, true);
+  assert.equal(healthy.checks.length, 12);
+  assert.equal(healthy.checks.every((c) => c.status === 'ok'), true);
+  // One fresh page without a backup copy yet is still Healthy; spam and recrawl-due are notes only.
+  const notes = buildHealth({ ...base, pages: 1, spamFlagged: 1, due: 1, stats: { ...base.stats, backupExists: false, backupBytes: 0 } });
+  assert.equal(notes.status, 'healthy');
+  assert.equal(notes.label, 'Healthy');
+  assert.equal(notes.checks.find((c) => c.id === 'spam').status, 'warn');
+  assert.equal(notes.checks.find((c) => c.id === 'due').status, 'warn');
+  assert.equal(notes.checks.find((c) => c.id === 'backup').status, 'ok');
+  assert.match(notes.checks.find((c) => c.id === 'backup').detail, /No backup copy yet/);
+  // Unreadable rows and a recovery from backup ask for attention; a failed integrity check is a problem.
+  assert.equal(buildHealth({ ...base, badRows: 1 }).status, 'attention');
+  assert.equal(buildHealth({ ...base, recoveredFromBackup: true, recoveryNote: 'restored' }).status, 'attention');
+  assert.match(buildHealth({ ...base, recoveredFromBackup: true }).checks.find((c) => c.id === 'recovery').detail, /restored .*backup|backup copy/);
+  const broken = buildHealth({ ...base, integrity: { ok: false, detail: 'page 1 is damaged', ms: 1, mode: 'integrity_check' } });
+  assert.equal(broken.status, 'unhealthy');
+  assert.equal(broken.label, 'Problem found');
+  assert.equal(broken.ok, false);
+  assert.equal(broken.checks.find((c) => c.id === 'integrity').status, 'bad');
+  // The empty index is its own state, even with the empty-page note.
+  const empty = buildHealth({ ...base, pages: 0, terms: 0, postings: 0, vocabulary: 0, seenCount: 0, stats: { ...base.stats, backupExists: false, backupBytes: 0 } });
+  assert.equal(empty.status, 'empty');
+  assert.equal(empty.label, 'Empty index');
+  assert.equal(empty.ok, true);
+  assert.equal(empty.checks.find((c) => c.id === 'pages').status, 'warn');
+  // Database not open: problem found, recovery is a failed check with the reason.
+  const closed = buildHealth({ ...base, dbOpen: false, openError: 'SQLite is not available', integrity: { ok: false, detail: 'not open', ms: 0, mode: 'integrity_check' } });
+  assert.equal(closed.status, 'unhealthy');
+  assert.equal(closed.checks.find((c) => c.id === 'database').status, 'bad');
+  assert.match(closed.checks.find((c) => c.id === 'database').detail, /SQLite is not available/);
+  assert.equal(closed.checks.find((c) => c.id === 'recovery').status, 'bad');
+  assert.equal(closed.checks.find((c) => c.id === 'integrity').status, 'bad');
+  // Queue and crawler text follow the values on every call (no stale cache).
+  const queued = buildHealth({ ...base, queue: 3, seenCount: 5, running: true });
+  assert.match(queued.checks.find((c) => c.id === 'crawler').detail, /running with 3 address/);
+  assert.match(queued.checks.find((c) => c.id === 'pages').detail, /5 address\(es\) discovered and 3 in the crawl queue/);
+  assert.equal(buildHealth({ ...base, queue: 4, seenCount: 6 }).checks.find((c) => c.id === 'crawler').detail, 'Crawler is idle; 4 address(es) in the queue');
+});
+
+test('Satine synonyms cover word forms, explanations stay truthful, and health follows queue changes', () => {
+  const dir = makeDir('forms');
+  const T0 = 1766000000000;
+  const engine = engineOf({ dir, now: () => T0 });
+  const add = (slug, title, text) => {
+    const doc = engine._buildDoc({ url: `https://example.test/${slug}`, title, description: '', headings: [], text, lang: 'en', fileType: 'html', contentType: 'text/html', schemaTypes: [], publishedAt: 0, canonical: '', links: [] });
+    doc.crawledAt = T0; doc.updatedAt = T0; doc.publishedAt = 0; doc.wordCount = 120; doc.spam = [];
+    engine._indexDoc(doc);
+  };
+  add('shop', 'Shop Notes', 'You can purchase a new bicycle at the shop this week with a small budget and quick delivery to your home.');
+  add('both', 'Car Notes', 'A car and an automobile are the same vehicle; this car page names both words and the vehicle again for readers.');
+  add('only', 'Vehicle Notes', 'An automobile needs care and this vehicle page never says the other common word for it anywhere in the text at all.');
+  // Word forms: "buying" and "bikes" find the page that says purchase and bicycle.
+  const buying = engine.search('buying bikes');
+  assert.ok(buying.results.some((r) => r.url === 'https://example.test/shop'), 'word forms expand to synonyms');
+  const shop = buying.results.find((r) => r.url === 'https://example.test/shop');
+  assert.ok(shop.explanation.some((l) => l.includes('related words') && l.includes('buying \u2192 purchase')), 'the explanation names the word form and synonym');
+  // A page that already has the typed word must not claim it matched only through a synonym.
+  const car = engine.search('car');
+  const both = car.results.find((r) => r.url === 'https://example.test/both');
+  assert.ok(both && !both.explanation.some((l) => l.includes('related words')), 'no related-words line when the page has the typed word');
+  const only = car.results.find((r) => r.url === 'https://example.test/only');
+  assert.ok(only && only.explanation.some((l) => l.includes('car \u2192 automobile')), 'a page without the typed word explains the synonym');
+  assert.equal(car.synonymsUsed.includes('car \u2192 automobile'), true);
+  // A single write has no backup copy yet and is still Healthy; queue changes show at once.
+  const one = engineOf({ dir: makeDir('fresh-one'), now: () => T0 });
+  one.addSeeds(['https://example.test/queued-page']);
+  const freshDoc = one._buildDoc({ url: 'https://example.test/one', title: 'One Page', description: '', headings: [], text: `${pageText('Telescopes and stars')}`, lang: 'en', fileType: 'html', contentType: 'text/html', schemaTypes: [], publishedAt: 0, canonical: '', links: [] });
+  freshDoc.crawledAt = T0; freshDoc.updatedAt = T0; freshDoc.publishedAt = 0; freshDoc.wordCount = 120; freshDoc.spam = [];
+  one._indexDoc(freshDoc);
+  const h1 = one.indexHealth();
+  assert.equal(h1.status, 'healthy', 'one page without a backup copy yet is still Healthy');
+  assert.equal(h1.checks.find((c) => c.id === 'backup').status, 'ok');
+  assert.match(h1.checks.find((c) => c.id === 'backup').detail, /No backup copy yet/);
+  assert.match(h1.checks.find((c) => c.id === 'crawler').detail, /1 address\(es\) in the queue/);
+  assert.match(h1.checks.find((c) => c.id === 'pages').detail, /1 address\(es\) discovered and 1 in the crawl queue/);
+  one.addSeeds(['https://example.test/second']);
+  const h2 = one.indexHealth();
+  assert.match(h2.checks.find((c) => c.id === 'crawler').detail, /2 address\(es\) in the queue/, 'health is not stale after addSeeds');
+  assert.match(h2.checks.find((c) => c.id === 'pages').detail, /2 address\(es\) discovered and 2 in the crawl queue/);
+  one._dbWrite('upsert', freshDoc);
+  assert.equal(fs.existsSync(path.join(one.dir, 'index.sqlite.bak')), true, 'the second write makes the backup copy');
+  assert.equal(one.indexHealth().checks.find((c) => c.id === 'backup').status, 'ok');
+  assert.match(one.indexHealth().checks.find((c) => c.id === 'backup').detail, /index\.sqlite\.bak exists/);
+});
+
+test('Satine migration uses pages.json.bak, ignores stray JSON after clear, and keeps the database when SQLite is missing', async () => {
+  const srcDir = makeDir('edge-src');
+  const src = engineOf({ dir: srcDir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 1 } });
+  src.addSeeds([`${ORIGIN}/linked`]);
+  src.start();
+  await waitCrawl(src);
+  const docs = [...src.docs.values()].map((doc) => { const out = { ...doc }; for (const k of Object.keys(out)) if (k.startsWith('_')) delete out[k]; return out; });
+  assert.ok(docs.length >= 1);
+  // 1. Corrupt pages.json with a valid pages.json.bak: import from the backup.
+  const bakDir = makeDir('legacy-corrupt-bak');
+  fs.writeFileSync(path.join(bakDir, 'pages.json'), '{ not json at all', 'utf8');
+  fs.writeFileSync(path.join(bakDir, 'pages.json.bak'), JSON.stringify({ version: 1, pages: docs }), 'utf8');
+  const fromBak = engineOf({ dir: bakDir });
+  assert.equal(fromBak.docs.size, docs.length, 'the backup old file is imported');
+  assert.equal(fromBak.migratedFromJson, true);
+  assert.equal(fromBak.recoveredFromBackup, true);
+  assert.match(fromBak.recoveryNote, /pages\.json\.bak/);
+  assert.ok(fs.readdirSync(bakDir).some((f) => f.startsWith('pages.json.corrupt-')));
+  assert.equal(fs.existsSync(path.join(bakDir, 'pages.json')), false, 'the damaged old file is moved aside');
+  assert.equal(fs.existsSync(path.join(bakDir, 'pages.json.bak')), true, 'the backup old file stays');
+  assert.ok(fromBak.indexHealth().checks.some((c) => c.id === 'recovery' && c.status === 'warn'));
+  // 2. A cleared index does not import a stray pages.json on the next start.
+  const strayDir = makeDir('legacy-stray');
+  fs.writeFileSync(path.join(strayDir, 'pages.json'), JSON.stringify({ version: 1, pages: docs }), 'utf8');
+  const first = engineOf({ dir: strayDir });
+  assert.equal(first.docs.size, docs.length);
+  first.clearIndex({ forgetSeen: true });
+  assert.equal(first.docs.size, 0);
+  fs.writeFileSync(path.join(strayDir, 'pages.json'), JSON.stringify({ version: 1, pages: docs }), 'utf8');
+  const afterClear = engineOf({ dir: strayDir });
+  assert.equal(afterClear.docs.size, 0, 'a stray pages.json is not imported into an existing cleared database');
+  assert.equal(afterClear.migratedFromJson, false);
+  // 3. Without node:sqlite the database file is left untouched and health reports the real problem.
+  const dbDir = makeDir('no-driver');
+  const good = engineOf({ dir: dbDir });
+  const goodDoc = good._buildDoc({ url: 'https://example.test/keep', title: 'Keep Me', description: '', headings: [], text: `${pageText('Keep this page')}`, lang: 'en', fileType: 'html', contentType: 'text/html', schemaTypes: [], publishedAt: 0, canonical: '', links: [] });
+  goodDoc.crawledAt = Date.now(); goodDoc.updatedAt = Date.now(); goodDoc.publishedAt = 0; goodDoc.wordCount = 120; goodDoc.spam = [];
+  good._indexDoc(goodDoc);
+  good.close();
+  const dbPath = path.join(dbDir, 'index.sqlite');
+  const sizeBefore = fs.statSync(dbPath).size;
+  const originalLoad = Module._load;
+  Module._load = function patchedLoad(request) {
+    if (request === 'node:sqlite') throw new Error('node:sqlite is missing in this test');
+    return originalLoad.apply(this, arguments);
+  };
+  let blocked;
+  try {
+    blocked = engineOf({ dir: dbDir });
+  } finally {
+    Module._load = originalLoad;
+  }
+  assert.equal(fs.existsSync(dbPath), true, 'the database file is not copied away or removed when the driver is missing');
+  assert.equal(fs.statSync(dbPath).size, sizeBefore);
+  assert.equal(fs.readdirSync(dbDir).some((f) => f.includes('.corrupt-')), false, 'no corrupt copy is made for a missing driver');
+  assert.equal(blocked.db.driverMissing, true);
+  const bh = blocked.status().health;
+  assert.equal(bh.status, 'unhealthy');
+  assert.equal(bh.checks.find((c) => c.id === 'database').status, 'bad');
+  assert.match(bh.checks.find((c) => c.id === 'database').detail, /node:sqlite is missing/);
+  assert.equal(bh.checks.find((c) => c.id === 'recovery').status, 'bad', 'recovery tells the truth when the database is not open');
+  blocked._dbWrite('upsert', goodDoc);
+  assert.match(blocked.lastError, /not saved/);
+  // Once the driver is available again the same file opens with its page.
+  const reopened = engineOf({ dir: dbDir });
+  assert.equal(reopened.docs.size, 1);
+  assert.equal(reopened.indexHealth().status, 'healthy');
+});
+
 test('Satine recrawl detects changed pages; remove, queue and clear work', async () => {
   const dir = makeDir('maint');
-  const engine = new SearchEngine({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 1 } });
+  const engine = engineOf({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 1 } });
   engine.addSeeds([`${ORIGIN}/changed`, `${ORIGIN}/linked`]);
   engine.start();
   await waitCrawl(engine);
@@ -582,19 +949,19 @@ test('Satine recrawl detects changed pages; remove, queue and clear work', async
   const saved = engine.setConfig({ maxPagesPerRun: 7, maxDepth: 99, autoRecrawl: false });
   assert.equal(saved.config.maxPagesPerRun, 7);
   assert.equal(saved.config.maxDepth, 8, 'limits are clamped');
-  assert.equal(new SearchEngine({ dir }).config.autoRecrawl, false);
+  assert.equal(engineOf({ dir }).config.autoRecrawl, false);
   // Clear the index.
   const cleared = engine.clearIndex({ forgetSeen: true });
   assert.equal(cleared.indexed, 0);
   assert.equal(engine.docs.size, 0);
   assert.equal(engine.queue.length, 0);
-  assert.equal(new SearchEngine({ dir }).docs.size, 0);
+  assert.equal(engineOf({ dir }).docs.size, 0);
 });
 
 test('Satine crawler limits: per-host page cap, depth limit, maxHosts and polite delay', async () => {
   // Per-host cap: a page with four links may add only one more address of the same site.
   const capDir = makeDir('cap');
-  const capped = new SearchEngine({ dir: capDir, config: { defaultDelayMs: 0, maxPagesPerRun: 50, maxPagesPerHost: 2, maxHosts: 1, maxDepth: 3 } });
+  const capped = engineOf({ dir: capDir, config: { defaultDelayMs: 0, maxPagesPerRun: 50, maxPagesPerHost: 2, maxHosts: 1, maxDepth: 3 } });
   capped.addSeeds([`${ORIGIN}/limit`]);
   capped.start();
   await waitCrawl(capped);
@@ -603,7 +970,7 @@ test('Satine crawler limits: per-host page cap, depth limit, maxHosts and polite
 
   // Depth limit 0: only the seed itself is indexed (no links, no sitemap expansion).
   const depthDir = makeDir('depth');
-  const shallow = new SearchEngine({ dir: depthDir, config: { defaultDelayMs: 0, maxPagesPerRun: 50, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 0 } });
+  const shallow = engineOf({ dir: depthDir, config: { defaultDelayMs: 0, maxPagesPerRun: 50, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 0 } });
   shallow.addSeeds([`${ORIGIN}/limit`]);
   shallow.start();
   await waitCrawl(shallow);
@@ -611,7 +978,7 @@ test('Satine crawler limits: per-host page cap, depth limit, maxHosts and polite
 
   // Polite delay: requests to the same website wait for the configured delay.
   const delayDir = makeDir('delay');
-  const slow = new SearchEngine({ dir: delayDir, config: { defaultDelayMs: 90, maxPagesPerRun: 50, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 0 } });
+  const slow = engineOf({ dir: delayDir, config: { defaultDelayMs: 90, maxPagesPerRun: 50, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 0 } });
   for (const p of ['/delay-a', '/delay-b', '/delay-c']) hitTimes.delete(p);
   slow.addSeeds([`${ORIGIN}/delay-a`, `${ORIGIN}/delay-b`, `${ORIGIN}/delay-c`]);
   slow.start();
@@ -623,14 +990,14 @@ test('Satine crawler limits: per-host page cap, depth limit, maxHosts and polite
 
   // Loopback crawling can be switched off.
   const offDir = makeDir('off');
-  const noLocal = new SearchEngine({ dir: offDir, allowLoopback: false });
+  const noLocal = engineOf({ dir: offDir, allowLoopback: false });
   assert.equal(noLocal.addSeeds([`${ORIGIN}/`]).added, 0);
   assert.equal(noLocal.start().running, false);
 });
 
 test('Satine page merges the own index with the directory, bookmarks and history by fixed source weights', async () => {
   const dir = makeDir('merge');
-  const engine = new SearchEngine({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 2 } });
+  const engine = engineOf({ dir, config: { defaultDelayMs: 0, maxPagesPerRun: 80, maxHosts: 1, maxDepth: 2 } });
   engine.addSeeds([`${ORIGIN}/guide/python`, `${ORIGIN}/article/space`]);
   engine.start();
   await waitCrawl(engine);
@@ -665,7 +1032,7 @@ test('Satine page merges the own index with the directory, bookmarks and history
   assert.equal(legacy.engineInfo, null);
   const legacyWithBookmark = S.searchSatine({ query: 'python guide', bookmarks });
   assert.equal(legacyWithBookmark.results[0].source, 'Bookmark', 'a matching bookmark still ranks first without the engine');
-  const emptyEngine = new SearchEngine({ dir: makeDir('empty') });
+  const emptyEngine = engineOf({ dir: makeDir('empty') });
   const legacy2 = S.searchSatine({ query: 'tor check', engine: emptyEngine });
   assert.equal(legacy2.results[0].url, 'https://check.torproject.org/');
   assert.equal(legacy2.results[0].source, 'Satine Index');
@@ -693,7 +1060,7 @@ test('Satine page merges the own index with the directory, bookmarks and history
   assert.ok(academicHtml.includes('No indexed pages for'));
   const typoHtml = S.renderSatinePage({ query: 'pyhton guide', engine });
   assert.ok(typoHtml.includes('Did you mean') && typoHtml.includes('>python guide<'));
-  const emptyPages = S.renderSatinePage({ query: 'anything', engine: new SearchEngine({ dir: makeDir('emptypage') }), category: 'docs' });
+  const emptyPages = S.renderSatinePage({ query: 'anything', engine: engineOf({ dir: makeDir('emptypage') }), category: 'docs' });
   assert.ok(emptyPages.includes('The Satine index is empty right now'));
 });
 
@@ -744,7 +1111,7 @@ test('Satine obeys robots.txt on redirects, evicts withdrawn pages and re-reads 
   otherOrigin.value = `http://localhost:${port}`;
   try {
     // Same-origin and cross-origin redirects to a disallowed path are never fetched or indexed.
-    const engine = new SearchEngine({ dir: makeDir('robots-redirect'), config: { defaultDelayMs: 0, maxPagesPerRun: 60, maxPagesPerHost: 50, maxHosts: 2, maxDepth: 1, robotsTtlMs: 60000 } });
+    const engine = engineOf({ dir: makeDir('robots-redirect'), config: { defaultDelayMs: 0, maxPagesPerRun: 60, maxPagesPerHost: 50, maxHosts: 2, maxDepth: 1, robotsTtlMs: 60000 } });
     engine.addSeeds([`${localOrigin}/go-private`, `${localOrigin}/ext-private`, `${localOrigin}/flip`, `${localOrigin}/keep`]);
     engine.start();
     await waitCrawl(engine);
@@ -776,7 +1143,7 @@ test('Satine obeys robots.txt on redirects, evicts withdrawn pages and re-reads 
     // A new robots.txt is read when the cached copy is older than robotsTtlMs; a now-blocked page is removed.
     pageHits.clear();
     state.robotsMode = 'normal';
-    const engine2 = new SearchEngine({ dir: makeDir('robots-ttl'), config: { defaultDelayMs: 0, maxPagesPerRun: 20, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 0, robotsTtlMs: 50 } });
+    const engine2 = engineOf({ dir: makeDir('robots-ttl'), config: { defaultDelayMs: 0, maxPagesPerRun: 20, maxPagesPerHost: 50, maxHosts: 1, maxDepth: 0, robotsTtlMs: 50 } });
     engine2.addSeeds([`${localOrigin}/keep`]);
     engine2.start();
     await waitCrawl(engine2);
@@ -806,7 +1173,7 @@ test('Satine obeys robots.txt on redirects, evicts withdrawn pages and re-reads 
   await new Promise((resolve) => forbidServer.listen(0, '127.0.0.1', resolve));
   const forbidOrigin = `http://127.0.0.1:${forbidServer.address().port}`;
   try {
-    const engine3 = new SearchEngine({ dir: makeDir('robots-403'), config: { defaultDelayMs: 0, maxPagesPerRun: 10, maxHosts: 1, maxDepth: 0 } });
+    const engine3 = engineOf({ dir: makeDir('robots-403'), config: { defaultDelayMs: 0, maxPagesPerRun: 10, maxHosts: 1, maxDepth: 0 } });
     engine3.addSeeds([`${forbidOrigin}/page`]);
     engine3.start();
     await waitCrawl(engine3);
@@ -821,7 +1188,7 @@ test('Satine obeys robots.txt on redirects, evicts withdrawn pages and re-reads 
 
 test('Satine saves an interrupted crawl queue and continues it after a restart', async () => {
   const dir = makeDir('resume');
-  const first = new SearchEngine({ dir, config: { defaultDelayMs: 120, maxPagesPerRun: 20, maxHosts: 1, maxDepth: 0, maxConcurrency: 1 } });
+  const first = engineOf({ dir, config: { defaultDelayMs: 120, maxPagesPerRun: 20, maxHosts: 1, maxDepth: 0, maxConcurrency: 1 } });
   first.addSeeds([`${ORIGIN}/`, `${ORIGIN}/linked`]);
   first.start();
   const t0 = Date.now();
@@ -830,7 +1197,7 @@ test('Satine saves an interrupted crawl queue and continues it after a restart',
   await waitCrawl(first);
   assert.equal(first.queue.length, 1, 'the page that was not fetched yet stays in the saved queue');
   assert.equal(first.docs.size, 1);
-  const second = new SearchEngine({ dir });
+  const second = engineOf({ dir });
   assert.equal(second.queue.length, 1, 'the saved queue loads with the engine');
   const resumed = second.start();
   assert.equal(resumed.running, true);
