@@ -79,6 +79,7 @@ function verifySignatures() {
         file = $f
         exists = $true
         status = [string]$sig.Status
+        message = [string]$sig.StatusMessage
         signer = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '' }
         thumbprint = if ($sig.SignerCertificate) { $sig.SignerCertificate.Thumbprint } else { '' }
       }
@@ -103,12 +104,13 @@ function verifySignatures() {
     }
     if (row.status === 'Valid') {
       console.log(`PASS  ${name}: Valid signature by ${row.signer}`);
-    } else if (row.status === 'NotTrusted' || row.status === 'UnknownError') {
+    } else if (row.status === 'NotTrusted' || (row.status === 'UnknownError' && /not trusted|trusted root|certificate chain|untrusted/i.test(String(row.message || '')))) {
       // The signature is present but this machine does not trust the certificate root
       // (for example a self-signed test certificate). Windows on user PCs checks trust.
       console.log(`WARN  ${name}: ${row.status} (signed by ${row.signer || 'unknown'}; this PC does not trust the certificate)`);
     } else {
-      console.log(`FAIL  ${name}: ${row.status} (signed by ${row.signer || 'none'})`);
+      // Any other status (including a changed file or an invalid signature) is a failure.
+      console.log(`FAIL  ${name}: ${row.status} (${row.message || 'invalid signature'}; signed by ${row.signer || 'none'})`);
       bad += 1;
     }
   }

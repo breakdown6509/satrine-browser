@@ -169,6 +169,9 @@
       if (theme.a11y) applyA11yClasses(theme.a11y);
       if (pageKind === 'newtab' || pageKind === 'welcome' || pageKind === 'satine' || pageKind === 'torrents') injectA11yPageStyle();
       if (pageKind === 'newtab') applyNewTabSearch(theme.searchEngine);
+      if (theme.appVersion) {
+        document.querySelectorAll('[data-satrine-version]').forEach((node) => { node.textContent = String(theme.appVersion); });
+      }
       applyLogoTint(theme);
       if (theme.backgroundUrl && pageKind === 'newtab') {
         style.setProperty('--theme-image', `url("${theme.backgroundUrl}")`);
@@ -1129,12 +1132,21 @@
               if (action === 'subtitle-next') { const next = tracks[(cur + 1) % tracks.length]; try { next.mode = 'showing'; } catch (_) { /* ignore */ } }
             }
           }
-          lastMediaKey = '';
+          // Send the new state at once: a hidden tab does not run the one-second timer above,
+          // and the floating remote must show the result of the command it just sent.
+          const snap = mediaSnapshot();
+          if (snap) { lastMediaKey = JSON.stringify(snap); ipcRenderer.send('adv:media-state', snap); }
+          else lastMediaKey = '';
         } catch (_) { /* ignore */ }
       });
       let autoPip = false;
       ipcRenderer.on('adv-media-prefs', (_event, prefs) => { autoPip = Boolean(prefs && prefs.autoPip); });
       document.addEventListener('visibilitychange', () => {
+        // Keep the floating remote current when this tab goes to the background or comes back.
+        try {
+          const snap = mediaSnapshot();
+          if (snap) { lastMediaKey = JSON.stringify(snap); ipcRenderer.send('adv:media-state', snap); }
+        } catch (_) { /* ignore */ }
         // Best effort: Chromium may refuse Picture-in-Picture when the page did not get a click.
         if (document.visibilityState !== 'hidden' || !autoPip) return;
         try {

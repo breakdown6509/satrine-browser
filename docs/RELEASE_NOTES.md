@@ -1,3 +1,53 @@
+# Satrine 1.6.6 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.6 fixes bugs found in a full code review of the browser. It has no new features.
+This installer is not code-signed (same as 1.6.5).
+
+## Highlights
+
+- **Safe Browsing, fewer false alarms and the same protection:** official brand websites with
+  country endings (google.co.uk, amazon.de, ebay.co.uk, paypal.me), e-mail addresses in a link
+  or search address and news titles that start with a brand name no longer show a false
+  warning. Real copies (paypal.xyz, google.tk, paypa1.com, paypal.github.io,
+  paypal.s3.amazonaws.com) still get the danger warning, and a page title that is only the
+  brand name or the brand name plus a sign-in word still warns.
+- **Satine search and dashboard:** a query with only an exclusion (-site:example.com or -spam)
+  now runs; a crawled page's data-href and data-name values are not read as href or name; the
+  dashboard keeps text typed in the crawl limits while it refreshes and always shows its action
+  messages (for example "Nothing new to crawl.").
+- **Tabs, containers and privacy:** tabs shown in Side By Side or MultiView are never put to
+  sleep or hibernated; changing a container between saved and temporary asks first, clears the
+  old session and closes its tabs in that container, and keeps one normal tab open so the
+  window does not close (also when a container is deleted); a second private tab waits for the
+  private proxy route; turning Tor off during start stops the start; clearing cookies updates
+  the saved Remember Me file; no referrer is sent from HTTPS to HTTP; the bookmark icon fetch
+  refuses IPv4-mapped loopback and private addresses; a resumed download shows as progressing;
+  Open folder for a torrent reports an error when the folder cannot open.
+- **Updates, settings and vault:** prerelease versions sort correctly; an update download
+  stops after 60 seconds without data; clicking the active theme keeps the custom accent; a
+  failed settings save redraws the dialog; failed password vault and 2FA saves roll back in
+  memory; Quick Setup and Satrine AI helpers stop when their panel closes; a translation
+  language change clears the old result; Advanced Mode shows the real version and container
+  limit (30); bookmark backup import keeps tags and notes; restore matches bookmarks by cleaned
+  URL; the Welcome page closing card background, version and theme count are correct.
+- **All 1.6.5 features are included:** the Import Successful bookmark import message (dialog,
+  Welcome page and Advanced Mode), the 1.6.4 bookmark website icon fixes, the 1.6.3 bookmark
+  icons, the 1.6.2 desktop-target updates, the bookmarks bar overflow arrow », Satine search in
+  a SQLite database and the 1.6.0 tab tools.
+- **Downloads:** the GitHub release `v1.6.6` holds the installer (`Install-Satrine-1.6.6.exe`),
+  the portable zip, the standalone exe, the clean zip and the signed `update-manifest.json`.
+  Installed 1.5.x copies find 1.6.6 on the public legacy feed; 1.6.0 and newer copies find it on
+  the GitHub releases check. The installer is not code-signed.
+- **Tests:** 158 unit tests, `npm run test:e2e` 47 checks, Welcome page e2e 5 steps, Advanced
+  Mode e2e 22 steps, Satine e2e 9 steps, `npm run test:update` 26 checks, and the installer
+  default-folder check (updates the installed desktop copy in place and leaves 1.6.6
+  installed).
+
+---
+
 # Satrine 1.6.5 — Release Notes
 
 Release date: December 24, 2026

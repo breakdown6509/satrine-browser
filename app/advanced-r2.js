@@ -222,7 +222,7 @@
         <label class="adv-check">Sample every <select id="adv-perf-sample" class="adv-select" aria-label="Sample interval">${[5, 10, 15, 30, 60].map((n) => `<option value="${n}"${Number(prefs.sampleSeconds) === n ? ' selected' : ''}>${n} seconds</option>`).join('')}</select></label>
         <label class="adv-check"><input id="adv-perf-auto" type="checkbox" ${prefs.autoHibernate ? 'checked' : ''}> Hibernate idle background tabs automatically</label>
         ${C.btn('Save performance settings', 'perf-prefs-save', {}, 'small primary')}</div>`)}
-      <p class="adv-hint">Hibernation never touches the active tab, pinned tabs, private tabs, tabs playing audio or tabs shown in MultiView. SATRINE asks before it hibernates tabs by hand. Per-tab values come from Electron's process metrics; tabs that share a process are marked “shared process”.</p>`;
+      <p class="adv-hint">Hibernation never touches the active tab, pinned tabs, private tabs, tabs playing audio or tabs shown in MultiView or Side By Side. SATRINE asks before it hibernates tabs by hand. Per-tab values come from Electron's process metrics; tabs that share a process are marked “shared process”.</p>`;
     return C.frame('performance', body, { wide: true });
   };
   R.actions['perf-profile'] = async (ds) => { const res = await C.call('perfProfile', { profile: ds.profile }, { quiet: true }); if (res.ok) C.toast(`Profile set to ${((C.S.perf.profiles || {})[ds.profile] || {}).label || ds.profile}.`, 'success'); else C.toast(res.error || 'Unknown profile.', 'error'); };
@@ -260,7 +260,7 @@
       </div>`;
     }).join('');
     const body = `<div class="adv-section"><h3>How containers isolate websites</h3><p class="adv-hint">Each container is a separate Chromium session partition. Cookies, local storage, sign-in sessions and cache in one container are not visible to another container or to normal tabs. A temporary container lives in memory only. Containers use the same Tor / VPN route as normal tabs, and private tabs never use containers. Cookie and site data clearing below removes data that is already on the disk for that container.</p>
-      <div class="adv-row" style="margin-top:6px">${C.pill(list.length + ' containers')}${C.pill('Limit: 10')}</div></div>
+      <div class="adv-row" style="margin-top:6px">${C.pill(list.length + ' containers')}${C.pill('Limit: ' + (S.containerLimit || 30))}</div></div>
       ${C.section(`Your containers (${list.length})`, cards ? `<div class="adv-grid two">${cards}</div>` : C.empty('No containers yet. Create one below, for example “Work” or “Shopping”.'))}
       ${C.section('Create a container', `
         <div class="adv-row"><input id="adv-cont-name" class="adv-input grow" type="text" maxlength="40" placeholder="Name, e.g. Work" aria-label="Container name">
@@ -282,10 +282,23 @@
   R.actions['cont-open-url'] = async (ds) => { if (!/^https?:\/\//i.test(String(ds.url || ''))) { C.toast('Open a web page first.', 'info'); return; } const res = await C.call('tabOpenInContainer', { containerId: ds.id, url: ds.url }, { quiet: true }); if (res.ok) C.toast('Page opened in the container.', 'success'); else C.toast(res.error || 'Could not open the page.', 'error'); };
   R.actions['cont-edit'] = (ds) => { C.st.contEdit = ds.id; C.ui.renderModal(); };
   R.actions['cont-edit-cancel'] = () => { C.st.contEdit = ''; C.ui.renderModal(); };
-  R.actions['cont-edit-save'] = async (ds) => {
+  R.actions['cont-edit-save'] = (ds) => {
     const val = (id) => ((document.getElementById(id) || {}).value || '').trim();
-    const res = await C.call('containerUpdate', { id: ds.id, patch: { name: val('adv-cont-edit-name'), domains: val('adv-cont-edit-domains').split(/[\s,;]+/).map(cleanHost).filter(Boolean), permissionPreset: val('adv-cont-edit-perm'), color: val('adv-cont-edit-color'), temporary: Boolean((document.getElementById('adv-cont-edit-temp') || {}).checked) } }, { quiet: true });
-    if (res.ok) { C.st.contEdit = ''; C.toast('Container saved.', 'success'); } else C.toast(res.error || 'Could not save the container.', 'error');
+    const current = (C.S.containers || []).find((c) => c.id === ds.id);
+    const nextTemp = Boolean((document.getElementById('adv-cont-edit-temp') || {}).checked);
+    // Read the fields before a confirmation closes the panel.
+    const patch = { name: val('adv-cont-edit-name'), domains: val('adv-cont-edit-domains').split(/[\s,;]+/).map(cleanHost).filter(Boolean), permissionPreset: val('adv-cont-edit-perm'), color: val('adv-cont-edit-color'), temporary: nextTemp };
+    const save = async (reopen) => {
+      const res = await C.call('containerUpdate', { id: ds.id, patch }, { quiet: true });
+      if (res.ok) { C.st.contEdit = ''; C.toast('Container saved.', 'success'); } else C.toast(res.error || 'Could not save the container.', 'error');
+      if (reopen) C.openTool('containers');
+    };
+    const tabCount = current ? (current.tabs || []).length : 0;
+    if (current && tabCount && Boolean(current.temporary) !== nextTemp) {
+      C.confirmAsk({ title: nextTemp ? `Make “${current.name}” temporary?` : `Save “${current.name}” as a saved container?`, message: `${tabCount} open tab(s) in this container will close, and the container starts a new empty session.`, confirmLabel: 'Save and close tabs', danger: false, onYes: () => save(true) });
+      return;
+    }
+    return save(false);
   };
   R.actions['cont-clear'] = (ds) => {
     const c = (C.S.containers || []).find((x) => x.id === ds.id); if (!c) return;

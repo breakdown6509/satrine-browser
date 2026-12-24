@@ -668,3 +668,14 @@ test('Documentation exists for Advanced Mode with the 15 features and limitation
   assert.match(tr, /Release 1/); assert.match(tr, /Release 2/); assert.match(tr, /Release 3/);
   assert.match(tr, /limitation/i);
 });
+
+test('code review fixes: bookmark backup import keeps tag and note keys for the imported bookmarks', () => {
+  const parsed = R1.validateBookmarkImport(JSON.stringify({
+    kind: 'satrine-bookmarks',
+    bookmarks: [{ id: 'b-orig', url: 'https://example.com/a', title: 'A', folder: 'Bar' }],
+    meta: { 'b-orig': { tags: ['read'], description: 'A note', lastVisitedAt: 1234 } },
+  }));
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.bookmarks[0].id, 'b-orig', 'the backup id is kept so its meta can be found');
+  assert.deepEqual(parsed.meta['b-orig'].tags, ['read']);
+});

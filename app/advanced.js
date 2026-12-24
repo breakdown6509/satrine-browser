@@ -250,7 +250,7 @@
     { id: 'open-notes', title: 'Open My Notes', kind: 'Command', keywords: 'notes', run: () => ui.openModal('notes') },
     { id: 'open-torrents', title: 'Open Torrents', kind: 'Command', keywords: 'download torrent', run: () => ui.openModal('torrents') },
     { id: 'restore-last-closed', title: 'Reopen the last closed tab', kind: 'Command', keywords: 'restore last closed tab undo', run: () => api.tabAction('reopen-closed').then(() => refresh()) },
-    { id: 'find-duplicate-tabs', title: 'Find duplicate tabs', kind: 'Command', keywords: 'duplicate tabs same website', run: () => { openTool('tabs'); ctx.st.tabFilter = 'duplicates'; api.advCall('tabDuplicates').then((res) => { if (res && res.ok) { S.dupHint = res; ui.renderModal(); } }); } },
+    { id: 'find-duplicate-tabs', title: 'Find duplicate tabs', kind: 'Command', keywords: 'duplicate tabs same website', run: () => { openTool('tabs'); ctx.st.tabFilter = 'duplicates'; api.advCall('tabDuplicates').then((res) => { if (res && res.ok) { ctx.st.dupResult = res; ui.renderModal(); } }); } },
     { id: 'hibernate-background', title: 'Hibernate background tabs', kind: 'Command', keywords: 'sleep memory free', run: () => runHibernateFlow() },
     { id: 'toggle-vertical-tabs', title: 'Toggle vertical tabs', kind: 'Command', keywords: 'sidebar tab strip', run: () => toggleVerticalTabs() },
     { id: 'save-session', title: 'Save the current tabs to Session Vault', kind: 'Command', keywords: 'session save workspace', run: () => { openTool('sessions'); } },
@@ -741,7 +741,8 @@
     if (key === ' ') key = 'Space';
     else if (key.length === 1) key = key.toUpperCase();
     else if (key.indexOf('Arrow') === 0) key = key.slice(5);
-    else if (!/^F\d{1,2}$/.test(key) && !['PageUp', 'PageDown', 'Home', 'End', 'Enter', 'Tab', 'Backspace', 'Delete'].includes(key)) return '';
+    // Accept only the keys the main process accepts in cleanChord, so a saved shortcut is never dropped.
+    if (!/^([A-Z0-9]|F[1-9]|F1[0-2]|Space|Left|Right|Up|Down|Home|End|PageUp|PageDown)$/.test(key)) return '';
     if (!mods.length) return '';
     return [...mods, key].join('+');
   }

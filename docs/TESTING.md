@@ -3408,6 +3408,108 @@ make sure to update all github information and files to the latest".
   failure and cancel paths are covered by code wiring assertions (the cancel path shows no
   toast, as before); code signing.
 
+## 1ba. Code review bug fixes and release 1.6.6 (December 24, 2026)
+
+- **Request:** "code review and bug fix and fix any errors you find."
+- **Review:** nine read-only review subagents covered `main.js` (2), `app/renderer.js` (2), `lib/`
+  core and feature modules, the Advanced Mode brain and panel, the built-in pages and tab
+  preload, and `scripts/`. Each fix was confirmed by reading the code and with small `node -e`
+  probes. Three review items were left as known limits: mouse gestures do not reach page
+  content (needs a preload → main → renderer forwarding design), `make-portable` PowerShell
+  interpolation, and the update manifest text-size check after load.
+- **Fixes:**
+  - Safe Browsing (`lib/safe-browsing.js`): per-brand ownership (`BRAND_ALIASES`, shared
+    hosting excluded from company domains, regional ccTLD list) keeps google.co.uk,
+    amazon.de, ebay.co.uk, paypal.me, someone.github.io and AWS hosts quiet while paypal.xyz,
+    google.tk, paypa1.com, paypal.github.io and paypal.s3.amazonaws.com stay `danger`; the
+    `@` trick check reads the authority only; a page title that is only the brand or the
+    brand plus a sign-in word is a brand claim, news titles are not.
+  - Bookmark icons, URLs and backup: `isPrivateHost` decodes IPv4-mapped IPv6
+    (`[::ffff:7f00:1]`); `policyReferer` returns null on HTTPS→HTTP;
+    `mergeBookmarksForRestore` compares cleaned URLs; `validateBookmarkImport` keeps bookmark
+    ids so tags and notes apply.
+  - Satine and search: `extractPage` does not read `data-href`/`data-name`; a query with only
+    an exclusion is not empty; `importDocs` calls `_beforeWrite` before the transaction; the
+    dashboard poll keeps typed limits (`cfgDraft`) and shows action messages even when the
+    status did not change (`shownMessage`).
+  - Tabs, containers, privacy, Tor: tab sleep and Advanced hibernation skip Side By Side and
+    MultiView panes (and refuse a visible pane); changing a container between saved and
+    temporary asks first, clears the old session and closes its tabs while keeping one normal
+    tab open (also container delete); a second private tab awaits `privateSessionReady`;
+    `TorManager.start()` uses `runId` so `stop()` during start wins; `app:clearData` awaits
+    `saveRememberSessionCookies()`.
+  - `main.js`: `openTorrentFolder` awaits `shell.openPath`; a resumed download returns to
+    `progressing`; the update download aborts after 60 s without data; clicking the active
+    theme keeps `themeAccent`; the search engine error names all engines; `themePayload`
+    carries `appVersion`.
+  - Advanced Mode: link check result uses `reachable` (not `ok`); `call()` checks own methods;
+    site permission preset and container type changes keep their promises; blocked requests
+    are recorded as `blocked`; layout replace uses one `incomingLayout`; bookmark import meta
+    applies to the new ids; the status shows the real app version and container limit 30; the
+    performance hint names Side By Side.
+  - Vault and passwords: a failed `persist()` rolls back memory in `PasswordStore.save` and
+    `VaultLock.confirmTotpSetup`/`disableTotp`.
+  - UI: Import bookmarks and Welcome source checkboxes disable while busy or unreadable; star
+    `aria-label`; Rescue load error; translate language change clears the old result; Quick
+    Setup guards after awaits; AI helpers stop when the AI panel is closed; a failed setting
+    save redraws the modal; the floating media remote refreshes after a command and on
+    visibility change; Welcome closing card background, version placeholder and theme count
+    (14).
+  - Scripts: `publish-update.mjs` uses one notes text and requires a reported installer size;
+    `make-clean-zip.py` requires the README first line to name the version; `build-signed.mjs`
+    reports `StatusMessage` and treats an untrusted-signature `UnknownError` as a failure.
+- **Tests added:** five tests in `test/unit.test.mjs` (Safe Browsing official sites and
+  lookalike cases; icon guard, referrer, version order, search parsing, backup URL; failed
+  vault save rollback; app wiring for torrent folders, downloads, private tabs, update
+  timeout, hibernation, UI guards and scripts; Satine `shownMessage` and container confirmation
+  are in the wiring test) and one in `test/advanced.test.mjs` (backup import keeps bookmark
+  ids and meta). `npm run test:unit`: 158 of 158. `test/advanced-e2e.mjs` parks the test pointer
+  at the top-left corner before it reads the default help line, because the real mouse pointer
+  can rest over a tool tab when the Control Center opens.
+- **Audit:** one audit pass scored spec 7, design 5, correctness 6, quality 7 and named three
+  items, all fixed before the baseline build: (1) the new brand alias/TLD rules were too
+  broad (paypal.xyz, paypal.github.io, paypal.s3.amazonaws.com and a bare "PayPal" title
+  were missed) — replaced by per-brand ownership, shared-hosting exclusion, a regional TLD
+  list and a narrow title rule, with those cases added to the test; (2) Satine dashboard
+  actions gave no visible message when the status was unchanged — `shownMessage` now forces
+  the redraw; (3) switching or deleting a container could close the last tab and quit the app
+  — `cont-edit-save` asks first and `containerUpdate`/`containerDelete` open a normal tab
+  before closing the last one. The audit also noted that visible-pane IDs have two owners and
+  the version string is copied in `app/welcome.html`; these were left as is.
+- **Checks:** unit 158 of 158 (after the version bump); `npm run test:e2e` 47 of 47 on the dev
+  app and 47 of 47 on the installed 1.6.6 copy; `npm run test:advanced` 22 of 22;
+  `npm run test:satine` 9 of 9; `npm run test:welcome` 5 of 5 (run before the last Safe
+  Browsing and Satine dashboard edits); `node --check` on the changed JS files; Python AST
+  parse of `scripts/make-clean-zip.py`; probes of the Safe Browsing cases against the real
+  module. `npm run test:installer`: exit 0, `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`
+  (installed 1.6.6 over the 1.6.5 desktop copy). Installed `resources/app.asar` SHA-256
+  `e103c80e…` equals `dist/win-unpacked/resources/app.asar`; exe FileVersion 1.6.6; uninstall
+  `DisplayVersion` 1.6.6. No Satrine process was left running.
+- **Release:** version 1.6.6 in `package.json`, `package-lock.json` and
+  `test/adblock.test.mjs`; built `npm run dist`, `npm run portable`, `npm run standalone`
+  (`BUILD_EXIT=0`); `python scripts/make-clean-zip.py` passed its checks; GitHub release
+  **v1.6.6** (id 496535988): `publish-update.mjs --force` replaced `Install-Satrine-1.6.6.exe`
+  and `update-manifest.json` (the release had first been created with the old 1.6.5 installer
+  in `dist/` by an accidental `--help` run of the publish script; that asset was replaced
+  before any check), committed and verified the legacy manifest; the three other assets were
+  uploaded with the release-assets API. All five assets are present and GitHub's sha256
+  digests of the four binaries equal the local SHA-256 values below.
+- **Live update checks (no GitHub token):** `node scripts/check-update.mjs` exited 0 with 29
+  PASS lines and "ALL LIVE UPDATE CHECKS FOR SATRINE 1.6.6 PASSED".
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `dist/Install Satrine.exe` | 140,941,710 | `8a656eae671cfbbb122308eeda3fc702e008150e13e46885cf68b243728e5902` |
+| `dist/Satrine-Portable-1.6.6-win-x64.zip` | 184,142,880 | `c8e3fbc90161b801f98231c5eaca5ef286839d0e2ebf96c1bc5468b3a21b37ea` |
+| `dist/Satrine-Standalone-1.6.6-win-x64.exe` | 123,448,451 | `7ba01867cf6b57221c64ea6f3039735a5228bc2c974d57308a666da962661b93` |
+| `dist/Satrine-Browser-1.6.6.zip` | 140,934,334 | `85747f56860e9f25c5fce0b9fe063426700d8f35d44c1d466762f2b0159449bf` |
+| `dist/win-unpacked/resources/app.asar` | 63,572,429 | `e103c80eb822d994559dacea723491a15661c45af21df7cfb6cb18f06367a933` |
+
+- **Not checked:** manual click-through of the UI changes in the installed copy (automated e2e
+  runs only; no screenshot was viewed); the mouse-position-free help-line check on an installed
+  build; the container temporary-switch confirmation by a live click (wiring assertion only);
+  code signing.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

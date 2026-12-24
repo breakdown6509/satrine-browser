@@ -1664,3 +1664,45 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Not checked:** a manual click-through in the installed copy, a screenshot of the Welcome and
   Advanced Mode results, the native file-dialog cancel path in an e2e run (wiring assertion
   only), code signing.
+
+## 48. Code review bug fixes and release 1.6.6 (December 24, 2026)
+
+- **Request:** "code review and bug fix and fix any errors you find."
+- **Implementation:** nine read-only review subagents and direct `node -e` probes produced the
+  fix set across `lib/` (`safe-browsing.js`, `bookmark-icons.js`, `satrine-backup.js`,
+  `search/html.js`, `search/query.js`, `search/storage.js`, `updater.js`, `url-utils.js`,
+  `tor-manager.js`, `adv-main.js`, `adv-release1.js`, `vault-lock.js`, `passwords.js`),
+  `main.js`, `app/` (`renderer.js`, `advanced.js`, `advanced-r1.js`, `advanced-r2.js`,
+  `tab-preload.js`, `welcome.js`, `welcome.html`) and `scripts/` (`publish-update.mjs`,
+  `make-clean-zip.py`, `build-signed.mjs`). Section 1ba in `docs/TESTING.md` lists each fix.
+  Three review findings were left as known limits: mouse gestures not reaching page content,
+  `make-portable` PowerShell interpolation, and the update manifest text-size check after
+  load. In `app/advanced.js`, the duplicate-tab command now stores `ctx.st.dupResult` and
+  `chordFromEvent` validates its key like `cleanChord`.
+- **Checks:** unit 158 of 158 (five new tests in `test/unit.test.mjs`, one in
+  `test/advanced.test.mjs`); `npm run test:e2e` 47 of 47 on the dev app and 47 of 47 on the
+  installed 1.6.6 copy; `npm run test:advanced` 22 of 22; `npm run test:satine` 9 of 9;
+  `npm run test:welcome` 5 of 5; `npm run test:installer` 38 of 38 (`INSTALL_CHECK_FAILS=0`);
+  `node scripts/check-update.mjs` 29 PASS lines and "ALL LIVE UPDATE CHECKS FOR SATRINE 1.6.6
+  PASSED"; installed `app.asar` SHA-256 `e103c80e…` equals the build, exe FileVersion 1.6.6,
+  registry `DisplayVersion` 1.6.6; GitHub release **v1.6.6** (id 496535988) holds five assets
+  whose GitHub sha256 digests equal the local hashes; legacy feed updated and verified.
+- **Audit:** the single audit pass scored spec 7, design 5, correctness 6, quality 7 and named:
+  (1) the Safe Browsing alias/TLD exemption was too broad and let paypal.xyz, paypal.github.io,
+  paypal.s3.amazonaws.com and a bare "PayPal" title pass; (2) Satine dashboard actions lost
+  their message when the status signature did not change; (3) switching or deleting a container
+  could close the last tab and quit the app without a question. All three are fixed
+  (per-brand ownership with shared-hosting exclusion and a regional TLD list plus a narrow
+  title rule; `shownMessage` in the redraw check; `confirmAsk` in `cont-edit-save` and a
+  normal-tab guard in `containerUpdate` and `containerDelete`). The audit's smaller design
+  notes (two owners for visible-pane IDs, the copied version string in `welcome.html`) were
+  left as is. A test-side fix parks the Playwright pointer in the corner before it reads the
+  default Advanced help line, because the real mouse pointer can hover a tool tab when the
+  dialog opens.
+- **Release:** `publish-update.mjs --force` replaced the installer and manifest of release
+  v1.6.6 (a first accidental `--help` run had created the release from the old 1.6.5 installer
+  in `dist/`; the asset was replaced before any release check), committed the signed legacy
+  manifest, and the portable zip, standalone exe and clean zip were uploaded afterwards.
+- **Not checked:** manual UI click-through and screenshots (automated e2e runs only), the
+  native file-dialog paths, live Tor/Free VPN routing, code signing, GitHub Actions and Pages
+  runs (recorded in the follow-up commit if the workflow finishes after this commit).

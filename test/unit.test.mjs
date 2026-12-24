@@ -4056,3 +4056,144 @@ test('bookmark import shows Import Successful only after a successful import', (
     assert.ok(line.indexOf('C.st.bmImportResult = null;') > 0 && line.indexOf('C.st.bmImportResult = null;') < line.indexOf("await C.call("), 'the Advanced Mode Import Successful status is cleared before a new import');
   }
 });
+
+test('code review fixes: Safe Browsing stays quiet on official brand sites, e-mail in links and news titles', () => {
+  const safeUrls = [
+    'https://www.google.co.uk/', 'https://www.google.de/', 'https://www.google.com.br/', 'https://www.amazon.co.uk/dp/B001',
+    'https://www.amazon.de/', 'https://www.ebay.co.uk/', 'https://paypal.me/jane', 'https://protonmail.com/',
+    'https://mail.protonmail.com/', 'https://googlemail.com/', 'https://amazonaws.com/', 'https://githubusercontent.com/',
+    'https://www.yahoo.co.jp/', 'https://example.com/?email=a@example.com', 'https://www.google.com/search?q=x@www.google.com',
+    'https://www.paypal.com/signin?email=a@www.paypal.com', 'https://www.paypal.com/signin',
+    'https://someone.github.io/', 'https://github.io/', 'https://s3.amazonaws.com/', 'https://mybucket.s3.amazonaws.com/',
+  ];
+  for (const url of safeUrls) assert.equal(safeBrowsing.assessUrl(url), null, `not flagged: ${url}`);
+  for (const url of [
+    'https://paypal-secure-login.tk/account', 'https://paypal.com@evil.example/login', 'https://paypal.com.evil.example/', 'https://paypa1.com/', 'https://google.evil.example/',
+    'https://paypal.xyz/', 'https://paypal.shop/', 'https://google.net/', 'https://amazon.shop/', 'https://apple.xyz/', 'https://paypal.tk/', 'https://google.tk/',
+    'https://paypals.com/', 'https://paypal.github.io/', 'https://paypal.s3.amazonaws.com/',
+  ]) {
+    const hit = safeBrowsing.assessUrl(url);
+    assert.ok(hit && hit.kind === 'phishing' && hit.level === 'danger', `still flagged as a dangerous lookalike: ${url}`);
+  }
+  assert.equal(safeBrowsing.assessContent({ url: 'https://www.cnbc.com/2026/12/24/apple-earnings.html', title: 'Apple reports record quarterly earnings', text: 'Apple Inc. said revenue rose 12 percent.' }), null, 'a news title that starts with a brand name is not a fake brand page');
+  assert.equal(safeBrowsing.assessContent({ url: 'https://www.theverge.com/reviews', title: 'Amazon Kindle review: still the best e-reader', text: 'The new Kindle is a solid upgrade.' }), null);
+  assert.equal(safeBrowsing.assessContent({ url: 'https://evil-login.example/', title: 'PayPal Support', text: 'Sign in to your PayPal account to verify your account.' }).kind, 'phishing', 'a page that claims to be PayPal on another address is still flagged');
+  assert.equal(safeBrowsing.assessContent({ url: 'https://secure-portal.example/', title: 'PayPal', text: 'Welcome back. Please sign in to continue.', hasPasswordField: true }).kind, 'phishing', 'a bare brand name as the page title is still a brand claim');
+  assert.equal(safeBrowsing.assessContent({ url: 'https://secure-portal.example/', title: 'PayPal - Sign in', text: 'Welcome back.', hasPasswordField: true }).kind, 'phishing', 'brand name plus a sign-in word as the title is still a brand claim');
+  assert.equal(safeBrowsing.assessContent({ url: 'https://paypal.github.io/', title: 'Sign in to your PayPal account', text: 'Sign in to your PayPal account.', hasPasswordField: true }).kind, 'phishing', 'a PayPal page on shared GitHub hosting is still flagged');
+  assert.equal(safeBrowsing.assessContent({ url: 'https://paypal.s3.amazonaws.com/', title: 'PayPal Support', text: 'Sign in to your PayPal account.', hasPasswordField: true }).kind, 'phishing', 'a PayPal page on shared Amazon storage is still flagged');
+  assert.equal(safeBrowsing.assessContent({ url: 'https://someone.github.io/', title: 'GitHub account settings', text: 'Sign in to your GitHub account', hasPasswordField: true }), null, 'a normal GitHub Pages site is not flagged as a fake GitHub page');
+});
+
+test('code review fixes: icon guard, referrer downgrade, version order, search parsing and backup URLs', () => {
+  const icons = require('../lib/bookmark-icons.js');
+  for (const h of ['[::ffff:7f00:1]', '[::ffff:c0a8:101]', '[::ffff:a00:1]', '::ffff:7f00:1']) assert.equal(icons.isPrivateHost(h), true, `IPv4-mapped private host: ${h}`);
+  assert.equal(icons.isPrivateHost('[::ffff:808:808]'), false, 'IPv4-mapped public host stays public');
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'http://[::ffff:127.0.0.1]/favicon.ico'), false, 'a public bookmark cannot point the icon fetch at a mapped loopback address');
+  const { extractPage } = require('../lib/search/html.js');
+  const page = extractPage('<a data-href="https://evil.example/x" href="https://good.example/page">Good</a><meta data-name="description" content="wrong"><meta name="description" content="right">', 'https://example.com/');
+  assert.deepEqual(page.links.map((l) => l.url), ['https://good.example/page'], 'data-href is not read as href');
+  assert.equal(page.description, 'right', 'data-name is not read as name');
+  const { parseQuery } = require('../lib/search/query.js');
+  const onlyExcludedSite = parseQuery('-site:example.com');
+  assert.equal(onlyExcludedSite.isEmpty, false, 'a query with only an excluded site is not empty');
+  assert.deepEqual(onlyExcludedSite.alternatives[0].excludeSites, ['example.com']);
+  assert.equal(parseQuery('-spam').isEmpty, false, 'a query with only a minus word is not empty');
+  assert.equal(compareVersions('1.2.0-beta.1', '1.2.0'), -1, 'a prerelease is older than its final release');
+  assert.equal(compareVersions('1.2.0-beta.2', '1.2.0-beta.1'), 1);
+  assert.equal(compareVersions('1.2.0', '1.2.0-beta.1'), 1);
+  assert.equal(policyReferer('https://a.example/secret/page', 'http://b.example/x'), null, 'no referrer on an HTTPS to HTTP downgrade');
+  const backup = require('../lib/satrine-backup.js');
+  const merged = backup.mergeBookmarksForRestore([{ id: 'a', url: 'https://example.com', title: 'Existing', folder: 'Bar' }], [{ url: 'https://example.com/', title: 'From backup', folder: 'Bar' }], 5000);
+  assert.equal(merged.added, 0, 'https://example.com and https://example.com/ are the same bookmark');
+  assert.equal(merged.bookmarks.length, 1);
+});
+
+test('code review fixes: failed vault saves roll back the in-memory state', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'satrine-rollback-'));
+  try {
+    const fakeSafeStorage = {
+      isEncryptionAvailable: () => true,
+      encryptString: (value) => Buffer.from(`enc:${value}`),
+      decryptString: (buffer) => buffer.toString().slice(4),
+    };
+    const store = new PasswordStore({ file: path.join(tmp, 'passwords.json'), safeStorage: fakeSafeStorage });
+    assert.equal(store.save({ site: 'Example', host: 'example.com', username: 'me', password: 'one' }).ok, true);
+    store.persist = () => { throw new Error('disk full'); };
+    assert.equal(store.save({ site: 'Other', host: 'other.example', username: 'me', password: 'two' }).ok, false);
+    assert.equal(store.list().length, 1, 'a failed save does not leave a new login in memory');
+    assert.equal(store.save({ id: store.list()[0].id, site: 'Example', host: 'example.com', username: 'me', password: 'changed' }).ok, false);
+    assert.equal(store.forHost('example.com')[0].password, 'one', 'a failed update keeps the old password in memory');
+
+    const lock = new VaultLock({ file: path.join(tmp, 'vault-lock.json'), safeStorage: fakeSafeStorage });
+    assert.equal(lock.setup('master-pass-1').ok, true);
+    const totp = lock.beginTotpSetup();
+    lock.persist = () => { throw new Error('disk full'); };
+    assert.equal(lock.confirmTotpSetup(generateTotp(totp.secret)).ok, false);
+    assert.equal(lock.status().totpEnabled, false, 'a failed 2FA save keeps 2FA off in memory');
+    assert.ok(lock.pendingTotpSecret, 'the pending 2FA secret is kept so the same code can be retried');
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+  }
+});
+
+test('code review fixes: app wiring for torrent folders, downloads, private tabs, updates, hibernation and UI guards', () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const mainJs = readRel('main.js').replace(/\r\n/g, '\n');
+  const advMain = readRel('lib/adv-main.js');
+  const advR2 = readRel('app/advanced-r2.js');
+  const renderer = readRel('app/renderer.js').replace(/\r\n/g, '\n');
+  const tabPreload = readRel('app/tab-preload.js');
+  const welcomeHtml = readRel('app/welcome.html');
+  const welcomeJs = readRel('app/welcome.js');
+  const tor = readRel('lib/tor-manager.js');
+  const vaultLock = readRel('lib/vault-lock.js');
+  const passwords = readRel('lib/passwords.js');
+
+  assert.ok(mainJs.includes('async function openTorrentFolder(id) {') && mainJs.includes('const error = await shell.openPath(saved);') && mainJs.includes('const error = await shell.openPath(folder);') && mainJs.includes('const error = await shell.openPath(fallbackDir);'), 'Torrents Open folder waits for shell.openPath');
+  assert.ok(mainJs.includes("else if (state === 'progressing' && record.state === 'interrupted') record.state = 'progressing';"), 'a resumed download returns to progressing');
+  assert.ok(mainJs.includes('let privateSessionReady = Promise.resolve();') && mainJs.includes('if (privateSession) { await privateSessionReady; return privateSession; }') && mainJs.includes('privateSessionReady = applyProxy();'), 'a second private tab waits until the proxy route is applied');
+  assert.ok(mainJs.includes('const armIdle = () => {') && mainJs.includes('signal: controller.signal') && mainJs.includes('if (idleTimer) clearTimeout(idleTimer);') && mainJs.includes('armIdle();\n      if (done) break;'), 'a stalled update download stops after 60 seconds without data');
+  assert.ok(mainJs.includes('// Also drop the saved session cookies, so cleared cookies cannot come back after a restart.\n      await saveRememberSessionCookies();'), 'clearing cookies also saves the Remember Me cookie file');
+  assert.ok(mainJs.includes("if (key === 'theme' && previous !== next) settings.themeAccent = '';"), 'clicking the active theme keeps the custom accent');
+  assert.ok(mainJs.includes('Startpage, Ecosia or Yahoo.'), 'the search engine error names every engine');
+  assert.ok(mainJs.includes('const visiblePanes = new Set();') && mainJs.includes('sleepCandidates(items, { activeId: activeTabId, now }).filter((id) => !visiblePanes.has(id));') && mainJs.includes('isVisiblePane: (id) => sideBySide.isPane(id)'), 'tab sleep skips tabs in Side By Side and MultiView panes');
+  assert.ok(mainJs.includes('appVersion: app.getVersion(),'), 'built-in pages receive the app version');
+
+  assert.ok(advMain.includes('reachable: okCount') && advMain.includes('!Object.prototype.hasOwnProperty.call(methods, method)'), 'the link check result does not overwrite ok and only own actions run');
+  assert.ok(advMain.includes('function isVisiblePane(id) {') && advMain.includes("if (isVisiblePane(tab.id)) return { ok: false, error: 'This tab is shown in a split or MultiView pane.' };") && advMain.includes('if (paneIds.includes(tab.id) || isVisiblePane(tab.id)) continue;'), 'Advanced hibernation refuses tabs in visible panes');
+  assert.ok(advMain.includes("if (state !== 'default') S.sites[k].preset = 'custom';") && advMain.includes('if (prev.temporary !== merged.temporary) {'), 'permission Preset and container type changes keep their promises');
+  assert.ok(advMain.includes('if (closing.length && closing.length === liveTabs().length) await ctx.createTab(NEWTAB_FALLBACK(), { active: false });') && advMain.includes('if (tabsIn.length && tabsIn.length === liveTabs().length) await ctx.createTab(NEWTAB_FALLBACK(), { active: false });'), 'changing or deleting a container never closes the last tab and quits the app');
+  const contSaveStart = advR2.indexOf("R.actions['cont-edit-save'] = (ds) => {");
+  const contSaveBlock = contSaveStart >= 0 ? advR2.slice(contSaveStart, advR2.indexOf("R.actions['cont-clear']", contSaveStart)) : '';
+  assert.ok(contSaveBlock.includes('C.confirmAsk(') && contSaveBlock.includes('Boolean(current.temporary) !== nextTemp') && contSaveBlock.includes('const patch = {'), 'changing a container between saved and temporary asks first, and reads the fields before the panel closes');
+  assert.ok(advMain.includes("blocked, error: '',") && advMain.includes('ERR_BLOCKED_BY_CLIENT'), 'blocked requests are recorded as blocked, not failed');
+  assert.ok(advMain.includes('const incomingLayout = incoming.layouts.find') && advMain.includes('if (meta[item.id]) S.bookmarks.meta[id] = R1.cleanBookmarkMeta(meta[item.id]);'), 'layout replace and bookmark backup notes work');
+  assert.ok(advMain.includes('appVersion: app.getVersion(),') && advMain.includes('containerLimit: R2.CONTAINER_LIMIT,'), 'Advanced Mode shows the real build and container limit');
+
+  assert.ok(renderer.includes("const loadError = st.error ?") && renderer.includes('${loadError}${err}'), 'a Rescue load error is shown');
+  assert.ok(renderer.includes("els.starButton.setAttribute('aria-label', bookmarked ? 'Remove bookmark' : 'Bookmark this page');"), 'the star button aria-label matches its state');
+  assert.ok(renderer.includes("${importState.busy || s.error || !hasData(s) ? 'disabled' : ''}>") && renderer.includes("${st.busy || s.error || !count ? 'disabled' : ''}>"), 'unreadable and empty profiles cannot be ticked');
+  assert.ok(renderer.includes("if (t.matches('[data-import-source]')) {\n        if (importState.busy) { renderModal(); return; }"), 'import ticks cannot change during an import');
+  assert.ok(renderer.includes("translateState.lang = t.value; translateState.result = ''; translateState.showOriginal = false; translateState.confirm = false; translateState.error = '';"), 'a new translation language clears the old result and asks for consent again');
+  assert.ok(renderer.includes('const pending = satineState.message !== satineState.shownMessage;') && renderer.includes('const same = !showSpinner && !satineState.error && !pending && sig === satineState.statusSig;') && renderer.includes('shownMessage: \'\' };') && renderer.includes('...(satineState.cfgDraft || {})') && renderer.includes("if (e.target.id && e.target.id.indexOf('sa-cfg-') === 0) {"), 'the Satine dashboard poll skips needless redraws, still draws action messages and keeps typed limits');
+  assert.ok((renderer.split("if (!modal || modal.type !== 'quick-setup') return;").length - 1) >= 3, 'Quick Setup actions stop when the dialog closes');
+  assert.ok(renderer.includes("if (modal && modal.type === 'settings') applySettingsFilter();"), 'an update refresh keeps the settings search filter');
+  assert.ok((renderer.split('if (!aiOpen) return;').length - 1) >= 3, 'AI helpers do not send when Satrine AI is turned off');
+  assert.ok((renderer.split('if ((!res || res.ok === false) && modal) renderModal();').length - 1) >= 2, 'a refused setting value is redrawn');
+
+  assert.ok(tor.includes('const runId = ++this.runId;') && tor.includes('if (this.stopping || this.runId !== runId) return;') && tor.includes('this.runId += 1;'), 'turning Tor off during start stops the stale start');
+  assert.ok(vaultLock.includes('this.config.totpEnabled = before.totpEnabled;') && passwords.includes('if (isNew) this.entries = this.entries.filter((e) => e !== target);'), 'failed vault saves roll back memory');
+
+  assert.ok(tabPreload.includes('if (theme.appVersion) {') && tabPreload.includes('the floating remote must show the result of the command it just sent.') && tabPreload.includes('Keep the floating remote current when this tab goes to the background or comes back.'), 'the floating remote gets a fresh snapshot after a command and on tab visibility changes');
+  assert.ok(welcomeHtml.includes('--closing-bg: rgba(13, 22, 41, .86);') && welcomeHtml.includes('data-satrine-version') && welcomeHtml.includes('14 built-in and open-source themes') && welcomeHtml.includes('14 themes + color wheel + image'), 'the Welcome page closing card has a dark background, the real version and the real theme count');
+  assert.ok(welcomeJs.includes('box.disabled = busy || !src || Boolean(src.error) || !hasData(src);') && welcomeJs.includes('if (busy) { box.checked = selected.has(s.id); return; }'), 'Welcome import ticks cannot change during an import');
+
+  const publish = readRel('scripts/publish-update.mjs');
+  const cleanZip = readRel('scripts/make-clean-zip.py');
+  const signed = readRel('scripts/build-signed.mjs');
+  assert.ok(publish.includes('const releaseNotes = notes ||') && publish.includes('installerLength === manifest.size') && !publish.includes('!installerLength || installerLength === manifest.size'), 'publish signs the same notes it shows and requires a reported installer size');
+  assert.ok(cleanZip.includes("if f'Satrine Browser {VERSION} -' not in first_line:"), 'the clean zip checks that the README names this version');
+  assert.ok(signed.includes('message = [string]$sig.StatusMessage') && signed.includes("row.status === 'UnknownError' && /not trusted|trusted root|certificate chain|untrusted/i.test"), 'an invalid signature is a failure, not a warning');
+});

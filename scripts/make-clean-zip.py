@@ -53,6 +53,9 @@ def main():
     readme = README_SRC.read_bytes().replace(b'\r\n', b'\n').replace(b'\r', b'\n').replace(b'\n', b'\r\n')
     if not readme.strip():
         fail('docs/MOCK_RUN_README.txt is empty.')
+    first_line = readme.split(b'\n', 1)[0].decode('utf-8', 'replace').strip()
+    if f'Satrine Browser {VERSION} -' not in first_line:
+        fail(f'docs/MOCK_RUN_README.txt starts with "{first_line}"; update it to name Satrine Browser {VERSION} before building the clean zip.')
     crlf = readme.count(b'\r\n')
     bare_lf = readme.count(b'\n') - crlf
     bare_cr = readme.count(b'\r') - crlf

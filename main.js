@@ -431,6 +431,7 @@ let rememberSessionStore = null;
 let rememberSaveTimer = null;
 let aiSession = null;
 let privateSession = null;
+let privateSessionReady = Promise.resolve();
 let privateEpoch = 0;
 let torManager = null;
 let torrentManager = null;
@@ -905,6 +906,7 @@ async function downloadUpdate() {
   };
   broadcastUpdate();
   let out = null;
+  let idleTimer = null;
   try {
     fs.mkdirSync(UPDATE_DOWNLOAD_DIR, { recursive: true });
     // Keep only the newest downloaded installer so old updates do not pile up on disk.
@@ -918,7 +920,14 @@ async function downloadUpdate() {
     for (const stale of [partial, target]) {
       try { fs.rmSync(stale, { force: true }); } catch (_) { /* ignore */ }
     }
-    const res = await net.fetch(manifest.url, { cache: 'no-store' });
+    // Stop a stalled update download after 60 seconds with no data, so Updates never stays stuck.
+    const controller = new AbortController();
+    const armIdle = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { try { controller.abort(); } catch (_) { /* ignore */ } }, 60000);
+    };
+    armIdle();
+    const res = await net.fetch(manifest.url, { cache: 'no-store', signal: controller.signal });
     if (!res.ok) throw new Error(`The update server answered with code ${res.status}.`);
     if (!res.body) throw new Error('The update server sent an empty reply.');
     out = fs.createWriteStream(partial);
@@ -928,6 +937,7 @@ async function downloadUpdate() {
     let lastReport = 0;
     for (;;) {
       const { done, value } = await reader.read();
+      armIdle();
       if (done) break;
       received += value.length;
       if (received > manifest.size || received > updaterLib.MAX_INSTALLER_BYTES) {
@@ -968,6 +978,8 @@ async function downloadUpdate() {
     broadcastUpdate();
     broadcast();
     return { ok: false, error: updateState.error };
+  } finally {
+    if (idleTimer) clearTimeout(idleTimer);
   }
 }
 
@@ -1178,6 +1190,7 @@ function themePayload() {
     logoFilter: logoFilterFor(palette, false),
     logoFilterContrast: logoFilterFor(palette, true),
     searchEngine: searchEngineConfig(settings.searchEngine),
+    appVersion: app.getVersion(),
     backgroundUrl: themeBackgroundUrl(),
     backgroundName: settings.themeBackground ? String(settings.themeBackgroundName || 'Custom image') : '',
     a11y: {
@@ -1997,11 +2010,13 @@ function setupAiSession(ses) {
 }
 
 async function getPrivateSession() {
-  if (privateSession) return privateSession;
+  if (privateSession) { await privateSessionReady; return privateSession; }
   const ses = session.fromPartition(`satrine-private-${++privateEpoch}`, { cache: false });
   setupPrivacySession(ses, 'private');
   privateSession = ses;
-  await applyProxy();
+  // A second private tab made while the proxy is still being applied must wait for it too.
+  privateSessionReady = applyProxy();
+  await privateSessionReady;
   return ses;
 }
 
@@ -2223,6 +2238,7 @@ function registerDownload(item, ses, label) {
     const currentPath = item.getSavePath();
     if (currentPath) record.path = currentPath;
     if (state === 'interrupted') record.state = 'interrupted';
+    else if (state === 'progressing' && record.state === 'interrupted') record.state = 'progressing';
     broadcast();
   });
   item.once('done', (_event, state) => {
@@ -2515,7 +2531,12 @@ function runTabSleepSweep(now = Date.now()) {
       newTab: tab.newTab, audible, lastActiveAt: tab.lastActiveAt || tab.createdAt, createdAt: tab.createdAt,
     };
   });
-  const ids = sleepCandidates(items, { activeId: activeTabId, now });
+  // Never put a tab to sleep while it is on screen in a Side By Side or MultiView pane.
+  const visiblePanes = new Set();
+  const splitNow = sideBySide.snapshot();
+  if (splitNow) { visiblePanes.add(splitNow.leftId); visiblePanes.add(splitNow.rightId); }
+  if (advanced.isMultiViewActive()) { for (const id of advanced.multiPaneIds()) visiblePanes.add(id); }
+  const ids = sleepCandidates(items, { activeId: activeTabId, now }).filter((id) => !visiblePanes.has(id));
   let count = 0;
   for (const id of ids) {
     const tab = tabs.get(id);
@@ -4685,7 +4706,7 @@ async function openWelcomeTab() {
   return { ok: true, tabId: created.id };
 }
 
-function openTorrentFolder(id) {
+async function openTorrentFolder(id) {
   try {
     const fallbackDir = ensureFolder(effectiveTorrentDir());
     if (id && torrentManager) {
@@ -4694,7 +4715,7 @@ function openTorrentFolder(id) {
         const saved = record.savePath ? path.resolve(record.savePath) : '';
         if (saved && fs.existsSync(saved)) {
           if (fs.statSync(saved).isDirectory()) {
-            const error = shell.openPath(saved);
+            const error = await shell.openPath(saved);
             return { ok: !error, error: error || null };
           }
           shell.showItemInFolder(saved);
@@ -4702,12 +4723,12 @@ function openTorrentFolder(id) {
         }
         const folder = torrentManager.baseDirFor(record);
         if (folder && fs.existsSync(folder)) {
-          const error = shell.openPath(folder);
+          const error = await shell.openPath(folder);
           return { ok: !error, error: error || null };
         }
       }
     }
-    const error = shell.openPath(fallbackDir);
+    const error = await shell.openPath(fallbackDir);
     return { ok: !error, error: error || null };
   } catch (err) {
     return { ok: false, error: err.message };
@@ -5011,7 +5032,7 @@ function sanitizeSettingValue(key, value) {
   if (key === 'weatherCity') return { ok: true, value: String(value || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) };
   if (key === 'searchEngine') {
     const id = normalizeSearchEngine(value, null);
-    return id ? { ok: true, value: id } : { ok: false, error: 'Choose Satine, DuckDuckGo, Google, Bing, Brave Search, Startpage or Ecosia.' };
+    return id ? { ok: true, value: id } : { ok: false, error: 'Choose Satine, DuckDuckGo, Google, Bing, Brave Search, Startpage, Ecosia or Yahoo.' };
   }
   if (key === 'dashboard') {
     const src = value && typeof value === 'object' ? value : {};
@@ -5049,7 +5070,7 @@ function applySettingValue(key, value, { record = true, batch = false } = {}) {
   const next = checked.value;
   if (record && settingHistory) settingHistory.record(key, SETTING_LABELS[key] || key, previous, next);
   settings[key] = next;
-  if (key === 'theme') settings.themeAccent = '';
+  if (key === 'theme' && previous !== next) settings.themeAccent = '';
   // MultiView belongs to Advanced Mode. Leaving Advanced Mode stops the live pane layout, so Easy
   // and Standard Mode never show panes without the MultiView bar; saved layouts stay.
   if (key === 'experienceMode' && next !== 'advanced' && advanced && typeof advanced.isMultiViewActive === 'function' && advanced.isMultiViewActive()) {
@@ -6899,6 +6920,8 @@ function registerIpc() {
       } catch (err) {
         log(`clear data error: ${err.message}`);
       }
+      // Also drop the saved session cookies, so cleared cookies cannot come back after a restart.
+      await saveRememberSessionCookies();
     }
     notify('Browsing data cleared.', 'success', historyCleared ? { action: 'undo-last', label: 'Undo' } : null);
     broadcast();
@@ -8679,6 +8702,7 @@ if (gotLock) {
       companion: getCompanionLib(),
       tabTextSizeZoom: () => textSizeZoom(),
       onMultiViewActive: () => { sideBySide.clear(); },
+      isVisiblePane: (id) => sideBySide.isPane(id) || Boolean(advanced && advanced.isMultiViewActive() && advanced.multiPaneIds().includes(id)),
       createTab, closeTab, activateTab, navigateTab, applyLayout, reorderTabs, normalizeTabOrder, assignTabToGroup,
       applyProxy, setupPrivacySession,
       extensions: {

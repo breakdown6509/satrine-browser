@@ -324,6 +324,10 @@ async function run() {
     for (const label of ['Privacy and Security', 'Tab and Workspace Management', 'Customization', 'Performance', 'Website Data', 'Network Diagnostics', 'Productivity', 'Media', 'Extensions', 'Session Management']) {
       assert.ok(center.includes(label), `Control Center lists the category ${label}`);
     }
+    // The real mouse pointer can rest over the dialog when it opens, which hovers a tab. Park
+    // the test pointer in the corner so the help line starts with its plain hint.
+    await page.mouse.move(4, 4);
+    await waitFor(async () => /Point to or focus a tool tab/.test(await page.locator('#adv-tab-help').innerText()), 'help line starts with its hint', 3000);
     // All 15 tool tabs are visible at once: the bar wraps into rows and never scrolls sideways.
     const bar = await tabBarInfo();
     assert.equal(bar.overflowX, 'visible', 'the tool tab bar does not scroll sideways');

@@ -86,6 +86,13 @@
     importRun.disabled = busy || count === 0;
     if (importRescan) importRescan.disabled = busy;
     if (consentBox) consentBox.disabled = busy;
+    // Source ticks cannot change while an import is running, so the result matches the ticks on screen.
+    if (importList) {
+      for (const box of importList.querySelectorAll('input[type="checkbox"]')) {
+        const src = sources.find((s) => String(s.id) === String(box.dataset.welcomeImportSource));
+        box.disabled = busy || !src || Boolean(src.error) || !hasData(src);
+      }
+    }
   }
 
   function renderSources() {
@@ -107,6 +114,7 @@
       box.disabled = Boolean(s.error) || !hasData(s);
       box.checked = selected.has(s.id);
       box.addEventListener('change', () => {
+        if (busy) { box.checked = selected.has(s.id); return; }
         if (box.checked) selected.add(s.id);
         else selected.delete(s.id);
         updateControls();

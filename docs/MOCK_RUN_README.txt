@@ -1,4 +1,4 @@
-Satrine Browser 1.6.5 - Mock Release
+Satrine Browser 1.6.6 - Mock Release
 ====================================
 
 Thank you for trying this mock release of Satrine Browser.
@@ -46,12 +46,23 @@ history and settings in %APPDATA%\Satrine stay on the computer.
 
 Notes
 -----
-- Satrine 1.6.5 checks the public GitHub releases when it starts and every 6
+- Satrine 1.6.6 checks the public GitHub releases when it starts and every 6
   hours. When a newer version is ready, a bar at the top of the window shows
   the Update Satrine button. Settings > Updates > Check for updates downloads,
   checks and starts the installer at once. Every update installs over the
   installed desktop copy (the Desktop version) in the same folder and keeps
   your data.
+- Code review fixes in 1.6.6: Safe Browsing no longer warns on official brand
+  sites with country endings (google.co.uk, amazon.de, paypal.me), e-mail
+  addresses in links, or news titles that start with a brand name, while real
+  copies (paypal.xyz, paypa1.com, paypal.github.io, paypal.s3.amazonaws.com)
+  still get the danger warning. A Satine query with only an exclusion now runs,
+  and the dashboard keeps typed limits while it refreshes. Tabs in Side By Side
+  or MultiView are never put to sleep or hibernated. Changing a container
+  between saved and temporary asks first, clears the old session and keeps one
+  normal tab open. Import source checkboxes disable during an import, failed
+  vault saves roll back in memory, and an update download stops after 60
+  seconds without data.
 - Bookmark website icons: bookmarks show the website's own icon (favicon) instead
   of a letter when the site has one, in the bookmarks bar, the Bookmarks dialog,
   the » More bookmarks menu and the My Favorite Websites card on the homepage.
@@ -100,5 +111,5 @@ Notes
 - The Password Vault, Tor and the Free VPN work only inside Satrine. They
   do not cover other apps on the computer.
 - File details for Install Satrine.exe:
-  Size:    140,938,024 bytes
-  SHA-256: 07527ace02ab6cbd7a1b26ee784aef95cbd78c5ac54b7964a0025b0413aea72f
+  Size:    140,941,710 bytes
+  SHA-256: 8a656eae671cfbbb122308eeda3fc702e008150e13e46885cf68b243728e5902

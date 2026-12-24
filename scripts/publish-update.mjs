@@ -100,6 +100,8 @@ const tag = String(typeof args.tag === 'string' ? args.tag : `v${version}`).trim
 const notesFile = typeof args['notes-file'] === 'string' ? path.resolve(ROOT, args['notes-file']) : '';
 if (notesFile && !fs.existsSync(notesFile)) fail(`notes file not found: ${notesFile}`);
 const notes = cleanReleaseNotes(notesFile ? fs.readFileSync(notesFile, 'utf8') : (typeof args.notes === 'string' ? args.notes : ''));
+// The same text goes into the signed manifest and the release page, so they always match.
+const releaseNotes = notes || `Satrine ${version} installer for Windows 64-bit.`;
 const keyPath = path.resolve(ROOT, typeof args.key === 'string' ? args.key : 'keys/satrine-update-private.pem');
 const outPath = path.resolve(ROOT, typeof args.out === 'string' ? args.out : 'dist/update-manifest.json');
 const manifestAssetName = 'update-manifest.json';
@@ -180,7 +182,7 @@ if (existing.ok && existing.data && existing.data.id) {
   }
   release = existing.data;
   const updated = await api('PATCH', `/repos/${owner}/${repoName}/releases/${release.id}`, {
-    json: { name: `Satrine ${version}`, body: notes || `Satrine ${version} installer for Windows 64-bit.`, make_latest: 'true' },
+    json: { name: `Satrine ${version}`, body: releaseNotes, make_latest: 'true' },
   });
   if (!updated.ok) fail(apiError('updating the GitHub release notes', updated));
   release = updated.data;
@@ -191,7 +193,7 @@ if (existing.ok && existing.data && existing.data.id) {
       tag_name: tag,
       target_commitish: branch,
       name: `Satrine ${version}`,
-      body: notes || `Satrine ${version} installer for Windows 64-bit.`,
+      body: releaseNotes,
       draft: false,
       prerelease: false,
       make_latest: 'true',
@@ -217,9 +219,10 @@ async function replaceAsset(name, bytes, type) {
     body: bytes,
     contentType: type,
   });
-  if (!upload.ok) fail(apiError(`uploading the ${name} asset`, upload));
+  const repairNote = oldAsset ? ' The release is incomplete now: run this publish command again with --force to repair it.' : '';
+  if (!upload.ok) fail(apiError(`uploading the ${name} asset`, upload) + repairNote);
   if (!upload.data || upload.data.size !== bytes.length) {
-    fail(`the uploaded ${name} size does not match (${upload.data ? upload.data.size : '?'} vs ${bytes.length})`);
+    fail(`the uploaded ${name} size does not match (${upload.data ? upload.data.size : '?'} vs ${bytes.length}).${repairNote}`);
   }
   return upload.data;
 }
@@ -258,12 +261,13 @@ for (let attempt = 1; attempt <= 10; attempt += 1) {
   try {
     const head = await fetch(downloadUrl, { method: 'HEAD', redirect: 'follow' });
     installerLength = Number(head.headers.get('content-length') || 0);
-    if (head.ok && (!installerLength || installerLength === manifest.size)) { installerOk = true; break; }
+    // A reply without a length is not proof; the next attempt checks again.
+    if (head.ok && installerLength === manifest.size) { installerOk = true; break; }
   } catch (_) { /* retry */ }
   if (attempt < 10) await sleep(6000);
 }
 if (!installerOk) fail(`the installer download address is not ready or has the wrong size: ${downloadUrl}`);
-console.log(`[publish-update] Verified the installer download address: ${installerLength ? `${installerLength.toLocaleString('en-US')} bytes` : 'size not reported by HEAD'}`);
+console.log(`[publish-update] Verified the installer download address: ${installerLength.toLocaleString('en-US')} bytes`);
 
 // 6. Keep the legacy public feed current for copies 1.5.x and older (see publishLegacyFeed).
 let legacyRawUrl = '';

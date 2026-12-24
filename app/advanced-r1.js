@@ -80,7 +80,7 @@
       ${C.section(`Tools (${list.length})`, cards ? `<div class="adv-tool-grid">${cards}</div>` : C.empty('No tool matches that search. Try another word.'))}
       <div class="adv-grid two">
         ${C.section('Recent activity', `<ul class="adv-activity">${activity}</ul>`)}
-        ${C.section('Status', `<div class="adv-row">${C.pill(S.tabs.length + ' tabs open')}${C.pill('Active website: ' + (S.activeHost || 'none'))}${C.pill('Mode: Advanced', 'ok')}${C.pill('SATRINE build ' + (S.buildVersion || ''))}</div><p class="adv-hint">Every tool opens its real controls. Nothing here shows simulated statistics: numbers come from this browser on this computer.</p>`)}
+        ${C.section('Status', `<div class="adv-row">${C.pill(S.tabs.length + ' tabs open')}${C.pill('Active website: ' + (S.activeHost || 'none'))}${C.pill('Mode: Advanced', 'ok')}${C.pill('SATRINE build ' + (S.appVersion || S.buildVersion || ''))}</div><p class="adv-hint">Every tool opens its real controls. Nothing here shows simulated statistics: numbers come from this browser on this computer.</p>`)}
       </div>`;
     return C.frame('center', body, { wide: true });
   };
@@ -494,7 +494,7 @@
   R.actions['bm-check-links'] = async () => {
     C.toast('Checking bookmark links. This can take a few seconds...', 'info');
     const res = await C.call('bookmarkCheckLinks', {}, { quiet: true });
-    if (res.ok) C.toast(`Checked ${res.checked} link(s): ${res.ok === undefined ? '' : res.ok} reachable, ${res.broken} with problems${res.skipped ? `, ${res.skipped} skipped (limit 150 per run)` : ''}.`, res.broken ? 'warning' : 'success');
+    if (res.ok) C.toast(`Checked ${res.checked} link(s): ${res.reachable} reachable, ${res.broken} with problems${res.skipped ? `, ${res.skipped} skipped (limit 150 per run)` : ''}.`, res.broken ? 'warning' : 'success');
     else C.toast(res.error || 'The link check failed.', 'error');
     C.ui.renderModal();
   };

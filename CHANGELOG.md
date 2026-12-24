@@ -4,6 +4,32 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.6.6 — December 24, 2026
+
+- **Code review bug fixes:** Safe Browsing no longer warns on official brand sites with country
+  endings (google.co.uk, amazon.de, paypal.me), e-mail addresses in links, and news titles that
+  start with a brand name, while real copies (paypal.xyz, paypa1.com, paypal.github.io,
+  paypal.s3.amazonaws.com) stay dangerous. A Satine query with only an exclusion
+  (-site:example.com) now runs; data-href/data-name are not read as href/name; the Satine
+  dashboard keeps typed limits while it refreshes and always shows action messages. Tabs in
+  Side By Side and MultiView panes are never slept or hibernated. Changing a container between
+  saved and temporary asks first, clears the old session and keeps one normal tab open (also on
+  container delete). A second private tab waits for the proxy route; turning Tor off during
+  start cancels the start; clearing cookies updates the Remember Me cookie file; no referrer
+  on an HTTPS to HTTP link; the bookmark icon fetch refuses IPv4-mapped private addresses;
+  resumed downloads return to progressing; Open folder reports errors. An update download stops
+  after 60 s without data; prerelease versions sort correctly; clicking the active theme keeps
+  the custom accent. Failed vault and 2FA saves roll back in memory. Import source checkboxes
+  disable during an import; a failed settings save redraws the dialog; a translation language
+  change clears the old result; Quick Setup and AI helpers stop when their panel closes;
+  Advanced Mode shows the real version and container limit (30); bookmark backup import keeps
+  tags and notes.
+- **Release files:** the GitHub release `v1.6.6` holds the installer, portable zip, standalone
+  exe and clean zip. Installed 1.5.x copies find 1.6.6 on the public legacy feed; installed
+  1.6.0 and newer copies find it with Check for updates. The installer is not code-signed.
+- Tests: 158 unit tests, `npm run test:e2e` (47 checks), Welcome page e2e (5 steps), Advanced
+  Mode e2e (22 steps), Satine e2e (9 steps), `npm run test:update` (26 checks).
+
 ## 1.6.5 — December 24, 2026
 
 - **"Import Successful" after a bookmark import:** when a bookmark import finishes and worked,

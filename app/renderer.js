@@ -668,6 +668,7 @@
     els.starButton.classList.toggle('active', bookmarked);
     els.starButton.disabled = !isWeb;
     els.starButton.title = bookmarked ? 'Remove bookmark' : 'Bookmark this page';
+    els.starButton.setAttribute('aria-label', bookmarked ? 'Remove bookmark' : 'Bookmark this page');
 
     els.addressInput.placeholder = `Search with ${engineName()} or enter an address`;
     if (activeChanged) {
@@ -1345,6 +1346,7 @@
     const err = st.currentError
       ? `<div class="rescue-error"><strong>${esc(st.currentError.title)}</strong><p>${esc(st.currentError.plain)}</p><ol>${(st.currentError.steps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>`
       : '';
+    const loadError = st.error ? `<div class="form-error" role="alert">${esc(st.error)}</div>` : '';
     const common = (st.commonErrors || []).map((e) => `<details class="rescue-guide"><summary>${esc(e.title)}</summary><ol>${(e.steps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>`).join('');
     const undoList = (st.undo && Array.isArray(st.undo.history) ? st.undo.history : []).map((item, index) => `<li>${esc(item.label || item.type)}${index === 0 ? ' <em>(next to undo)</em>' : ''}</li>`).join('');
     const canUndoLast = Boolean(st.undo && st.undo.canUndo);
@@ -1355,7 +1357,7 @@
     return `<div class="modal-card">
       ${modalHeader('shield', '', 'Satrine Rescue', 'Recover tabs, bookmarks and settings, and fix common browser problems')}
       <div class="modal-body">
-        ${err}
+        ${loadError}${err}
         <div class="rescue-grid">
           <div class="rescue-card"><strong>Recently closed tabs</strong><span>${closedCount ? `${closedCount} closed tab${closedCount === 1 ? '' : 's'} can be opened again.` : 'No recently closed tabs are waiting to be restored.'}</span><button type="button" class="btn small primary" data-action="rescue-restore-closed" ${closedCount ? '' : 'disabled'}>Restore closed tabs</button></div>
           <div class="rescue-card"><strong>Previous session</strong><span>${prevCount ? `${prevCount} tab${prevCount === 1 ? '' : 's'} from your last browsing session can be opened again. Private tabs are never restored.` : 'No earlier session with normal tabs was saved yet.'}</span><button type="button" class="btn small primary" data-action="rescue-restore-session" ${prevCount ? '' : 'disabled'}>Restore previous session</button></div>
@@ -1743,7 +1745,7 @@
         if (settingsCount) counts.push(`${settingsCount} setting${settingsCount === 1 ? '' : 's'}`);
         if (passwordsCount) counts.push(`${passwordsCount} saved password${passwordsCount === 1 ? '' : 's'}`);
         return `<label class="import-source" for="import-src-${esc(s.id)}">
-          <input id="import-src-${esc(s.id)}" type="checkbox" data-import-source="${esc(s.id)}" ${importState.selected.has(s.id) ? 'checked' : ''}>
+          <input id="import-src-${esc(s.id)}" type="checkbox" data-import-source="${esc(s.id)}" ${importState.selected.has(s.id) ? 'checked' : ''} ${importState.busy || s.error || !hasData(s) ? 'disabled' : ''}>
           <span class="src-icon" style="--h:${hueFor(s.browser)}">${esc((s.browser || '?').slice(0, 1).toUpperCase())}</span>
           <div class="src-main">
             <div class="src-name">${esc(s.browser)}</div>
@@ -1765,11 +1767,11 @@
       const optionsPart = `<div class="import-options">
         <div class="import-options-title">Include profile data</div>
         <label class="import-option" for="import-opt-settings">
-          <input id="import-opt-settings" type="checkbox" data-import-option="settings" ${importState.includeSettings ? 'checked' : ''}>
+          <input id="import-opt-settings" type="checkbox" data-import-option="settings" ${importState.includeSettings ? 'checked' : ''} ${importState.busy ? 'disabled' : ''}>
           <span><span class="opt-name">Profile settings</span><span class="opt-help">Homepage, bookmarks bar, download folder and "Ask where to save each file" when the other browser has them. Tor and privacy settings are never imported.</span></span>
         </label>
         <label class="import-option" for="import-opt-passwords">
-          <input id="import-opt-passwords" type="checkbox" data-import-option="passwords" ${importState.includePasswords ? 'checked' : ''}>
+          <input id="import-opt-passwords" type="checkbox" data-import-option="passwords" ${importState.includePasswords ? 'checked' : ''} ${importState.busy ? 'disabled' : ''}>
           <span><span class="opt-name">Saved passwords</span><span class="opt-help">From Chrome, Edge, Brave, Vivaldi, Opera, Firefox, Waterfox, LibreWolf, Floorp and other Chromium or Firefox browsers. Imported logins go into your Password Vault. Some newer Chrome passwords with app-bound encryption cannot be read. Firefox profiles with a Primary Password cannot be read and are skipped.</span></span>
         </label>
         <div class="import-options-note">Tick both options to import the full profile: bookmarks, history, settings and saved passwords.</div>
@@ -1786,7 +1788,7 @@
         listPart = `<div class="import-list">${sourceRows}</div>
           <div class="toolbar-row" style="margin-bottom:14px">
             <label for="import-all" style="display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;cursor:pointer">
-              <input id="import-all" type="checkbox" data-import-all ${allSelected ? 'checked' : ''} ${importable.length ? '' : 'disabled'} style="accent-color:var(--amber);width:15px;height:15px"> Select all profiles
+              <input id="import-all" type="checkbox" data-import-all ${allSelected ? 'checked' : ''} ${importable.length && !importState.busy ? '' : 'disabled'} style="accent-color:var(--amber);width:15px;height:15px"> Select all profiles
             </label>
             <span style="flex:1"></span>
             <button type="button" class="btn primary" data-action="import-selected" ${selectedCount === 0 || importState.busy ? 'disabled' : ''}>${importLabel}</button>
@@ -2472,7 +2474,7 @@
     const rows = sources.map((s) => {
       const count = s.passwords || 0;
       return `<label class="import-source" for="vault-src-${esc(s.id)}">
-        <input id="vault-src-${esc(s.id)}" type="checkbox" data-vault-import-source="${esc(s.id)}" ${st.selected.has(s.id) ? 'checked' : ''} ${st.busy || s.error ? 'disabled' : ''}>
+        <input id="vault-src-${esc(s.id)}" type="checkbox" data-vault-import-source="${esc(s.id)}" ${st.selected.has(s.id) ? 'checked' : ''} ${st.busy || s.error || !count ? 'disabled' : ''}>
         <span class="src-icon" style="--h:${hueFor(s.browser)}">${esc((s.browser || '?').slice(0, 1).toUpperCase())}</span>
         <div class="src-main">
           <div class="src-name">${esc(s.browser)}</div>
@@ -3282,6 +3284,7 @@
   function refreshUpdateSection() {
     const box = document.getElementById('update-section-body');
     if (box) box.innerHTML = updateSectionInner();
+    if (modal && modal.type === 'settings') applySettingsFilter();
   }
 
   function applySettingsFilter() {
@@ -4834,10 +4837,12 @@
     modal.busy = true;
     if (!same || Boolean(saved.signedIn) !== entry.signedIn) {
       const res = await saveSetting('quickLinks', { ...current, [id]: entry }, '');
+      if (!modal || modal.type !== 'quick-setup') return;
       if (!res || res.ok === false) { modal.busy = false; modal.error = (res && res.error) || 'Could not save the shortcut.'; renderModal(); return; }
     }
     modal.busy = false;
     const opened = await fire(api.quickOpenSignIn(id));
+    if (!modal || modal.type !== 'quick-setup') return;
     if (!opened || opened.ok === false) { modal.error = (opened && opened.error) || 'Could not open the sign-in page.'; renderModal(); return; }
     modal.step = 'signin';
     modal.error = '';
@@ -4858,9 +4863,10 @@
       : { providerId: p.id, url: p.url, signedIn: true, signedInAt: Date.now() };
     modal.busy = true;
     const res = await saveSetting('quickLinks', { ...current, [id]: entry }, by === 'check' ? `${label} is connected to ${p.name}. You are signed in.` : `${label} is connected to ${p.name}.`);
+    if (!modal || modal.type !== 'quick-setup') return;
     modal.busy = false;
-    if (!res || res.ok === false) { modal.error = (res && res.error) || 'Could not save the shortcut.'; if (modal) renderModal(); return; }
-    if (modal && modal.type === 'quick-setup') { modal.step = 'done'; modal.error = ''; renderModal(); }
+    if (!res || res.ok === false) { modal.error = (res && res.error) || 'Could not save the shortcut.'; renderModal(); return; }
+    modal.step = 'done'; modal.error = ''; renderModal();
   }
   function quickCustomContinue() {
     if (!modal || modal.type !== 'quick-setup') return;
@@ -5092,7 +5098,7 @@
   // ---------------------------------------------------------------------------
   // Satine search engine dashboard: own crawler, own index, own ranking (local to this computer)
   // ---------------------------------------------------------------------------
-  let satineState = { status: null, loading: true, error: '', seedText: '', testQuery: '', testResult: null, testBusy: false, message: '', suggestions: [] };
+  let satineState = { status: null, loading: true, error: '', seedText: '', testQuery: '', testResult: null, testBusy: false, message: '', suggestions: [], cfgDraft: null, statusSig: '', shownMessage: '' };
   let satinePoll = null;
   function stopSatinePoll() {
     if (satinePoll) { clearInterval(satinePoll); satinePoll = null; }
@@ -5110,8 +5116,20 @@
     try { res = await api.satineStatus(); } catch (err) { res = { ok: false, error: err.message }; }
     if (!modal || modal.type !== 'satine-admin') return;
     satineState.loading = false;
-    if (res && res.ok) { satineState.status = res; satineState.error = ''; }
-    else satineState.error = (res && res.error) || 'The Satine engine is not available.';
+    if (res && res.ok) {
+      // Redraw only when the status changed, so the 900 ms poll does not wipe edits or clicks.
+      const sigObj = { ...res };
+      if (sigObj.health && typeof sigObj.health === 'object') sigObj.health = { status: sigObj.health.status, label: sigObj.health.label };
+      const sig = JSON.stringify(sigObj);
+      // A short action message (for example "Nothing new to crawl.") must still be drawn when
+      // the status itself did not change.
+      const pending = satineState.message !== satineState.shownMessage;
+      const same = !showSpinner && !satineState.error && !pending && sig === satineState.statusSig;
+      satineState.status = res; satineState.error = ''; satineState.statusSig = sig; satineState.shownMessage = satineState.message;
+      if (same) return;
+    } else {
+      satineState.error = (res && res.error) || 'The Satine engine is not available.';
+    }
     renderModal();
   }
   async function satineStartCrawl() {
@@ -5163,7 +5181,7 @@
     let res = null;
     try { res = await api.satineSetConfig(patch); } catch (err) { res = { ok: false, error: err.message }; }
     if (!modal || modal.type !== 'satine-admin') return;
-    if (res && res.ok) { satineState.error = ''; satineState.message = 'Crawl limits saved.'; }
+    if (res && res.ok) { satineState.error = ''; satineState.message = 'Crawl limits saved.'; satineState.cfgDraft = null; }
     else { satineState.message = ''; satineState.error = (res && res.error) || 'The limits could not be saved.'; }
     await loadSatineStatus(false);
   }
@@ -5205,7 +5223,7 @@
   }
   function renderSatineAdminModal() {
     const st = satineState.status;
-    const cfg = (st && st.config) || {};
+    const cfg = { ...((st && st.config) || {}), ...(satineState.cfgDraft || {}) };
     const fmtTime = (ms) => { if (!ms) return 'Never'; try { return new Date(ms).toLocaleString(); } catch (_) { return String(ms); } };
     const fmtBytes = (n) => { const b = Number(n) || 0; if (b < 1024) return `${b} B`; if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`; return `${(b / 1048576).toFixed(2)} MB`; };
     let inner = '';
@@ -5556,7 +5574,7 @@
       if (!quickCatalog) loadQuickCatalog().then(() => { if (modal && modal.type === 'quick-setup') renderModal(); });
     }
     if (type === 'satine-admin') {
-      satineState = { status: null, loading: true, error: '', seedText: '', testQuery: '', testResult: null, testBusy: false, message: '', suggestions: [] };
+      satineState = { status: null, loading: true, error: '', seedText: '', testQuery: '', testResult: null, testBusy: false, message: '', suggestions: [], cfgDraft: null, statusSig: '', shownMessage: '' };
     }
     render();
     if (type === 'satine-admin') { loadSatineStatus(true); startSatinePoll(); }
@@ -5796,6 +5814,7 @@
     const text = String(typeof presetText === 'string' ? presetText : els.aiInput.value).trim();
     if (!text) return;
     if (!aiOpen) openAi();
+    if (!aiOpen) return;
 
     aiMessages.push({ role: 'user', content: text });
     els.aiInput.value = '';
@@ -5859,6 +5878,7 @@
     if (!text) return;
     if (modal) closeModal();
     openAi();
+    if (!aiOpen) return;
     sendAiMessage(text);
   }
 
@@ -7290,12 +7310,14 @@
         return;
       }
       if (t.matches('[data-import-source]')) {
+        if (importState.busy) { renderModal(); return; }
         if (t.checked) importState.selected.add(t.dataset.importSource);
         else importState.selected.delete(t.dataset.importSource);
         renderModal();
         return;
       }
       if (t.id === 'import-all' && t.matches('[data-import-all]')) {
+        if (importState.busy) { renderModal(); return; }
         if (t.checked) {
           importState.selected = new Set(importState.sources.filter((s) => importSourceHasData(s) && !s.error).map((s) => s.id));
         } else {
@@ -7305,6 +7327,7 @@
         return;
       }
       if (t.matches('[data-import-option]')) {
+        if (importState.busy) { renderModal(); return; }
         if (t.dataset.importOption === 'settings') importState.includeSettings = t.checked;
         else if (t.dataset.importOption === 'passwords') importState.includePasswords = t.checked;
         renderModal();
@@ -7372,7 +7395,12 @@
         await saveSetting('dashboard', next, t.checked ? 'Dashboard card shown.' : 'Dashboard card hidden.');
         return;
       }
-      if (t.matches('[data-translate-lang]')) { translateState.lang = t.value; renderModal(); return; }
+      if (t.matches('[data-translate-lang]')) {
+        // A new target language makes an old translation stale; the next one asks for consent again.
+        translateState.lang = t.value; translateState.result = ''; translateState.showOriginal = false; translateState.confirm = false; translateState.error = '';
+        renderModal();
+        return;
+      }
       if (t.matches('[data-read-voice]')) { readState.voice = t.value; return; }
       if (t.matches('[data-read-rate]')) { readState.rate = Number(t.value) || 1; saveSetting('ttsRate', readState.rate); return; }
       if (t.matches('[data-family-kind]')) { familyState.kind = t.value; return; }
@@ -7393,7 +7421,9 @@
           if (res && res.ok) renderModal();
           return;
         }
-        await saveSetting(key, value);
+        const res = await saveSetting(key, value);
+        // On a refused value, redraw so the control shows the saved setting again.
+        if ((!res || res.ok === false) && modal) renderModal();
         if (key === 'rememberMe' && modal && modal.type === 'remember') loadRememberState();
         return;
       }
@@ -7404,7 +7434,8 @@
           showToast('Enter a full address starting with http:// or https://', 'warning');
           return;
         }
-        await saveSetting(key, value, key === 'homepage' ? 'Homepage saved.' : '');
+        const res = await saveSetting(key, value, key === 'homepage' ? 'Homepage saved.' : '');
+        if ((!res || res.ok === false) && modal) renderModal();
       }
     });
 
@@ -7447,6 +7478,10 @@
       if (e.target.id === 'family-name') familyState.name = e.target.value;
       if (e.target.id === 'family-url') familyState.url = e.target.value;
       if (e.target.id === 'sa-seeds') satineState.seedText = e.target.value;
+      if (e.target.id && e.target.id.indexOf('sa-cfg-') === 0) {
+        if (!satineState.cfgDraft) satineState.cfgDraft = {};
+        satineState.cfgDraft[e.target.id.slice(7)] = e.target.value;
+      }
       if (e.target.id === 'sa-test-q') {
         satineState.testQuery = e.target.value;
         satineState.testResult = null;
@@ -7649,6 +7684,7 @@
   function onAiPrefill(payload) {
     if (!payload || !payload.text) return;
     openAi();
+    if (!aiOpen) return;
     els.aiInput.value = payload.text;
     autoGrowAiInput();
     els.aiSend.disabled = aiBusy || !els.aiInput.value.trim();
