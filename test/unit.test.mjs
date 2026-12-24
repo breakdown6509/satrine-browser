@@ -4236,14 +4236,15 @@ test('follow-up fixes: portable zip fallback passes folder names to PowerShell a
   const ps = portableZipPowerShell(src, zip, { PATH: 'C:\\Windows\\System32' });
   assert.equal(ps.command, 'powershell.exe');
   const command = ps.args[ps.args.length - 1];
-  assert.ok(command.includes('Compress-Archive -LiteralPath $env:SATRINE_PORTABLE_SRC -DestinationPath $env:SATRINE_PORTABLE_ZIP -Force -CompressionLevel Optimal'), 'the PowerShell command is a fixed text with environment variables');
+  assert.ok(command.includes('Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:SATRINE_PORTABLE_SRC, $env:SATRINE_PORTABLE_ZIP, [System.IO.Compression.CompressionLevel]::Optimal, $true)'), 'the PowerShell command is a fixed .NET ZipFile text with environment variables');
+  assert.ok(!command.includes('Compress-Archive'), 'the fallback does not depend on the Archive module (PSModulePath can point at PowerShell 7 modules)');
   assert.ok(!command.includes('Sa$trine') && !command.includes('Builds'), 'no folder path is written into the PowerShell code');
   assert.deepEqual(ps.args.slice(0, 4), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command']);
   assert.equal(ps.env.SATRINE_PORTABLE_SRC, src);
   assert.equal(ps.env.SATRINE_PORTABLE_ZIP, zip);
   assert.equal(ps.env.PATH, 'C:\\Windows\\System32');
   const script = fs.readFileSync(path.join(appRoot, 'scripts/make-portable.mjs'), 'utf8').replace(/\r\n/g, '\n');
-  assert.ok(!script.includes('Compress-Archive -Path "${destDir}"') && !script.includes('ps = `Compress-Archive'), 'the script never puts a path into the PowerShell command text');
+  assert.ok(!script.includes('Compress-Archive -Path') && !script.includes('Compress-Archive -LiteralPath') && !script.includes('ps = `'), 'the script never builds a PowerShell command with a folder path inside it');
   assert.ok(script.includes('const isMain = process.platform === \'win32\' ? entryPath.toLowerCase() === selfPath.toLowerCase() : entryPath === selfPath;') && script.includes('if (isMain) main();'), 'the script only runs its build when it is started directly, with Windows letter case ignored');
   if (process.platform !== 'win32') return;
   // Real run: a folder name with $, backticks, quotes, brackets and & still zips and unzips.
@@ -4258,12 +4259,13 @@ test('follow-up fixes: portable zip fallback passes folder names to PowerShell a
     assert.equal(result.status, 0, `PowerShell zip failed: ${result.stderr || result.stdout}`);
     assert.ok(fs.existsSync(target) && fs.statSync(target).size > 0, 'the zip file is created for a folder name with PowerShell metacharacters');
     const unzipped = path.join(tmp, 'unzipped $dir [c]');
-    const expand = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath $env:SATRINE_UNZIP_SRC -DestinationPath $env:SATRINE_UNZIP_DST -Force'], { env: { ...process.env, SATRINE_UNZIP_SRC: target, SATRINE_UNZIP_DST: unzipped }, encoding: 'utf8' });
+    const expand = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($env:SATRINE_UNZIP_SRC, $env:SATRINE_UNZIP_DST)'], { env: { ...real.env, SATRINE_UNZIP_SRC: target, SATRINE_UNZIP_DST: unzipped }, encoding: 'utf8' });
     assert.equal(expand.status, 0, `PowerShell unzip failed: ${expand.stderr || expand.stdout}`);
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
     const found = walk(unzipped).find((file) => path.basename(file) === 'file.txt');
     const listed = walk(unzipped).map((file) => path.relative(unzipped, file));
-    assert.ok(found, `the file inside the folder is in the zip (zip ${fs.statSync(target).size} bytes; expand stdout=${JSON.stringify(expand.stdout)} stderr=${JSON.stringify(expand.stderr)}; unzipped top=[${fs.readdirSync(unzipped).join(' | ')}]; files=[${listed.join(' | ')}])`);
+    assert.ok(found, `the file inside the folder is in the zip (zip ${fs.statSync(target).size} bytes; extract stdout=${JSON.stringify(expand.stdout)} stderr=${JSON.stringify(expand.stderr)}; unzipped top=[${fs.readdirSync(unzipped).join(' | ')}]; files=[${listed.join(' | ')}])`);
+    assert.equal(path.relative(unzipped, found), path.join("src $x `tick` 'q' [a] & ; (p)", 'file.txt'), 'the zip holds the folder as its top-level folder, as Compress-Archive did');
     assert.equal(fs.readFileSync(found, 'utf8'), 'portable test');
   } finally {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* ignore */ }

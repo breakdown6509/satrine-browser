@@ -1719,8 +1719,9 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Implementation:** `lib/limited-response.js` (new shared bounded response reader with error
   code `TOO_LARGE`) used by `main.js` `readUpdateText` for the feed manifest, the GitHub
   releases list and the signed manifest, and for bookmark icons; `scripts/make-portable.mjs`
-  uses a fixed PowerShell `-Command` with `SATRINE_PORTABLE_SRC`/`SATRINE_PORTABLE_ZIP`
-  environment variables, exports `portableZipPowerShell` and runs `main()` only when started
+  runs a fixed PowerShell `-Command` that calls .NET `ZipFile.CreateFromDirectory` with
+  `SATRINE_PORTABLE_SRC`/`SATRINE_PORTABLE_ZIP` environment variables (no module dependency),
+  exports `portableZipPowerShell` and runs `main()` only when started
   directly (Windows letter case ignored); `app/tab-preload.js` section 5 captures right-button
   drags on top-level http(s) pages and sends `adv:gesture`; `lib/adv-main.js` gates them on
   tab sender, Advanced Mode, `R2.activeUiConfig(S.ui)` gestures on with at least one action,

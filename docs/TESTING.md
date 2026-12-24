@@ -4937,10 +4937,17 @@ gained an `app-recovered` entry (log line `UI renderer gone: crashed`). A GPU pr
     cross-origin iframe (no preload in subframes) keeps the iframe's menu and runs no action;
     written in `docs/ADVANCED_MODE.md` (gesture section and Known Limitations Summary).
   - Portable build PowerShell: `scripts/make-portable.mjs` now runs a fixed `-Command` text,
-    `Compress-Archive -LiteralPath $env:SATRINE_PORTABLE_SRC -DestinationPath
-    $env:SATRINE_PORTABLE_ZIP -Force -CompressionLevel Optimal`, with both paths in environment
-    variables. The helper is exported as `portableZipPowerShell`; the script runs `main()` only
-    when it is started directly (`isMain`, Windows letter case ignored).
+    `Add-Type -AssemblyName System.IO.Compression.FileSystem;
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($env:SATRINE_PORTABLE_SRC,
+    $env:SATRINE_PORTABLE_ZIP, [System.IO.Compression.CompressionLevel]::Optimal, $true)`, with
+    both paths in environment variables. The first version of this fix used
+    `Compress-Archive -LiteralPath`; the first CI run showed that on the GitHub runner
+    `powershell.exe` loaded the PowerShell 7 Archive module from `PSModulePath` and created an
+    incomplete zip (189 bytes, no file entry) while exiting 0, so the fixed command now calls
+    .NET `ZipFile.CreateFromDirectory` directly (the fourth argument keeps the same top-level
+    folder that `Compress-Archive` made) and does not depend on any module folder. The helper
+    is exported as `portableZipPowerShell`; the script runs `main()` only when it is started
+    directly (`isMain`, Windows letter case ignored).
   - Update answer size limit: new `lib/limited-response.js` (`readLimitedResponse`) holds the
     bounded reader moved out of `main.js`: a `Content-Length` over the limit is refused before
     reading and the body cancelled, a streamed body is cancelled when the total passes the
@@ -4957,8 +4964,9 @@ gained an `app-recovered` entry (log line `UI renderer gone: crashed`). A GPU pr
   fallback, plus source checks that the three update reads use `readUpdateText` and no
   `.text()`); `follow-up fixes: portable zip fallback passes folder names to PowerShell as
   data, not code` (helper args/env, fixed command text, `isMain` guard, and on Windows a real
-  PowerShell zip and `Expand-Archive` of a folder named `src $x `tick` 'q' [a] & ; (p)` and a
-  zip named `out $x `y` [b] & ;.zip`); `follow-up fixes: mouse gestures reach web pages
+  PowerShell zip of a folder path with `$`, backticks, quotes, brackets, `&` and `;`, then
+  .NET `ZipFile.ExtractToDirectory` with the helper's own environment and a check of the
+  top-level folder, path and content); `follow-up fixes: mouse gestures reach web pages
   through the preload, main and the interface` (source wiring of all three layers, the
   `adv-gesture-mode` push, mode/layout gates and the 30 s stale-end check).
   `test/advanced.test.mjs` adds `'adv:gesture'` to its preload wiring check.

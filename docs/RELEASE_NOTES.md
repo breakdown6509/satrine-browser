@@ -18,7 +18,9 @@ It has no new features. This installer is not code-signed (same as 1.6.6).
 - **Portable build zip fallback:** when the portable build falls back to PowerShell to make the
   zip, the two folder paths now go in environment variables and the PowerShell command text is
   fixed. Folder names with $, backticks, quotes, brackets, & or ; no longer break the build or
-  run as code. `-LiteralPath` treats brackets as plain characters.
+  run as code. The fixed command calls .NET `ZipFile.CreateFromDirectory` directly (same
+  top-level folder as `Compress-Archive`), so a PowerShell 7 module folder in `PSModulePath`
+  cannot make Windows PowerShell create an incomplete zip while reporting success.
 - **Update answers are size-limited while reading:** update information from the public feed,
   the GitHub release list and the signed manifest is read with a byte limit before the text is
   parsed. An answer that declares or streams more than the limit is refused and its body is
@@ -29,8 +31,9 @@ It has no new features. This installer is not code-signed (same as 1.6.6).
 - `lib/limited-response.js` (new): shared bounded response reader. `main.js` uses it through
   `readUpdateText` for the feed manifest, the GitHub releases list and the signed manifest, and
   for bookmark icons. A too-large answer carries error code `TOO_LARGE`.
-- `scripts/make-portable.mjs`: the PowerShell fallback is a fixed `-Command` text that reads
-  `SATRINE_PORTABLE_SRC` and `SATRINE_PORTABLE_ZIP`. The script only builds when it is started
+- `scripts/make-portable.mjs`: the PowerShell fallback is a fixed `-Command` text that calls
+  .NET `ZipFile.CreateFromDirectory` with `SATRINE_PORTABLE_SRC` and `SATRINE_PORTABLE_ZIP`.
+  The script only builds when it is started
   directly (Windows letter case ignored), so tests can import its helper.
 - `app/tab-preload.js`, `lib/adv-main.js`, `app/advanced.js`: the top-level http(s) preload
   sends right-button drags (`adv:gesture`) to main; main checks that the sender is a tab, that

@@ -15,14 +15,16 @@ import { fileURLToPath } from 'node:url';
 /**
  * PowerShell fallback for making the zip. The two paths go in environment variables and the
  * -Command text is fixed, so $, backticks, quotes or brackets in the project folder name are
- * never read as PowerShell code. -LiteralPath treats brackets in a path as plain characters.
+ * never read as PowerShell code. The fixed text calls .NET ZipFile.CreateFromDirectory (with
+ * the same base folder that Compress-Archive makes) instead of the Compress-Archive cmdlet, so
+ * a PowerShell 7 module folder in PSModulePath cannot make Windows PowerShell fail silently.
  */
 export function portableZipPowerShell(destDir, zipPath, env = process.env) {
   return {
     command: 'powershell.exe',
     args: [
       '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-      'Compress-Archive -LiteralPath $env:SATRINE_PORTABLE_SRC -DestinationPath $env:SATRINE_PORTABLE_ZIP -Force -CompressionLevel Optimal',
+      'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:SATRINE_PORTABLE_SRC, $env:SATRINE_PORTABLE_ZIP, [System.IO.Compression.CompressionLevel]::Optimal, $true)',
     ],
     env: { ...env, SATRINE_PORTABLE_SRC: destDir, SATRINE_PORTABLE_ZIP: zipPath },
   };
