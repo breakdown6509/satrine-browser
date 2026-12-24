@@ -3172,6 +3172,131 @@ make sure to update all github information and files to the latest".
   the real web, and a Windows cold start after installing. Code signing is still not configured,
   so SmartScreen may warn.
 
+## 1ay. Bookmark icon fixes and release 1.6.4 (December 24, 2026)
+
+- **Request:** follow-up from the audit of 1.6.3 (the bookmark website icons requested as "also
+  add the official website icons to the bookmarks if available instead of the Letter").
+- **Issues fixed (commit `00f8aab`):**
+  - **AVIF:** `fetchIconBytes` asked for `image/avif`, which `dataUrlForIcon` cannot check, so a
+    site choosing AVIF lost its icon. The Accept header is now
+    `image/webp,image/apng,image/svg+xml,image/png,image/*;q=0.8,*/*;q=0.5`.
+  - **Blank tile:** a file with a valid image signature but undecodable content was accepted and
+    shown as an empty white tile. `app/renderer.js` now stores `data-icon-letter` (and
+    `data-icon-custom`) on the badge and a capture-phase `error` listener replaces a failed image
+    with the letter (custom style kept); `app/tab-preload.js` adds an `error` listener on the
+    homepage favorite image that restores the letter text.
+  - **LAN/localhost requests:** a public website could point a declared icon link (or a redirect)
+    at localhost, the router or the LAN from the main process. `lib/bookmark-icons.js` adds
+    `isPrivateHost()` (localhost, `.localhost`, `.local`, `.internal`, `.home.arpa`, loopback,
+    10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, 0/8, 224+, ::1, ::, fc00::/7, fe80::/10,
+    ::ffff:a.b.c.d) and `iconTargetAllowed(origin, targetUrl)` (only the bookmark origin itself or
+    a public http(s) host). `fetchIconBytes` checks it before every icon request. The icon session
+    registers `webRequest.onBeforeRequest`, which cancels requests to private hosts unless the
+    request origin is in `allowedPrivateIconOrigins`; a worker adds the bookmark origin to that set
+    only while a local bookmarked site is fetched, so local test sites work and public sites
+    cannot reach local addresses (redirects included).
+  - **Misses:** timeouts, offline starts, 5xx, 429, 408 and network errors are no longer saved as a
+    24-hour miss. `fetchIconBytes` returns `{ dataUrl, miss, transient }`; 404, 410, 204, an
+    oversized icon file and a 200 answer that is not a usable image are `miss`, server errors and
+    exceptions are `transient`. `fetchBookmarkIcon` returns `{ dataUrl, miss }` (miss only when
+    `/favicon.ico` is a clear miss and nothing was transient) and tries `/favicon.ico` also when
+    declared icons fail. Bodies are cancelled on rejected Content-Length and on non-HTML root
+    answers.
+  - **Write storm:** the worker called `saveBookmarkIcons()` (sync write + rename) and
+    `broadcast()` for every loaded icon. It now marks the cache dirty and flushes at most every
+    700 ms plus once in `finally` (save, broadcast only when icons loaded); a batch reschedules
+    only when it started full (`queue.length >= 250`) and pending origins remain, so transient
+    failures do not loop.
+  - **Cache consistency:** `cleanIconCache(raw, options)` now takes `{ origins, now, iconTtlMs,
+    missTtlMs }`, caps and sorts misses too; `saveBookmarkIcons()` uses it with the bookmarked
+    origins and both TTLs and stores the cleaned result back in memory, so expired icons also
+    leave memory and the 400-entry cap applies everywhere. `parseIconLinks` honors a `<base href>`
+    in the page (http/https only).
+- **Tests:**
+  - `test/unit.test.mjs`: 152 tests, 152 pass, exit 0. New test covers `isPrivateHost` true and
+    false tables, `iconTargetAllowed` (same origin, public CDN, localhost/LAN/file/data rejected,
+    local site own port allowed, other local port rejected), `<base href>`, `cleanIconCache`
+    options (allowed origins, icon and miss TTLs, newest first), the Accept header without AVIF,
+    miss/transient rules, the `runFull` reschedule rule, no per-icon save/broadcast in the worker
+    and the oversized-file miss.
+  - `test/bookmark-overflow-e2e.mjs`: 47 checks (41 plus 6). New local servers: one with only
+    `/favicon.ico` (returns the same PNG bytes) and one with a broken `/broken.png` (PNG signature
+    plus junk). New checks: `/favicon.ico` is used when the page names no icon; its bookmark shows
+    the loaded icon in the bar; the broken icon falls back to the `B` letter in the bar; the
+    Bookmarks dialog shows the `/favicon.ico` icon and the `B` letter for the broken icon; after
+    closing the app, closing all local servers and starting again with the same data folder, the
+    cached icons load from `bookmark-icons.json` with the same data URL, 13 icons show in the bar
+    (`12 + 1`; the broken icon falls back to `B`) and `0` new requests reach the icon server.
+  - Dev app: 47 of 47 pass; packaged `dist/win-unpacked/Satrine Browser.exe`: 47 of 47 pass;
+    installed 1.6.4 desktop copy with a temporary data folder: 47 of 47 pass.
+  - `npm run test:update`: 26 of 26 pass. `npm run test:e2e`: 47 of 47 pass (one earlier run of
+    this check exited 1; its log was removed before it was read, so the failing step is unknown
+    and the rerun passed all 47 checks).
+- **Version bump:** 1.6.3 → 1.6.4 in `package.json`, both top-level `package-lock.json` fields and
+  `test/adblock.test.mjs`.
+- **Docs updated in `00f8aab`:** `CHANGELOG.md` and `docs/RELEASE_NOTES.md` (1.6.4 section; the
+  1.6.3 notes now say "active route" instead of "Tor" and "no usable icon" for `/favicon.ico`),
+  `README.md` (1.6.4 links, icon feature note, tests 152 and 47), `docs/index.html` (hero,
+  download cards, "What's new in 1.6.4", change log 1.6.4), `docs/SEARCH_ENGINE.md` (152 tests),
+  `docs/MOCK_RUN_README.txt` (1.6.4 notes and installer hash, used inside the clean zip).
+- **Build (from `00f8aab`, exit 0, electron-builder 26.18.0, Electron 45.8.2, unsigned):**
+  `python scripts/make-clean-zip.py` made `Satrine-Browser-1.6.4.zip` (two top-level files, CRC
+  clean, README 5,274 bytes, 100 CRLF ends). The packaged `app.asar` reports version 1.6.4 and
+  holds `iconTargetAllowed`, the Accept header without AVIF, the icon `webRequest` handler, the
+  batched flush, the renderer error fallback and the preload image error listener.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `dist/Install Satrine.exe` | 140,937,701 | `a80a69ced5fc6d79cf44e405f9040a5c68811eb02bc9638f00eb2eb4e418bff4` |
+| `dist/Satrine-Portable-1.6.4-win-x64.zip` | 184,137,396 | `f070e30444883f80ed8efdf8c8cb95122145337a1b40aa4b64c52b3aead31be5` |
+| `dist/Satrine-Standalone-1.6.4-win-x64.exe` | 123,453,994 | `d07e55063431624a914673f6b67d451253686cae52560d626a9f671fe68eb591` |
+| `dist/Satrine-Browser-1.6.4.zip` | 140,929,967 | `995ab7b68489699c02aa2267b031a7773a7d184c853e338627c29149e8849131` |
+| `dist/win-unpacked/resources/app.asar` | 63,553,079 | `7d6fa5dedc6ba1b9eb59258663a24e14d79d5b4a96c1761a4b16e797037ea6e6` |
+
+- **Published release:** `node scripts/publish-update.mjs --notes-file dist/notes-1.6.4.txt`
+  exited 0, created GitHub release **v1.6.4** (id 495972401), uploaded
+  `Install-Satrine-1.6.4.exe` (140,937,701 bytes) and `update-manifest.json` (2,312 bytes,
+  SHA-256 `dd1337db21dd7684f1ea8a94ac4fb8d1f7946d112f41b7016635872c3492cc28`), verified the
+  uploaded manifest (signed, version 1.6.4) and installer address, and committed the signed
+  manifest to `breakdown6509/satrine-updates@main`; the legacy feed read-back verified on the
+  first try (notes 1,887 characters). The other three files were uploaded with the release-assets
+  API (HTTP 201 each). The release holds 5 assets; GitHub's sha256 digests of the four binaries
+  equal the local SHA-256 values above.
+- **Live update checks (no GitHub token):** as with 1.6.3, the first `check-update.mjs` run right
+  after the uploads exited 1 with 15 failures because GitHub's unauthenticated releases list had
+  not yet shown the three new assets; the rerun about 12 s later exited 0 with 29 PASS lines.
+- **`npm run test:installer`:** exit 0, `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`,
+  "INSTALLER DEFAULT FOLDER CHECK PASSED": silent default-folder install of 1.6.4 over the 1.6.3
+  desktop copy, including launch through the Start Menu shortcut with a temporary data folder.
+- **Installed desktop copy (after `test:installer`):** installed `resources/app.asar` SHA-256
+  `7d6fa5de…` equals `dist/win-unpacked/resources/app.asar`; exe FileVersion 1.6.4,
+  ProductVersion 1.6.4.0; uninstall `DisplayVersion` 1.6.4 with `/currentuser`; install registry
+  `InstallLocation` `C:\Users\Twist\AppData\Local\Programs\Satrine Browser`,
+  `KeepShortcuts` true; Desktop and Start Menu shortcuts target the installed exe. The installed
+  asar reports version 1.6.4 with `iconTargetAllowed`, the icon `webRequest` handler and the
+  renderer letter fallback. The installed-exe bookmark-overflow e2e run passed 47 of 47; no
+  Satrine process was left running.
+- **Real user data observation (not caused by these checks):** the real data folder
+  `%APPDATA%\Satrine` holds a `bookmark-icons.json` with 84 icon origins and 34 misses, written
+  at 10:20:09Z during a Satrine 1.6.3 session in the app log (start 10:19:30Z, exit 10:20:09Z,
+  route settings of the user). The file has real website origins (for example
+  `https://www.mozilla.org`, `https://accounts.google.com`), so the icon fetch accepted real
+  icons on the real network route. The 1.6.3 log has no `Bookmark icons:` summary line (that run
+  saved per icon and the app closed at 10:20:09Z), which is consistent with the batching and
+  final-flush change in 1.6.4. All icon e2e checks ran with temporary data folders and did not
+  change the real bookmarks or settings.
+- **GitHub Pages live check:** https://breakdown6509.github.io/satrine-browser/ shows "Download
+  Satrine 1.6.4", "What's new in 1.6.4", "Version 1.6.4" and the four 1.6.4 download links (15
+  mentions of 1.6.4; remaining 1.6.3 mentions are the feature label and change log entry). GitHub
+  Actions "Unit tests" passed for `00f8aab` (runs 51568126971 and 51568110887); the Pages
+  deployment succeeded (run 51568109013); "Unit tests" also passed for `478b75a` (run 51563675868).
+- **Not checked:** icons from real Internet websites in the installed 1.6.4 copy (the installed
+  e2e uses local HTTP test servers; the real-data observation above comes from the user's own
+  1.6.3 run), live Tor / Free VPN icon fetches in a controlled test, HTTPS icon downloads in the
+  e2e, a direct test that a public page linking to a LAN address is cancelled by the session
+  `webRequest` rule (covered by `isPrivateHost` / `iconTargetAllowed` unit tests and wiring
+  assertions only), and code signing.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

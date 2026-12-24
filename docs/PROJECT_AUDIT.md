@@ -1573,6 +1573,50 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   registry and shortcuts correct); installed copy e2e shows the local website icon in the bar,
   menu, dialog and homepage and the letter fallback; GitHub Pages live page shows 1.6.3; GitHub
   Actions "Unit tests" passed for `15d9954` (run 51562139547).
-- **Audit:** pending.
+- **Audit:** the single 1.6.3 audit pass scored spec 8, design 5, correctness 6, quality 6 and
+  named real gaps: a signature-valid corrupt image shows a blank tile, AVIF is requested but not
+  accepted, public websites can send icon fetches to LAN/localhost addresses, every loaded icon
+  writes the cache and broadcasts the full map, timeouts are saved as 24-hour misses, cache
+  pruning is duplicated with different rules, `<base href>` is ignored, `/favicon.ico`, broken
+  icons and cache reuse after restart were untested, and two release-note phrases were wrong.
+  The fixes landed in release 1.6.4 (commit `00f8aab`, section 46).
 - **Not checked:** icons from real Internet websites, live Tor / Free VPN icon fetches, HTTPS
   icon downloads, code signing.
+
+## 46. Bookmark icon fixes and release 1.6.4 (December 24, 2026)
+
+- **Request:** follow-up from the 1.6.3 audit of the bookmark website icons (user request: "also
+  add the official website icons to the bookmarks if available instead of the Letter").
+- **Implementation (commit `00f8aab`):** removed AVIF from the icon Accept header; broken icon
+  images now fall back to the letter badge in the renderer and homepage favorites; added
+  `isPrivateHost()` / `iconTargetAllowed()` and a `webRequest.onBeforeRequest` guard on the icon
+  session so public websites cannot make icon fetches (links or redirects) reach localhost or the
+  LAN while a local bookmarked site can still use its own icon; only clear no-icon answers are
+  saved as misses (timeouts, 5xx, 429, 408 and network errors are not); icons are saved and
+  broadcast in small batches (700 ms flush plus final flush) instead of once per icon; a batch
+  reschedules only after hitting the 250-site limit; memory and disk share `cleanIconCache` with
+  the bookmarked origins and both TTLs (and the 400-entry cap applies to misses too);
+  `parseIconLinks` honors `<base href>`; response bodies are cancelled on rejected size or
+  non-HTML answers. Version 1.6.4 in `package.json`, `package-lock.json` and
+  `test/adblock.test.mjs`; release docs, GitHub Pages and clean-zip README updated; built the four
+  files, published release v1.6.4 (id 495972401) with all five assets and updated the legacy feed.
+- **Checks:** unit 152 of 152; `npm run test:bookmark-overflow` 47 of 47 on the dev app, the
+  packaged `win-unpacked` exe and the installed 1.6.4 desktop copy (new: `/favicon.ico` fallback,
+  broken icon letter fallback in bar and dialog, icons loaded from cache after a restart with all
+  local servers closed and 0 new requests); `npm run test:e2e` 47 of 47 (one earlier run exited 1
+  without a kept log; the rerun passed); `npm run test:update` 26 of 26; live no-token update
+  checks 29 of 29; `npm run test:installer` 38 of 38; installed 1.6.4 asar hash equals the build,
+  exe FileVersion 1.6.4, registry and shortcuts correct; GitHub Pages live page shows 1.6.4;
+  GitHub Actions "Unit tests" passed for `00f8aab` (runs 51568126971 and 51568110887) and Pages
+  deployment succeeded (run 51568109013).
+- **Audit:** the single 1.6.3 audit pass scored spec 8, design 5, correctness 6, quality 6 and
+  named: corrupt icon blank tile, AVIF mismatch, LAN/localhost requests from public pages,
+  per-icon cache write and broadcast, transient failures saved as 24-hour misses, duplicated
+  cache pruning, ignored `<base href>`, missing `/favicon.ico` / broken icon / restart-cache tests,
+  and two wording slips in the 1.6.3 release notes. All are fixed in 1.6.4 or covered by tests,
+  except the design nit of keeping the feature inside `main.js` and `app/renderer.js` (no split
+  into a new object, to keep the change small) and a UI hint that a custom letter has no effect
+  when a website icon exists.
+- **Not checked:** real Internet icons in the installed 1.6.4 copy, live Tor / Free VPN icon
+  fetches in a controlled test, HTTPS icon downloads, a direct e2e check of the session LAN block
+  (unit tests and wiring only), code signing.
