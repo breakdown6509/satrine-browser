@@ -1703,6 +1703,9 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   v1.6.6 (a first accidental `--help` run had created the release from the old 1.6.5 installer
   in `dist/`; the asset was replaced before any release check), committed the signed legacy
   manifest, and the portable zip, standalone exe and clean zip were uploaded afterwards.
+- **GitHub Actions and Pages:** "Unit tests" run 51656320145 and "pages build and deployment"
+  run 51656317938 succeeded for `a3bbb6c`; the live Pages page
+  https://breakdown6509.github.io/satrine-browser/ shows "Download Satrine 1.6.6", "What's new
+  in 1.6.6" and "Version 1.6.6" (19 mentions of 1.6.6).
 - **Not checked:** manual UI click-through and screenshots (automated e2e runs only), the
-  native file-dialog paths, live Tor/Free VPN routing, code signing, GitHub Actions and Pages
-  runs (recorded in the follow-up commit if the workflow finishes after this commit).
+  native file-dialog paths, live Tor/Free VPN routing, code signing.

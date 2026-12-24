@@ -3505,6 +3505,10 @@ make sure to update all github information and files to the latest".
 | `dist/Satrine-Browser-1.6.6.zip` | 140,934,334 | `85747f56860e9f25c5fce0b9fe063426700d8f35d44c1d466762f2b0159449bf` |
 | `dist/win-unpacked/resources/app.asar` | 63,572,429 | `e103c80eb822d994559dacea723491a15661c45af21df7cfb6cb18f06367a933` |
 
+- **GitHub Actions and Pages:** "Unit tests" run 51656320145 passed for `a3bbb6c`; "pages
+  build and deployment" run 51656317938 succeeded; https://breakdown6509.github.io/satrine-browser/
+  shows "Download Satrine 1.6.6", "What's new in 1.6.6" and "Version 1.6.6" (19 mentions of
+  1.6.6).
 - **Not checked:** manual click-through of the UI changes in the installed copy (automated e2e
   runs only; no screenshot was viewed); the mouse-position-free help-line check on an installed
   build; the container temporary-switch confirmation by a live click (wiring assertion only);
