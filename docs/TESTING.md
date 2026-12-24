@@ -5127,7 +5127,14 @@ skipped" for the installer and the packaged exe.
   not closed. So the in-place update of the installed desktop copy to 1.7.0 was not exercised on
   this computer; the live release files and digests it uses were checked with
   `scripts/check-update.mjs`.
-- **Not checked:** CI results for the release commit (recorded after the push), the portable e2e
-  branch (`SATRINE_E2E_PORTABLE=1`) against the new portable zip, portable/standalone download
-  through the real GitHub release in a running portable app, a visual check of the gesture trail,
-  a real beta release publish, and the signed-build workflow (no secrets).
+- **Git commit and CI:** commit `6087186` ("Release 1.7.0: custom search, safer and portable
+  updates, crash restore, beta channel") pushed to `main`. "Unit tests" run 51675650624 passed:
+  job `unit` (159738447889) success and the new `packaged` job (159738448292) success on
+  windows-latest (`npm run pack` then `npm run test:packaged`). "pages build and deployment" run
+  51675648896 success. Live https://breakdown6509.github.io/satrine-browser/ shows "Download
+  Satrine 1.7.0", "What's new in 1.7.0" and "Version 1.7.0" with 20 mentions of 1.7.0 and no
+  1.6.7 text.
+- **Not checked:** the portable e2e branch (`SATRINE_E2E_PORTABLE=1`) against the new portable
+  zip, portable/standalone download through the real GitHub release in a running portable app, a
+  visual check of the gesture trail, a real beta release publish, and the signed-build workflow
+  (no secrets).
