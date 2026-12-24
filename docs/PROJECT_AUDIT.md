@@ -1504,6 +1504,12 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   feed, asset sizes/digests/HEAD); installed 1.6.0 copy live check 6 of 6 (status available,
   version 1.6.1, update bar "Satrine 1.6.1 is ready."); GitHub Pages live page shows 1.6.1;
   GitHub Actions Unit tests for the pushed commits.
+- **Audit:** one audit pass confirmed the release sound (5 assets with matching digests, signed
+  manifest, legacy feed, installed 1.6.0 update bar, Pages live). Fixed the named gaps: GitHub
+  Pages button name ("Check for updates"), `docs/CODE_SIGNING.md` version wording, the two
+  references to one-off temp scripts (replaced by the committed live checker
+  `scripts/check-update.mjs`, 29 PASS lines, exit 0), and removed the session's temp logs and
+  scripts from `dist/`.
 - **Not checked:** clicking Update Satrine in the installed 1.6.0 copy (would replace the
   installed app); starting the portable folder and clean zip; code signing; `test:installer`
   (installs over the user's copy).

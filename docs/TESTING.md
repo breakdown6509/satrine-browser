@@ -2840,8 +2840,8 @@ make sure to update all github information and files to the latest".
   the copied exe, Tor connected on 127.0.0.1:19050, link opened on first launch, default-browser
   registration pointed to the copied exe, second launch handed its link to the first window, app
   closed, registry restored and temp folder removed.
-- **Live update checks (no GitHub token, like the installed app; `dist/live-check-161.mjs`
-  exited 0, 31 checks):**
+- **Live update checks (no GitHub token, like the installed app; the committed
+  `node scripts/check-update.mjs` exits 0 with 29 PASS lines at release time):**
   - `GET https://api.github.com/repos/breakdown6509/satrine-browser/releases?per_page=30`
     answers HTTP 200. `selectGithubUpdate(releases, '1.6.0')`, `'1.5.0'` and `'1.5.1'` pick
     release 1.6.1 with the signed `update-manifest.json` asset; `'1.6.1'` reports up to date.
@@ -2855,7 +2855,8 @@ make sure to update all github information and files to the latest".
     notes and names the bookmarks bar arrow and Satine search; the latest release is v1.6.1
     "Satrine 1.6.1".
   - HEAD requests for all four binaries answer HTTP 200 with the right content length.
-- **Installed 1.6.0 copy check (`dist/live-installed-check.mjs`, exit 0, 6 checks):** the
+- **Installed 1.6.0 copy check (exit 0, 6 checks; a one-off Playwright check with a temporary
+  data folder and no mock API):** the
   installed `%LOCALAPPDATA%\Programs\Satrine Browser\Satrine Browser.exe` (version 1.6.0) was
   started with a temporary data folder, Tor and VPN off, `SATRINE_UPDATE_AUTOCHECK_MS=2000`,
   and no mock API or feed override. Its automatic check reached GitHub and set status
@@ -2877,6 +2878,12 @@ make sure to update all github information and files to the latest".
   entry. Range requests to all five release files answer HTTP 206.
 - **Regression checks:** `npm run test:unit` 148 of 148; `npm run test:update` 26 of 26 (local
   mock GitHub API, exit 0); `npm run test:standalone` passed (above).
+- **Audit follow-up:** one audit pass found the release sound and named small doc and cleanup
+  items; fixed in the follow-up commit: the GitHub Pages button name ("Check for updates",
+  not "Click for updates"), the stale "1.6.0 build scripts" wording in `docs/CODE_SIGNING.md`,
+  the two mentions of one-off temp scripts in this section, and the session's log files in
+  `dist/`. The live checks above were added as the committed `scripts/check-update.mjs` so they
+  can be run again with `node scripts/check-update.mjs` (no token, reads only).
 - **Not checked:** clicking **Update Satrine** in the installed 1.6.0 copy was not pressed (it
   would download the 141 MB installer and replace the installed app); the download and install
   path is covered by `npm run test:update` and the live installer HEAD/size/digest checks. The

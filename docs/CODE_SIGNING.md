@@ -1,6 +1,6 @@
 # Code signing the Windows build
 
-The 1.6.0 build scripts can sign the Satrine installer and `Satrine Browser.exe` with
+The Satrine build scripts can sign the Satrine installer and `Satrine Browser.exe` with
 electron-builder. electron-builder reads two values:
 
 - `CSC_LINK` (or `WIN_CSC_LINK`): the certificate. It can be a `.pfx`/`.p12` file path, an

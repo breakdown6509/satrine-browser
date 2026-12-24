@@ -49,6 +49,7 @@ npm run test:google-signin # Google sign-in bar check on the real GitHub and Goo
 npm run test:phase1       # tab search, vertical tabs and restore-last-session check (22 checks, dev app)
 npm run test:bookmark-overflow # bookmarks bar » overflow menu check (26 checks, dev app)
 npm run test:update       # GitHub releases update check with a local mock GitHub API (26 checks, dev app)
+node scripts/check-update.mjs # live check of the published release, signed manifest and 1.5.x feed (no token)
 ```
 
 `npm install` runs `scripts/setup.mjs`. It downloads the Tor Expert Bundle and the `usque` Free VPN
