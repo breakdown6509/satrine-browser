@@ -13,22 +13,22 @@ account is needed for Tor, the Free VPN or Satrine AI.
 - **All downloads:** https://github.com/breakdown6509/satrine-browser/releases
 - **Change log:** [CHANGELOG.md](CHANGELOG.md) · **Release notes:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
 
-Satrine 1.6.4 update: [Install-Satrine-1.6.4.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.4/Install-Satrine-1.6.4.exe).
+Satrine 1.6.5 update: [Install-Satrine-1.6.5.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.5/Install-Satrine-1.6.5.exe).
 Installed copies (1.5.x and newer) find this update with Check for updates. Earlier files stay on
 their release pages.
 
 | File | What it is |
 | --- | --- |
-| [Install-Satrine-1.6.4.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.4/Install-Satrine-1.6.4.exe) | Windows installer (current user, no admin rights) |
-| [Satrine-Portable-1.6.4-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.4/Satrine-Portable-1.6.4-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
-| [Satrine-Standalone-1.6.4-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.4/Satrine-Standalone-1.6.4-win-x64.exe) | Single-file app, no install |
-| [Satrine-Browser-1.6.4.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.4/Satrine-Browser-1.6.4.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
+| [Install-Satrine-1.6.5.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.5/Install-Satrine-1.6.5.exe) | Windows installer (current user, no admin rights) |
+| [Satrine-Portable-1.6.5-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.5/Satrine-Portable-1.6.5-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
+| [Satrine-Standalone-1.6.5-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.5/Satrine-Standalone-1.6.5-win-x64.exe) | Single-file app, no install |
+| [Satrine-Browser-1.6.5.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.5/Satrine-Browser-1.6.5.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
 
 - Use the **installer** or the **portable folder** for daily use. Both open in about 0.5 seconds
   (warm) or about 2 seconds on a cold start.
 - The **standalone exe** unpacks itself on every launch. It needs about 11 to 13 seconds before the
   app starts.
-- The 1.6.4 files above are not code-signed. Windows SmartScreen may warn you. Choose **More info
+- The 1.6.5 files above are not code-signed. Windows SmartScreen may warn you. Choose **More info
   → Run anyway** if you trust the file and got it from the links above. Satrine's build scripts
   can sign the installer: see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 - Portable mode keeps data in `SatrineData` and downloads in `Downloads` next to the exe. Nothing
@@ -39,7 +39,7 @@ their release pages.
 ```bash
 npm install    # installs Electron and downloads + checks Tor and the Free VPN engine
 npm start      # opens Satrine from source
-npm test       # 152 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
+npm test       # 153 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
 npm run dist       # builds dist/Install Satrine.exe
 npm run dist:signed    # same, with code signing (needs CSC_LINK and CSC_KEY_PASSWORD)
 npm run verify:signature # checks the Authenticode signatures of the built files
@@ -61,7 +61,8 @@ missing at start, the app runs the same checked setup again.
 - **Browsing:** tabs with pin, groups and colors; Side By Side (two tabs next to each other);
   `F11` full screen with `Esc` to return; private tabs; bookmarks bar and manager; history;
   downloads; find in page; zoom; PDF viewer; unpacked extensions; bookmark, history and password
-  import from other browsers.
+  import from other browsers (a finished, successful bookmark import shows **Import Successful**
+  with the counts).
 - **Privacy:** free **Tor shield** and free **Free VPN** (Cloudflare WARP), both for browser
   traffic only; full **ad blocking** (EasyList, EasyPrivacy and uBlock Origin lists) and tracker
   blocking; HTTPS-Only mode; fingerprint shielding; camera, microphone, location, notification,
@@ -182,7 +183,7 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
   app icon. **Code signing:** `npm run dist:signed` signs the build with `CSC_LINK` and
   `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and then checks the signatures. How to get a
   certificate and where to put it: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
-- **Tests:** `npm test` runs 152 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
+- **Tests:** `npm test` runs 153 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
   Quick Shortcuts steps. `npm run test:satine` runs 9 steps of the Satine dashboard, crawl,
   index health panel, synonyms, search and restart. `npm run test:google-signin` runs 21 checks
   of the Google sign-in bar, `npm run test:phase1` runs 22 checks of tab search, vertical tabs and
@@ -231,7 +232,7 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
 - [docs/ADVANCED_DEVELOPMENT_TRACKER.md](docs/ADVANCED_DEVELOPMENT_TRACKER.md) — development
   tracker: status, files, tests and limits.
 - [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) — project audit, gaps, build notes and limits.
-- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.6.4 release notes.
+- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.6.5 release notes.
 - [docs/TESTING.md](docs/TESTING.md) — test report, build hashes and manual-check list.
 
 ## License and credits

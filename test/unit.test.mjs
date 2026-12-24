@@ -4010,3 +4010,41 @@ test('bookmark website icons: local target guard, base links, cache options and 
   assert.ok(workerStart > 0 && workerEnd > workerStart && workerBlock.includes('setTimeout(() => { try { flush(true); }') && !workerBlock.includes('saveBookmarkIcons()') && !workerBlock.includes('broadcast()'), 'loaded icons are saved and sent in small batches, not once per icon');
   assert.ok(main.includes("if (err && err.message === 'too large') return { dataUrl: '', miss: true, transient: false };") && main.includes("if (len && len > maxBytes)") === false || main.includes("try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }\n    throw new Error('too large');"), 'oversized icon files are a definite miss and their bodies are closed');
 });
+
+test('bookmark import shows Import Successful only after a successful import', () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const renderer = readRel('app/renderer.js').replace(/\r\n/g, '\n');
+  const welcome = readRel('app/welcome.js');
+  const advanced = readRel('app/advanced-r1.js');
+  const css = readRel('app/styles.css');
+  const welcomeHtml = readRel('app/welcome.html');
+  // Bookmarks dialog: success result is set only in the ok branch, cleared when a new import starts.
+  assert.ok(renderer.includes('includeSettings: false, includePasswords: false, result: null,') && renderer.includes('importState.result = null;'), 'the import state starts with no result and clears it before a new import or scan');
+  assert.equal((renderer.match(/importState\.result = \{ title: 'Import Successful', detail \};/g) || []).length, 2, 'both the profile import and the file import set the Import Successful result');
+  assert.equal((renderer.match(/showToast\(`Import Successful — \$\{detail\}`, 'success'\);/g) || []).length, 2, 'both successful imports show Import Successful in the toast');
+  const selectedBlock = renderer.slice(renderer.indexOf('async function importSelected()'), renderer.indexOf('async function importHtml()'));
+  const htmlBlock = renderer.slice(renderer.indexOf('async function importHtml()'), renderer.indexOf('// Render: AI panel'));
+  for (const [name, block, failMarker] of [['profile import', selectedBlock, "showToast((res && res.error) || 'Could not import browser profiles.', 'error');"], ['file import', htmlBlock, "showToast(res.error || 'Could not import that bookmarks file.', 'error');"]]) {
+    const okAt = block.indexOf('if (res && res.ok) {');
+    const resultAt = block.indexOf("title: 'Import Successful'");
+    const failAt = block.indexOf(failMarker);
+    const clearAt = block.lastIndexOf('importState.result = null;', failAt);
+    assert.ok(okAt >= 0 && resultAt > okAt && failAt > resultAt && clearAt > resultAt, `${name}: Import Successful is set after the ok check and cleared on failure`);
+    assert.ok(!block.slice(okAt, resultAt).includes('Import Successful'), `${name}: Import Successful is not set before the import finishes`);
+  }
+  assert.ok(renderer.includes('class="import-result ok" role="status" aria-live="polite"><strong>${esc(importState.result.title || \'Import Successful\')}</strong>'), 'the Bookmarks dialog renders the Import Successful result banner');
+  assert.ok(css.includes('.import-result {') && css.includes('.import-result strong') && css.includes('body[data-theme="light"]:not(.high-contrast) .import-result {'), 'the import result banner has dark and light styles');
+  // Welcome page: Import Successful is set after the error return only.
+  const errAt = welcome.indexOf('if (!res || !res.ok) {');
+  const titleAt = welcome.indexOf("resultTitle.textContent = 'Import Successful';");
+  assert.ok(errAt > 0 && titleAt > errAt, 'the Welcome page shows Import Successful only after the ok check');
+  assert.ok(welcome.includes("resultTitle.className = 'bring-result-title';") && welcome.includes("resultDetail.className = 'bring-result-detail';") && welcomeHtml.includes('.bring-result.ok .bring-result-title {') && welcomeHtml.includes('.bring-result.ok .bring-result-detail {'), 'the Welcome result has a title line and a detail line');
+  // Advanced Mode: both bookmark import actions report Import Successful on ok only.
+  assert.equal((advanced.match(/Import Successful — Imported: \$\{res\.added\} new, \$\{res\.updated\} updated\./g) || []).length, 2, 'both Advanced Mode bookmark import actions show Import Successful');
+  const advFileLine = advanced.split('\n').find((line) => line.includes("R.actions['bm-import-file']")) || '';
+  const advTextLine = advanced.split('\n').find((line) => line.includes("R.actions['bm-import-text']")) || '';
+  for (const line of [advFileLine, advTextLine]) {
+    assert.ok(line.includes('Import Successful') && line.indexOf('Import Successful') > line.indexOf('if (res.ok)') && line.indexOf('Import Successful') < line.lastIndexOf("'error')"), 'the Advanced Mode Import Successful toast is in the ok branch, not the error branch');
+  }
+});

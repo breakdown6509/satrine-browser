@@ -2514,6 +2514,7 @@ async function main() {
       const sourceCount = await page.locator('#modal-root .import-source').count();
       assert.equal(sourceCount, 2, 'exactly the two fixture browsers should be listed');
       const historyBefore = (await getState()).history.length;
+      assert.equal(await page.locator('#modal-root .import-result').count(), 0, 'no Import Successful message before an import runs');
       await page.click('#modal-root [data-action="import-selected"]');
       const st = await waitFor(async () => {
         const s = await getState();
@@ -2532,19 +2533,33 @@ async function main() {
       assert.match(imported.folder, /Google Chrome \/ Bookmarks Bar \/ Imported Folder/);
       const ff = st.bookmarks.find((b) => b.url === 'https://firefox-fixture.example/two');
       assert.match(ff.folder, /Mozilla Firefox \/ Bookmarks Toolbar \/ Reading/);
-      const toast = await page.locator('#toast').innerText();
-      assert.match(toast, /Imported 4 bookmarks and 4 history entries from 2 profiles/);
+      const toast = await waitFor(async () => {
+        const t = await page.locator('#toast').innerText().catch(() => '');
+        return /Import Successful/.test(t) ? t : null;
+      }, 'import toast says Import Successful', 10000, 100);
+      assert.match(toast, /Import Successful — Imported 4 bookmarks and 4 history entries from 2 profiles/);
+      const importBanner = await waitFor(async () => {
+        const t = await page.locator('#modal-root .import-result').innerText().catch(() => '');
+        return /Import Successful/.test(t) ? t : null;
+      }, 'import dialog shows Import Successful after the import is done', 10000, 100);
+      assert.match(importBanner, /Import Successful/);
+      assert.match(importBanner, /Imported 4 bookmarks and 4 history entries from 2 profiles/);
       assert.ok(st.bookmarks.some((b) => b.url === pageUrl), 'existing bookmark must be kept');
       // Importing the same profiles again must not duplicate bookmarks or add older history.
       await page.click('#modal-root [data-action="import-selected"]');
       const repeat = await waitFor(async () => {
         const s = await getState();
         const t = await page.locator('#toast').innerText();
-        return /Imported 0 bookmarks · 4 duplicate bookmarks removed from 2 profiles/.test(t)
+        return /Import Successful — Imported 0 bookmarks · 4 duplicate bookmarks removed from 2 profiles/.test(t)
           && s.bookmarks.filter((b) => /fixture\.example/.test(b.url)).length === 4 ? s : null;
-      }, 'second import reported removed duplicate bookmarks', 10000);
+      }, 'second import reported removed duplicate bookmarks and Import Successful', 10000);
       assert.equal(repeat.bookmarks.length, st.bookmarks.length, 'second import does not change the bookmark list');
       assert.equal(repeat.bookmarks.filter((b) => /fixture\.example/.test(b.url)).length, 4);
+      const repeatBanner = await waitFor(async () => {
+        const t = await page.locator('#modal-root .import-result').innerText().catch(() => '');
+        return /Imported 0 bookmarks · 4 duplicate bookmarks removed from 2 profiles/.test(t) ? t : null;
+      }, 'import dialog shows the second Import Successful result', 10000, 100);
+      assert.match(repeatBanner, /Import Successful/);
       await page.click('#modal-root [data-close-modal]');
       await page.waitForSelector('#modal-root', { state: 'hidden', timeout: 5000 });
     });

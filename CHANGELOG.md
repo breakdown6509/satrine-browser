@@ -4,6 +4,21 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.6.5 — December 24, 2026
+
+- **"Import Successful" after a bookmark import:** when a bookmark import finishes and worked,
+  Satrine shows **Import Successful** with the result details. This covers the Import bookmarks
+  dialog (other browser profiles and files), the Welcome page Bring your data step and the
+  Advanced Mode bookmark import (file or pasted text). The dialog keeps the message in view
+  until the next import, scan or close, and the toast also says Import Successful. The message is
+  never shown before an import finishes, or when an import fails or is canceled.
+- **Release files:** the GitHub release `v1.6.5` holds the installer, portable zip, standalone
+  exe and clean zip. Installed 1.5.x copies find 1.6.5 on the public legacy feed; installed 1.6.0
+  and newer copies find it with Check for updates. The installer is not code-signed.
+- Tests: 153 unit tests, `npm run test:bookmark-overflow` (47 checks), `npm run test:e2e` (47
+  checks; the import step checks Import Successful in the dialog and the toast), Welcome page
+  e2e (5 steps), Advanced Mode e2e (22 steps), `npm run test:update` (26 checks).
+
 ## 1.6.4 — December 24, 2026
 
 - **Bookmark website icons, fixed and faster:** an icon that a website offers only as AVIF, or

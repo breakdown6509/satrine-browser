@@ -1,3 +1,38 @@
+# Satrine 1.6.5 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.5 shows a clear **Import Successful** message when a bookmark import finishes and
+worked. This installer is not code-signed (same as 1.6.4).
+
+## Highlights
+
+- **Import Successful:** after a bookmark import completes and worked, Satrine shows **Import
+  Successful** with the counts (for example "Import Successful · Imported 4 bookmarks and 4
+  history entries from 2 profiles"). It appears in the Import bookmarks dialog (other browser
+  profiles and files), the Welcome page Bring your data step and the Advanced Mode bookmark
+  import (file or pasted text), and in a toast.
+- **Only when it worked:** the message is set after the import has finished and only when the
+  import succeeded. It is cleared when a new import or scan starts, when an import fails, and
+  when the file dialog is canceled. The dialog keeps the result in view until then.
+- **All 1.6.4 features are included:** the improved bookmark website icons (letter fallback for
+  damaged icons, no lost AVIF icons, no localhost or LAN icon lookups from public sites, batched
+  icon saves, cache reuse after restart), the 1.6.3 bookmark website icons, the 1.6.2
+  desktop-target updates, the bookmarks bar overflow arrow », Satine search in a SQLite database
+  and the 1.6.0 tab tools.
+- **Downloads:** the GitHub release `v1.6.5` holds the installer (`Install-Satrine-1.6.5.exe`),
+  the portable zip, the standalone exe, the clean zip and the signed `update-manifest.json`.
+  Installed 1.5.x copies find 1.6.5 on the public legacy feed; 1.6.0 and newer copies find it on
+  the GitHub releases check. The installer is not code-signed.
+- **Tests:** 153 unit tests, `npm run test:bookmark-overflow` 47 checks, `npm run test:e2e` 47
+  checks (the import step checks that Import Successful appears only after the import and not
+  before), Welcome page e2e 5 steps, Advanced Mode e2e 22 steps, `npm run test:update` 26 checks,
+  and the installer default-folder check (updates the installed desktop copy in place and leaves
+  1.6.5 installed).
+
+---
+
 # Satrine 1.6.4 — Release Notes
 
 Release date: December 24, 2026

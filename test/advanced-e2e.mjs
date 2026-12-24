@@ -577,6 +577,11 @@ async function run() {
     await page.fill('#adv-bm-import-text', `<DL><DT><A HREF="${BASE}/page3">Imported Gamma Link</A></DL>`);
     await page.click('#modal-root [data-adv-action="bm-import-text"]');
     await waitFor(async () => (await advState()).bookmarks.rows.some((r) => r.title === 'Imported Gamma Link'), 'pasted bookmark import adds the bookmark', 8000);
+    const advImportToast = await waitFor(async () => {
+      const t = await page.locator('#toast').innerText().catch(() => '');
+      return /Import Successful/.test(t) ? t : null;
+    }, 'the advanced bookmark import reports Import Successful', 8000, 100);
+    assert.match(advImportToast, /Import Successful — Imported: \d+ new, \d+ updated\./);
     // Backup file on disk, export text via API
     await page.click('#modal-root [data-adv-action="bm-backup-now"]');
     await waitFor(async () => fs.existsSync(path.join(USER_DATA, 'bookmarks-adv-backups.json')), 'bookmark backup file written', 6000);

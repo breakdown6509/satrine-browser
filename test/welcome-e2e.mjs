@@ -512,11 +512,20 @@ async function run() {
 
     // First import with the consent box empty: bookmarks and history only.
     assert.equal(await welcomeEval(`(() => { document.getElementById('welcome-import-run').click(); return true; })()`), true);
+    const readImportResult = () => welcomeEval(`(() => {
+      const r = document.getElementById('welcome-import-result');
+      if (!r || r.hidden) return null;
+      const title = r.querySelector('.bring-result-title');
+      const detail = r.querySelector('.bring-result-detail');
+      return { title: title ? title.textContent.trim() : '', detail: detail ? detail.textContent.trim() : '' };
+    })()`);
     const firstResult = await waitFor(async () => {
-      const text = await welcomeEval(`(() => { const r = document.getElementById('welcome-import-result'); return r && !r.hidden ? r.textContent.trim() : ''; })()`);
-      return text.includes('Imported 8 bookmarks and 8 history entries from 4 profiles.') ? text : null;
+      const value = await readImportResult();
+      return value && value.detail.includes('Imported 8 bookmarks and 8 history entries from 4 profiles.') ? value : null;
     }, 'Welcome page reports the bookmarks and history import', 15000, 150);
-    assert.ok(!/password/i.test(firstResult), 'the first result does not mention saved passwords');
+    assert.equal(firstResult.title, 'Import Successful', 'the Welcome import shows Import Successful when the import worked');
+    assert.equal(firstResult.detail, 'Imported 8 bookmarks and 8 history entries from 4 profiles.');
+    assert.ok(!/password/i.test(firstResult.title), 'the first result does not mention saved passwords');
     const afterFirst = await getState();
     assert.equal(afterFirst.settings.homepage, settingsBefore.homepage, 'the Welcome import does not change the homepage');
     assert.equal(afterFirst.settings.showBookmarksBar, settingsBefore.showBookmarksBar, 'the Welcome import does not change the bookmarks bar setting');
@@ -542,10 +551,11 @@ async function run() {
     assert.match(ticked.label, /Import bookmarks, history and saved passwords from 4 profiles/);
     assert.equal(await welcomeEval(`(() => { document.getElementById('welcome-import-run').click(); return true; })()`), true);
     const secondResult = await waitFor(async () => {
-      const text = await welcomeEval(`(() => { const r = document.getElementById('welcome-import-result'); return r && !r.hidden ? r.textContent.trim() : ''; })()`);
-      return /saved passwords? added to your Password Vault/.test(text) ? text : null;
+      const value = await readImportResult();
+      return value && /saved passwords? added to your Password Vault/.test(value.detail) ? value : null;
     }, 'Welcome page reports the saved password import after consent', 20000, 150);
-    assert.equal(secondResult, 'Imported 0 bookmarks · 8 duplicate bookmarks removed from 4 profiles · 3 saved passwords added to your Password Vault.', 'the second import keeps bookmarks deduplicated and reports the saved passwords');
+    assert.equal(secondResult.title, 'Import Successful', 'the consent import also shows Import Successful');
+    assert.equal(secondResult.detail, 'Imported 0 bookmarks · 8 duplicate bookmarks removed from 4 profiles · 3 saved passwords added to your Password Vault.', 'the second import keeps bookmarks deduplicated and reports the saved passwords');
     const afterSecond = await getState();
     assert.equal(afterSecond.bookmarks.filter((b) => /welcome-.*\.example/.test(b.url)).length, 8, 'the second import adds no duplicate bookmarks');
     const stored = storedPasswords();
@@ -576,11 +586,15 @@ async function run() {
       const value = await welcomeEval(`(() => {
         const r = document.getElementById('welcome-import-result');
         const run = document.getElementById('welcome-import-run');
-        return r && !r.hidden && !run.disabled ? { text: r.textContent.trim() } : null;
+        if (!r || r.hidden || run.disabled) return null;
+        const title = r.querySelector('.bring-result-title');
+        const detail = r.querySelector('.bring-result-detail');
+        return { title: title ? title.textContent.trim() : '', detail: detail ? detail.textContent.trim() : '' };
       })()`);
-      return value && /already in your Password Vault/.test(value.text) ? value : null;
+      return value && /already in your Password Vault/.test(value.detail) ? value : null;
     }, 'Welcome page reports saved passwords that are already in the vault', 20000, 150);
-    assert.equal(repeatPanel.text, 'Imported 0 bookmarks · 8 duplicate bookmarks removed from 4 profiles · 3 saved passwords were already in your Password Vault.', 'a repeat import with consent skips the saved passwords');
+    assert.equal(repeatPanel.title, 'Import Successful', 'a repeat import that finishes shows Import Successful');
+    assert.equal(repeatPanel.detail, 'Imported 0 bookmarks · 8 duplicate bookmarks removed from 4 profiles · 3 saved passwords were already in your Password Vault.', 'a repeat import with consent skips the saved passwords');
     assert.equal((await vaultEntries()).length, 3, 'the repeat import adds no second vault entry');
 
     // Untick Firefox, then Scan again: the page keeps the user's choice and clears the old result.

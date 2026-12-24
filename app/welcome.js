@@ -203,7 +203,14 @@
       if (!added && !failed && !skipped) parts.push('· no saved passwords were found in the selected profiles');
     }
     importResult.className = 'bring-result ok';
-    importResult.textContent = `${parts.join(' ')}.`;
+    importResult.textContent = '';
+    const resultTitle = document.createElement('strong');
+    resultTitle.className = 'bring-result-title';
+    resultTitle.textContent = 'Import Successful';
+    const resultDetail = document.createElement('span');
+    resultDetail.className = 'bring-result-detail';
+    resultDetail.textContent = `${parts.join(' ')}.`;
+    importResult.append(resultTitle, resultDetail);
   }
 
   if (importRescan) importRescan.addEventListener('click', scan);

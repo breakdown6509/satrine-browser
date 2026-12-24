@@ -395,7 +395,7 @@
   function freshImportState() {
     return {
       loading: false, scanned: false, sources: [], selected: new Set(), error: null, busy: false,
-      includeSettings: false, includePasswords: false,
+      includeSettings: false, includePasswords: false, result: null,
     };
   }
   // A profile is importable when it holds bookmarks, history, settings or passwords.
@@ -1793,7 +1793,10 @@
           </div>`;
       }
 
-      body = `${optionsPart}${listPart}
+      const resultPart = importState.result
+        ? `<div class="import-result ok" role="status" aria-live="polite"><strong>${esc(importState.result.title || 'Import Successful')}</strong><span>${esc(importState.result.detail || '')}</span></div>`
+        : '';
+      body = `${resultPart}${optionsPart}${listPart}
         <div class="import-html-row">
           <p><strong>Import from a file</strong><br>Choose a bookmarks HTML export, a Chrome/Edge/Brave Bookmarks file, a Firefox bookmark backup (.json) or a Firefox places.sqlite file. This works for any browser.</p>
           <button type="button" class="btn" data-action="import-html" ${importState.busy ? 'disabled' : ''}>Import from file</button>
@@ -5641,6 +5644,7 @@
     if (!modal || modal.type !== 'import') return;
     importState.loading = true;
     importState.error = null;
+    importState.result = null;
     renderModal();
     let res = null;
     try { res = await api.scanBrowsers(); } catch (err) { importState.error = err.message; }
@@ -5667,6 +5671,7 @@
     const ids = [...importState.selected];
     if (!ids.length) { showToast('Select at least one browser to import.', 'warning'); return; }
     importState.busy = true;
+    importState.result = null;
     renderModal();
     let res = null;
     const options = { includeSettings: importState.includeSettings, includePasswords: importState.includePasswords };
@@ -5684,8 +5689,11 @@
       if (passwordsAdded) parts.push(`· ${passwordsAdded} saved password${passwordsAdded === 1 ? '' : 's'}`);
       if (passwordsFailed) parts.push(`· ${passwordsFailed} saved password${passwordsFailed === 1 ? '' : 's'} could not be read`);
       if (res.duplicatesRemoved) parts.push(duplicateBookmarksNote(res.duplicatesRemoved));
-      showToast(`${parts.join(' ')} from ${profileCount} profile${profileCount === 1 ? '' : 's'}`, 'success');
+      const detail = `${parts.join(' ')} from ${profileCount} profile${profileCount === 1 ? '' : 's'}`;
+      importState.result = { title: 'Import Successful', detail };
+      showToast(`Import Successful — ${detail}`, 'success');
     } else {
+      importState.result = null;
       showToast((res && res.error) || 'Could not import browser profiles.', 'error');
     }
     if (modal && modal.type === 'import') renderModal();
@@ -5694,6 +5702,7 @@
   async function importHtml() {
     if (importState.busy) return;
     importState.busy = true;
+    importState.result = null;
     renderModal();
     let res = null;
     try { res = await api.importBookmarksHtml(); } catch (err) { res = { ok: false, error: err.message }; }
@@ -5703,9 +5712,12 @@
       const parts = [`Imported ${res.added} bookmark${res.added === 1 ? '' : 's'} from file`];
       if (historyAdded) parts.push(`and ${historyAdded} history entr${historyAdded === 1 ? 'y' : 'ies'}`);
       if (res.duplicatesRemoved) parts.push(duplicateBookmarksNote(res.duplicatesRemoved));
-      showToast(parts.join(' '), 'success');
-    } else if (res && !res.canceled) {
-      showToast(res.error || 'Could not import that bookmarks file.', 'error');
+      const detail = parts.join(' ');
+      importState.result = { title: 'Import Successful', detail };
+      showToast(`Import Successful — ${detail}`, 'success');
+    } else {
+      importState.result = null;
+      if (res && !res.canceled) showToast(res.error || 'Could not import that bookmarks file.', 'error');
     }
     if (modal && modal.type === 'import') renderModal();
   }
