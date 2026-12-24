@@ -802,33 +802,44 @@
   }
   ctx.runShortcutAction = runShortcutAction;
 
-  // Mouse gestures: hold the right mouse button, drag, then release.
+  // Mouse gestures: hold the right mouse button, drag, then release. The browser interface
+  // (window mouse events below) and web pages (right-button drags forwarded by the tab preload
+  // through main as an "adv-gesture" command) use the same start and end handlers.
   let gesture = null;
-  function onMouseDown(event) {
-    if (event.button !== 2 || !isAdvanced()) return;
+  function onGestureStart(x, y) {
+    if (!isAdvanced()) return;
     const layout = uiConfig(); const cfg = layout && layout.config;
     if (!cfg || !cfg.gesturesEnabled || !cfg.gestures || !Object.keys(cfg.gestures).length) return;
     const m = ui.getModal();
     if (m && String(m.type || '').indexOf('adv-') === 0) return;
-    gesture = { x: event.clientX, y: event.clientY, at: Date.now(), target: event.target };
+    gesture = { x: Number(x) || 0, y: Number(y) || 0, at: Date.now() };
   }
-  function onMouseUp(event) {
-    if (event.button !== 2 || !gesture) return;
+  function onGestureEnd(x, y) {
+    if (!gesture) return false;
     const g = gesture; gesture = null;
-    const dx = event.clientX - g.x; const dy = event.clientY - g.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 70) return;
+    if (Date.now() - g.at > 30000) return false; // an end without its start (tab changed mid-drag) is ignored
+    const dx = (Number(x) || 0) - g.x; const dy = (Number(y) || 0) - g.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 70) return false;
     const layout = uiConfig(); const cfg = layout && layout.config;
-    if (!cfg || !cfg.gesturesEnabled) return;
+    if (!cfg || !cfg.gesturesEnabled) return false;
     let dir;
     if (Math.abs(dx) > Math.abs(dy) * 1.6) dir = dx < 0 ? 'left' : 'right';
     else if (Math.abs(dy) > Math.abs(dx) * 1.6) dir = dy < 0 ? 'up' : 'down';
     else if (dx > 0 && dy > 0) dir = 'down-right';
     else if (dx < 0 && dy > 0) dir = 'down-left';
-    else return;
+    else return false;
     const action = cfg.gestures[dir];
-    if (!action) return;
-    event.preventDefault();
+    if (!action) return false;
     runGestureAction(action);
+    return true;
+  }
+  function onMouseDown(event) {
+    if (event.button !== 2 || !isAdvanced()) return;
+    onGestureStart(event.clientX, event.clientY);
+  }
+  function onMouseUp(event) {
+    if (event.button !== 2 || !gesture) return;
+    if (onGestureEnd(event.clientX, event.clientY)) event.preventDefault();
   }
   function runGestureAction(action) {
     const tab = ui.activeTab();
@@ -854,6 +865,12 @@
       return true;
     }
     if (payload.command === 'open-adv-palette') { openPalette(); return true; }
+    if (payload.command === 'adv-gesture') {
+      if (payload.phase === 'start') onGestureStart(payload.x, payload.y);
+      else if (payload.phase === 'end') onGestureEnd(payload.x, payload.y);
+      else gesture = null;
+      return true;
+    }
     if (payload.command === 'adv-event') {
       if (payload.section === 'consent' && payload.tabId) { /* reserved */ }
       scheduleRefresh();

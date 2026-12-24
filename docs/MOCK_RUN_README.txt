@@ -1,4 +1,4 @@
-Satrine Browser 1.6.6 - Mock Release
+Satrine Browser 1.6.7 - Mock Release
 ====================================
 
 Thank you for trying this mock release of Satrine Browser.
@@ -46,12 +46,19 @@ history and settings in %APPDATA%\Satrine stay on the computer.
 
 Notes
 -----
-- Satrine 1.6.6 checks the public GitHub releases when it starts and every 6
+- Satrine 1.6.7 checks the public GitHub releases when it starts and every 6
   hours. When a newer version is ready, a bar at the top of the window shows
   the Update Satrine button. Settings > Updates > Check for updates downloads,
   checks and starts the installer at once. Every update installs over the
   installed desktop copy (the Desktop version) in the same folder and keeps
   your data.
+- Follow-up fixes in 1.6.7: mouse gestures now work on web page content in
+  Advanced Mode (hold the right mouse button on a page, drag in a direction,
+  then release). A plain right-click still opens the page menu. The portable
+  build zip fallback passes folder names to PowerShell as data, so $,
+  backticks, quotes, brackets and & in the project path no longer break it.
+  Update information from the feed and GitHub is read with a byte limit before
+  the text is parsed.
 - Code review fixes in 1.6.6: Safe Browsing no longer warns on official brand
   sites with country endings (google.co.uk, amazon.de, paypal.me), e-mail
   addresses in links, or news titles that start with a brand name, while real
@@ -111,5 +118,5 @@ Notes
 - The Password Vault, Tor and the Free VPN work only inside Satrine. They
   do not cover other apps on the computer.
 - File details for Install Satrine.exe:
-  Size:    140,941,710 bytes
-  SHA-256: 8a656eae671cfbbb122308eeda3fc702e008150e13e46885cf68b243728e5902
+  Size:    140,942,599 bytes
+  SHA-256: ff3c77df8b41897766a1225caf76714644010d68c864ce6cedb34334e275f574

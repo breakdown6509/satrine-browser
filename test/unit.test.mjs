@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'node:url';
 
@@ -3941,7 +3942,7 @@ test('bookmark website icons: website fetch wiring, renderer badges, overflow PN
   const fetchBlock = main.slice(main.indexOf('async function fetchBookmarkIcon(origin)'), main.indexOf('async function runBookmarkIconBatch()'));
   assert.ok(fetchBlock.includes("credentials: 'omit'") && fetchBlock.includes("cache: 'no-store'") && fetchBlock.includes("parseIconLinks(") && fetchBlock.includes('${origin}/favicon.ico'), 'icons are fetched from the bookmarked website itself without cookies: its declared link first, then /favicon.ico');
   assert.ok(!main.includes('google.com/s2') && !main.includes('icons.duckduckgo.com') && !renderer.includes('google.com/s2') && !renderer.includes('icons.duckduckgo.com'), 'no third-party icon service is used');
-  assert.ok(main.includes('async function readLimitedResponse(res, maxBytes)') && main.includes('bookmarkIconsLib.MAX_PAGE_HTML_BYTES') && main.includes('bookmarkIconsLib.MAX_ICON_BYTES'), 'page and icon downloads have byte limits');
+  assert.ok(main.includes("const { readLimitedResponse } = require('./lib/limited-response');") && fs.existsSync(path.join(appRoot, 'lib/limited-response.js')) && main.includes('bookmarkIconsLib.MAX_PAGE_HTML_BYTES') && main.includes('bookmarkIconsLib.MAX_ICON_BYTES'), 'page and icon downloads have byte limits');
   assert.ok(main.includes('let iconsRev = 0;') && main.includes('const lastSentCollections = { bookmarks: -1, history: -1, icons: -1 };') && main.includes('data.bookmarkIcons = bookmarkIconsPayload();') && main.includes('lastSentCollections.icons = iconsRev;'), 'the state carries the website icons only when they change');
   assert.ok(main.includes('  saveBookmarks();\n') && main.includes('  lastSentCollections.icons = -1;\n') && main.includes('  scheduleBookmarkIcons(600);\n'), 'bookmark changes resend the icons and look for missing icons');
   assert.ok(main.includes('iconImage: bookmarkIconFor(b.url)') && main.includes('loadBookmarkIconCache();'), 'homepage favorites carry the icon image and the cache loads at startup');
@@ -4008,7 +4009,8 @@ test('bookmark website icons: local target guard, base links, cache options and 
   const workerEnd = main.indexOf('await Promise.all(Array.from({ length: Math.min(BOOKMARK_ICON_CONCURRENCY', workerStart);
   const workerBlock = main.slice(workerStart, workerEnd);
   assert.ok(workerStart > 0 && workerEnd > workerStart && workerBlock.includes('setTimeout(() => { try { flush(true); }') && !workerBlock.includes('saveBookmarkIcons()') && !workerBlock.includes('broadcast()'), 'loaded icons are saved and sent in small batches, not once per icon');
-  assert.ok(main.includes("if (err && err.message === 'too large') return { dataUrl: '', miss: true, transient: false };") && main.includes("if (len && len > maxBytes)") === false || main.includes("try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }\n    throw new Error('too large');"), 'oversized icon files are a definite miss and their bodies are closed');
+  const limitedRead = fs.readFileSync(path.join(appRoot, 'lib/limited-response.js'), 'utf8');
+  assert.ok(main.includes("if (err && (err.code === 'TOO_LARGE' || err.message === 'too large')) return { dataUrl: '', miss: true, transient: false };") && limitedRead.includes("try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }\n    throw tooLarge();") && limitedRead.includes("err.code = 'TOO_LARGE';") && limitedRead.includes('try { await reader.cancel(); } catch (_) { /* ignore */ }'), 'oversized icon files are a definite miss and their bodies are closed');
 });
 
 test('bookmark import shows Import Successful only after a successful import', () => {
@@ -4196,4 +4198,99 @@ test('code review fixes: app wiring for torrent folders, downloads, private tabs
   assert.ok(publish.includes('const releaseNotes = notes ||') && publish.includes('installerLength === manifest.size') && !publish.includes('!installerLength || installerLength === manifest.size'), 'publish signs the same notes it shows and requires a reported installer size');
   assert.ok(cleanZip.includes("if f'Satrine Browser {VERSION} -' not in first_line:"), 'the clean zip checks that the README names this version');
   assert.ok(signed.includes('message = [string]$sig.StatusMessage') && signed.includes("row.status === 'UnknownError' && /not trusted|trusted root|certificate chain|untrusted/i.test"), 'an invalid signature is a failure, not a warning');
+});
+
+test('follow-up fixes: update answers are read with a byte limit before parsing', async () => {
+  const { readLimitedResponse } = require('../lib/limited-response.js');
+  assert.equal((await readLimitedResponse(new Response('hello'), 5)).toString('utf8'), 'hello');
+  await assert.rejects(() => readLimitedResponse(new Response('hello!'), 5), (err) => err.code === 'TOO_LARGE' && err.message === 'too large', 'a body over the limit is refused with code TOO_LARGE');
+  let canceled = false;
+  await assert.rejects(() => readLimitedResponse({ headers: new Headers({ 'content-length': '100' }), body: { cancel: async () => { canceled = true; } } }, 10), /too large/);
+  assert.equal(canceled, true, 'a declared size over the limit is refused before the body is read and the body is cancelled');
+  let pulls = 0; let streamCanceled = false;
+  const stream = new ReadableStream({
+    pull(controller) { pulls += 1; if (pulls <= 30) controller.enqueue(new Uint8Array(8).fill(65)); else controller.close(); },
+    cancel() { streamCanceled = true; },
+  });
+  await assert.rejects(() => readLimitedResponse({ headers: new Headers(), body: stream }, 20), /too large/);
+  assert.equal(streamCanceled, true, 'a streamed body over the limit is cancelled');
+  assert.ok(pulls < 15, `the reader stops near the limit, not after the whole stream (${pulls} of 31 chunks)`);
+  await assert.rejects(() => readLimitedResponse({ headers: new Headers(), body: null, arrayBuffer: async () => new Uint8Array(30).buffer }, 20), /too large/, 'a body without a stream is checked after its buffer is read');
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const mainJs = fs.readFileSync(path.join(appRoot, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(mainJs.includes("const { readLimitedResponse } = require('./lib/limited-response');") && !mainJs.includes('async function readLimitedResponse('), 'main.js uses the shared bounded reader');
+  const feedBlock = mainJs.slice(mainJs.indexOf('async function fetchFeedManifest()'), mainJs.indexOf('// Read the releases of the Satrine'));
+  assert.ok(feedBlock.includes("readUpdateText(res, updaterLib.MAX_MANIFEST_BYTES, 'The update information is too large.')") && !feedBlock.includes('res.text()'), 'the legacy feed manifest text is read with the manifest byte limit');
+  const ghBlock = mainJs.slice(mainJs.indexOf('async function fetchGithubManifest()'), mainJs.indexOf('async function checkForUpdates()'));
+  assert.ok(ghBlock.includes("readUpdateText(res, UPDATE_RELEASES_MAX_BYTES, 'GitHub sent more update information than Satrine can read.')") && ghBlock.includes("readUpdateText(manifestRes, updaterLib.MAX_MANIFEST_BYTES, 'The update information is too large.')") && !ghBlock.includes('.text()'), 'the GitHub release list and signed manifest are read with byte limits');
+  const readerSrc = fs.readFileSync(path.join(appRoot, 'lib/limited-response.js'), 'utf8');
+  assert.ok(readerSrc.includes("err.code = 'TOO_LARGE';") && readerSrc.includes('if (length && length > maxBytes) {') && readerSrc.includes('await reader.cancel();'), 'the shared reader tags a too-large answer with code TOO_LARGE and cancels the body');
+  assert.ok(mainJs.includes('async function readUpdateText(res, maxBytes, tooLargeMessage) {') && mainJs.includes("if (err && (err.code === 'TOO_LARGE' || err.message === 'too large')) throw new Error(tooLargeMessage);"), 'a too-large update answer gives its plain error message');
+});
+
+test('follow-up fixes: portable zip fallback passes folder names to PowerShell as data, not code', async () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const { portableZipPowerShell } = await import('../scripts/make-portable.mjs');
+  const src = "D:\\Builds (x86)\\Sa$trine `tick` 'q' [a] & ;";
+  const zip = "D:\\Builds (x86)\\Out $x `y` [b].zip";
+  const ps = portableZipPowerShell(src, zip, { PATH: 'C:\\Windows\\System32' });
+  assert.equal(ps.command, 'powershell.exe');
+  const command = ps.args[ps.args.length - 1];
+  assert.ok(command.includes('Compress-Archive -LiteralPath $env:SATRINE_PORTABLE_SRC -DestinationPath $env:SATRINE_PORTABLE_ZIP -Force -CompressionLevel Optimal'), 'the PowerShell command is a fixed text with environment variables');
+  assert.ok(!command.includes('Sa$trine') && !command.includes('Builds'), 'no folder path is written into the PowerShell code');
+  assert.deepEqual(ps.args.slice(0, 4), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command']);
+  assert.equal(ps.env.SATRINE_PORTABLE_SRC, src);
+  assert.equal(ps.env.SATRINE_PORTABLE_ZIP, zip);
+  assert.equal(ps.env.PATH, 'C:\\Windows\\System32');
+  const script = fs.readFileSync(path.join(appRoot, 'scripts/make-portable.mjs'), 'utf8');
+  assert.ok(!script.includes('Compress-Archive -Path "${destDir}"') && !script.includes('ps = `Compress-Archive'), 'the script never puts a path into the PowerShell command text');
+  assert.ok(script.includes('const isMain = process.platform === \'win32\' ? entryPath.toLowerCase() === selfPath.toLowerCase() : entryPath === selfPath;') && script.includes('if (isMain) main();'), 'the script only runs its build when it is started directly, with Windows letter case ignored');
+  if (process.platform !== 'win32') return;
+  // Real run: a folder name with $, backticks, quotes, brackets and & still zips and unzips.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'satrine-portable-ps-'));
+  try {
+    const folder = path.join(tmp, "src $x `tick` 'q' [a] & ; (p)");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'file.txt'), 'portable test');
+    const target = path.join(tmp, 'out $x `y` [b] & ;.zip');
+    const real = portableZipPowerShell(folder, target);
+    const result = spawnSync(real.command, real.args, { env: real.env, encoding: 'utf8' });
+    assert.equal(result.status, 0, `PowerShell zip failed: ${result.stderr || result.stdout}`);
+    assert.ok(fs.existsSync(target) && fs.statSync(target).size > 0, 'the zip file is created for a folder name with PowerShell metacharacters');
+    const unzipped = path.join(tmp, 'unzipped $dir [c]');
+    const expand = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath $env:SATRINE_UNZIP_SRC -DestinationPath $env:SATRINE_UNZIP_DST -Force'], { env: { ...process.env, SATRINE_UNZIP_SRC: target, SATRINE_UNZIP_DST: unzipped }, encoding: 'utf8' });
+    assert.equal(expand.status, 0, `PowerShell unzip failed: ${expand.stderr || expand.stdout}`);
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
+    const found = walk(unzipped).find((file) => path.basename(file) === 'file.txt');
+    assert.ok(found, 'the file inside the folder is in the zip');
+    assert.equal(fs.readFileSync(found, 'utf8'), 'portable test');
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+  }
+});
+
+test('follow-up fixes: mouse gestures reach web pages through the preload, main and the interface', () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const preload = readRel('app/tab-preload.js');
+  const advMain = readRel('lib/adv-main.js');
+  const advUi = readRel('app/advanced.js');
+  const start = preload.indexOf('// 5. Mouse gestures:');
+  const block = start >= 0 ? preload.slice(start, preload.indexOf("  } catch (_) { /* never break page scripts */ }\n})();", start)) : '';
+  assert.ok(start > 0 && block.includes("ipcRenderer.send('adv:gesture', { phase: 'start', x: event.clientX, y: event.clientY })") && block.includes("ipcRenderer.send('adv:gesture', { phase: 'end', x: event.clientX, y: event.clientY })") && block.includes("ipcRenderer.send('adv:gesture', { phase: 'cancel' })"), 'web pages send right-button start, end and cancel events from the top-level http(s) preload');
+  assert.ok(block.includes('const GESTURE_MIN_PX = 70;') && block.includes("window.addEventListener('contextmenu'") && block.includes('event.preventDefault()') && block.includes('suppressMenuUntil'), 'a right-drag hides the page context menu while a plain right-click keeps it');
+  assert.ok(advMain.includes("ipcMain.on('adv:gesture', (event, payload) => {") && advMain.includes('if (!isTabSender(event) || !gestureModeEnabled()) return;') && advMain.includes('const tab = tabByWc(event.sender);') && advMain.includes("ctx.sendCommand('adv-gesture', { phase, x, y, tabId: tab.id })"), 'main forwards only tab page gestures to the browser UI');
+  assert.ok(advUi.includes("payload.command === 'adv-gesture'") && advUi.includes('function onGestureStart(x, y)') && advUi.includes('function onGestureEnd(x, y)'), 'the interface runs gestures from both the toolbar area and web pages');
+  assert.ok(advUi.includes('onGestureStart(event.clientX, event.clientY)') && advUi.includes('onGestureEnd(event.clientX, event.clientY)'), 'the window mouse handlers use the same gesture code');
+  const helper = advUi.slice(advUi.indexOf('function onGestureStart(x, y)'), advUi.indexOf('function onMouseDown(event)'));
+  assert.ok(advUi.includes('if (Date.now() - g.at > 30000) return false;'), 'a stale gesture end without a recent start is ignored');
+  assert.ok(helper.includes('if (!isAdvanced()) return;') && helper.includes('if (!cfg || !cfg.gesturesEnabled || !cfg.gestures || !Object.keys(cfg.gestures).length) return;') && helper.includes("if (m && String(m.type || '').indexOf('adv-') === 0) return;") && helper.includes('if (!cfg || !cfg.gesturesEnabled) return false;'), 'page gestures stay off unless Advanced Mode and mouse gestures are on, and skip open Advanced dialogs');
+  // Page gesture capture is off until main says that gestures are on, so a normal right-drag on a page with gestures off keeps the page menu.
+  assert.ok(block.includes("let gestureModeOn = false;") && block.includes("ipcRenderer.on('adv-gesture-mode', (_event, payload) => { gestureModeOn = Boolean(payload && payload.enabled); });"), 'the preload learns from main when page gestures are on');
+  assert.ok(block.includes('if (!gestureModeOn || event.button !== 2 || !event.isTrusted) return;') && block.includes('if (gestureModeOn && Date.now() < suppressMenuUntil) { suppressMenuUntil = 0; event.preventDefault(); event.stopPropagation(); }'), 'the preload sends gestures and hides the page menu only when gestures are on');
+  assert.ok(advMain.includes('function gestureModeEnabled() {') && advMain.includes("if (!settings || settings.experienceMode !== 'advanced') return false;") && advMain.includes('const cfg = R2.activeUiConfig(S.ui);') && advMain.includes('return Boolean(cfg && cfg.gesturesEnabled && cfg.gestures && Object.keys(cfg.gestures).length);'), 'main turns page gestures on only in Advanced Mode with mouse gestures on and at least one action');
+  assert.ok(advMain.includes("tab.wc.send('adv-gesture-mode', { enabled: gestureModeEnabled() });") && advMain.includes('if (section === \'ui\') sendGestureModeToAllTabs();') && advMain.includes('if (!isTabSender(event) || !gestureModeEnabled()) return;'), 'main sends the flag on tab load and layout changes, and drops gesture input while it is off');
+  assert.ok(/sendConsentMode\(tab\);\r?\n\s+sendGestureMode\(tab\);/.test(advMain), 'tabs get the gesture flag on every dom-ready');
+  const mainJs = readRel('main.js');
+  assert.ok(mainJs.includes("if (key === 'experienceMode' && advanced && typeof advanced.sendGestureModeToAllTabs === 'function') {") && mainJs.includes('advanced.sendGestureModeToAllTabs();'), 'switching to or from Advanced Mode updates page gestures in open tabs at once');
 });

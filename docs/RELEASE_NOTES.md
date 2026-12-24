@@ -1,3 +1,55 @@
+# Satrine 1.6.7 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.7 fixes the three items that were left as known limits in the 1.6.6 code review.
+It has no new features. This installer is not code-signed (same as 1.6.6).
+
+## Highlights
+
+- **Mouse gestures on web pages:** in Advanced Mode, with mouse gestures turned on, hold the
+  right mouse button on a page, drag in a direction, then release. The gesture runs the action
+  from your gesture map (for example down opens a new tab). A plain right-click still opens the
+  page menu. Gestures stay off in Easy and Standard Mode and when the layout has them off; a
+  right-drag with gestures off does nothing and keeps the page menu. Gestures apply to the top
+  level page; a drag that starts inside a cross-origin iframe (for example an embedded video or
+  map) keeps the iframe's own menu and runs no action.
+- **Portable build zip fallback:** when the portable build falls back to PowerShell to make the
+  zip, the two folder paths now go in environment variables and the PowerShell command text is
+  fixed. Folder names with $, backticks, quotes, brackets, & or ; no longer break the build or
+  run as code. `-LiteralPath` treats brackets as plain characters.
+- **Update answers are size-limited while reading:** update information from the public feed,
+  the GitHub release list and the signed manifest is read with a byte limit before the text is
+  parsed. An answer that declares or streams more than the limit is refused and its body is
+  cancelled at once, so a very large or endless answer cannot fill memory.
+
+## What changed
+
+- `lib/limited-response.js` (new): shared bounded response reader. `main.js` uses it through
+  `readUpdateText` for the feed manifest, the GitHub releases list and the signed manifest, and
+  for bookmark icons. A too-large answer carries error code `TOO_LARGE`.
+- `scripts/make-portable.mjs`: the PowerShell fallback is a fixed `-Command` text that reads
+  `SATRINE_PORTABLE_SRC` and `SATRINE_PORTABLE_ZIP`. The script only builds when it is started
+  directly (Windows letter case ignored), so tests can import its helper.
+- `app/tab-preload.js`, `lib/adv-main.js`, `app/advanced.js`: the top-level http(s) preload
+  sends right-button drags (`adv:gesture`) to main; main checks that the sender is a tab, that
+  Advanced Mode is on and that the active layout has mouse gestures on with at least one
+  action, then forwards the event as an `adv-gesture` command; the interface runs the same
+  gesture handlers as before. Main pushes the gesture on/off flag to tabs on page load, after a
+  layout change and after a mode change. A drag hides the page context menu for 700 ms.
+- **All 1.6.6 features and fixes are included:** the code review bug fixes, and the earlier
+  bookmark, search and tab tools.
+- **Downloads:** the GitHub release `v1.6.7` holds the installer (`Install-Satrine-1.6.7.exe`),
+  the portable zip, the standalone exe, the clean zip and the signed `update-manifest.json`.
+  Installed 1.5.x copies find 1.6.7 on the public legacy feed; 1.6.0 and newer copies find it on
+  the GitHub releases check. The installer is not code-signed.
+- **Tests:** 161 unit tests (three new), Advanced Mode e2e 23 steps (one new page-gesture
+  step), end-to-end 47 checks, GitHub update e2e 26 checks, and the installer default-folder
+  check (updates the installed desktop copy in place and leaves 1.6.7 installed).
+
+---
+
 # Satrine 1.6.6 — Release Notes
 
 Release date: December 24, 2026

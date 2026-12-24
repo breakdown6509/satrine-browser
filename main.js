@@ -33,6 +33,7 @@ const {
   MAX_THEME_IMAGE_BYTES, THEME_IMAGE_TYPES, detectImageMime, isSupportedThemeImage,
 } = require('./lib/theme-image');
 const updaterLib = require('./lib/updater');
+const { readLimitedResponse } = require('./lib/limited-response');
 const { createAdvanced } = require('./lib/adv-main');
 const { SearchEngine } = require('./lib/search/engine');
 let advanced = null;
@@ -740,6 +741,17 @@ async function withUpdateTimeout(task, timeoutMs = 15000) {
   }
 }
 
+// Read an update answer with a byte limit: a large Content-Length is refused at once and a
+// streamed body is cancelled as soon as it passes the limit, before the text is parsed.
+async function readUpdateText(res, maxBytes, tooLargeMessage) {
+  try {
+    return (await readLimitedResponse(res, maxBytes)).toString('utf8');
+  } catch (err) {
+    if (err && (err.code === 'TOO_LARGE' || err.message === 'too large')) throw new Error(tooLargeMessage);
+    throw err;
+  }
+}
+
 async function fetchFeedManifest() {
   const allowLocalHttp = updateAllowsLoopback();
   if (!updaterLib.isHttpsUrl(UPDATE_FEED_URL, { allowLocalHttp })) {
@@ -748,7 +760,7 @@ async function fetchFeedManifest() {
   return withUpdateTimeout(async (signal) => {
     const res = await net.fetch(UPDATE_FEED_URL, { cache: 'no-store', signal });
     if (!res.ok) throw new Error(`The update server answered with code ${res.status}.`);
-    const text = await res.text();
+    const text = await readUpdateText(res, updaterLib.MAX_MANIFEST_BYTES, 'The update information is too large.');
     const checked = updaterLib.verifyUpdateManifest(text, { publicKeyPem: updatePublicKey(), allowLocalHttp });
     if (!checked.ok) throw new Error(checked.error);
     return checked.manifest;
@@ -782,8 +794,7 @@ async function fetchGithubManifest() {
     }
     if (res.status === 404) throw new Error('GitHub did not answer with Satrine releases (code 404).');
     if (!res.ok) throw new Error(`GitHub answered with code ${res.status} when Satrine checked for updates.`);
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > UPDATE_RELEASES_MAX_BYTES) throw new Error('GitHub sent more update information than Satrine can read.');
+    const text = await readUpdateText(res, UPDATE_RELEASES_MAX_BYTES, 'GitHub sent more update information than Satrine can read.');
     let releases = null;
     try { releases = JSON.parse(text); } catch (_) { throw new Error('GitHub sent update information that could not be read.'); }
     const picked = updaterLib.selectGithubUpdate(releases, app.getVersion(), { allowLocalHttp });
@@ -793,7 +804,7 @@ async function fetchGithubManifest() {
     if (!candidate.manifestUrl) return updaterLib.manifestFromGithubRelease(candidate);
     const manifestRes = await net.fetch(candidate.manifestUrl, { cache: 'no-store', signal });
     if (!manifestRes.ok) throw new Error(`The signed update list on GitHub answered with code ${manifestRes.status}.`);
-    const manifestText = await manifestRes.text();
+    const manifestText = await readUpdateText(manifestRes, updaterLib.MAX_MANIFEST_BYTES, 'The update information is too large.');
     const checked = updaterLib.verifyUpdateManifest(manifestText, { publicKeyPem: updatePublicKey(), allowLocalHttp });
     if (!checked.ok) throw new Error(checked.error);
     const signed = checked.manifest;
@@ -3408,38 +3419,6 @@ function scheduleBookmarkIcons(delay = 600) {
   }, Math.max(50, Number(delay) || 600));
 }
 
-async function readLimitedResponse(res, maxBytes) {
-  const length = Number(res.headers.get('content-length') || 0);
-  if (length && length > maxBytes) {
-    try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }
-    throw new Error('too large');
-  }
-  if (!res.body || typeof res.body.getReader !== 'function') {
-    const whole = Buffer.from(await res.arrayBuffer());
-    if (whole.length > maxBytes) throw new Error('too large');
-    return whole;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const part = await reader.read();
-      if (part.done) break;
-      if (!part.value || !part.value.byteLength) continue;
-      total += part.value.byteLength;
-      if (total > maxBytes) {
-        try { await reader.cancel(); } catch (_) { /* ignore */ }
-        throw new Error('too large');
-      }
-      chunks.push(Buffer.from(part.value.buffer, part.value.byteOffset, part.value.byteLength));
-    }
-  } finally {
-    try { reader.releaseLock(); } catch (_) { /* ignore */ }
-  }
-  return Buffer.concat(chunks, total);
-}
-
 async function fetchIconBytes(origin, url) {
   if (!bookmarkIconSession) return { dataUrl: '', miss: false, transient: true };
   if (!bookmarkIconsLib.iconTargetAllowed(origin, url)) return { dataUrl: '', miss: false, transient: false };
@@ -3461,7 +3440,7 @@ async function fetchIconBytes(origin, url) {
     try {
       bytes = await readLimitedResponse(res, bookmarkIconsLib.MAX_ICON_BYTES);
     } catch (err) {
-      if (err && err.message === 'too large') return { dataUrl: '', miss: true, transient: false };
+      if (err && (err.code === 'TOO_LARGE' || err.message === 'too large')) return { dataUrl: '', miss: true, transient: false };
       throw err;
     }
     const icon = bookmarkIconsLib.dataUrlForIcon(bytes);
@@ -5080,6 +5059,9 @@ function applySettingValue(key, value, { record = true, batch = false } = {}) {
     try { settingsStore.set(settings); } catch (err) { log(`settings save error: ${err.message}`); }
     if (PAGE_STYLE_KEYS.includes(key)) sendThemeToTabs();
     if (key === 'experienceMode' || key === 'explainIt') sendExplainConfigToTabs();
+    if (key === 'experienceMode' && advanced && typeof advanced.sendGestureModeToAllTabs === 'function') {
+      try { advanced.sendGestureModeToAllTabs(); } catch (err) { log(`gesture mode sync: ${err.message}`); }
+    }
     if (key === 'theme') applyNativeThemeChrome();
     if (key === 'searchEngine') sendThemeToTabs();
     if (key === 'textSize') applyTextSizeToAllTabs();

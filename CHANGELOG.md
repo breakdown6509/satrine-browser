@@ -4,6 +4,18 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.6.7 — December 24, 2026
+
+- **Follow-up fixes from the 1.6.6 code review:** mouse gestures now reach web page content in
+  Advanced Mode. Hold the right mouse button on a page, drag in a direction, then release. A
+  plain right-click keeps the page menu, and a right-drag with gestures off does nothing. The
+  portable build zip fallback passes folder names to PowerShell in environment variables, so
+  `$`, backticks, quotes, brackets and `&` in the project path no longer break it. Update
+  information from the feed, the GitHub release list and the signed manifest is read with a
+  byte limit before the text is parsed, and a too-large answer is cancelled at once.
+- **Tests:** 161 unit tests (three new tests for these fixes), and a new Advanced Mode e2e step
+  that right-drags on a local web page with gestures on and off (23 steps).
+
 ## 1.6.6 — December 24, 2026
 
 - **Code review bug fixes:** Safe Browsing no longer warns on official brand sites with country

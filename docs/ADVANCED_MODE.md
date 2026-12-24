@@ -200,9 +200,13 @@ A visual interface builder with live preview (`Advanced → Interface Architect`
 - Keyboard shortcuts: pick an action and record a new key combination (Esc cancels). Reserved
   combinations (such as Ctrl+T, Ctrl+W, Alt+F4) and combinations already used by another action
   are rejected with a message.
-- Mouse gestures: optional (off by default). Hold the right mouse button and drag left, right,
-  up, down, down-right or down-left; each direction has an action (back, forward, reload, new
-  tab, close tab, duplicate tab, scroll top, scroll bottom, etc.).
+- Mouse gestures: optional (off by default). In Advanced Mode, with gestures on, hold the
+  right mouse button on a page (or in the browser window), drag left, right, up, down,
+  down-right or down-left and release; each direction has an action (back, forward, reload,
+  new tab, close tab, duplicate tab, scroll top, scroll bottom, etc.). A plain right-click keeps
+  the page menu. Gestures work on the top-level page; a drag that starts inside a cross-origin
+  iframe (embedded video, map) keeps the iframe's menu and runs no action. Gestures stay off
+  when the layout has them off.
 - Custom layouts: save the current configuration as a named layout, switch between saved
   layouts, delete a layout, undo the last change, and restore the defaults. Layouts are limited
   to ten, including the default layout.
@@ -498,10 +502,11 @@ can present a different certificate or address than the report shows.
 | Quick Commands | Built-in actions and sequences of them only; no shell commands or scripts. |
 | Media | Picture-in-Picture window is owned by Chromium; DRM and page restrictions apply; shortcuts need window focus. |
 | Connection Inspector | TLS/DNS probes are direct (not through Tor or VPN); WebSocket/WebRTC traffic is not listed. |
+| Mouse gestures | Top-level page only: a right-drag that starts inside a cross-origin iframe keeps the iframe's menu and runs no action; gestures are off in Easy and Standard Mode and when the layout has them off. |
 
 ## Build and Test References
 
-- Automated tests: `npm run test:advanced` (end-to-end, 22 steps, real Electron app; also runs
+- Automated tests: `npm run test:advanced` (end-to-end, 23 steps, real Electron app; also runs
   against the packaged app with `SATRINE_E2E_EXE`) and `npm run test:unit` (unit and source
   checks, includes the 28 tests in `test/advanced.test.mjs`). Results are in `docs/TESTING.md`.
 - Release builds: `releases/release-1/`, `releases/release-2/`, `releases/release-3/`.

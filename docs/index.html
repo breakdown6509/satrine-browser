@@ -119,11 +119,11 @@
         <p class="slogan">Designed for the Way You Browse.</p>
         <p class="lead">Meet Satrine. Your browser. Your way. A free private desktop browser for Windows with built-in Tor, a free Cloudflare WARP VPN, a full ad blocker, its own Satine search engine, a password vault, a keyless AI assistant and a built-in torrent downloader. No account, no key, no payment.</p>
         <div class="buttons">
-          <a class="btn primary" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.6/Install-Satrine-1.6.6.exe">Download Installer for Windows</a>
+          <a class="btn primary" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.7/Install-Satrine-1.6.7.exe">Download Installer for Windows</a>
           <a class="btn" href="https://github.com/breakdown6509/satrine-browser/releases">All downloads</a>
           <a class="btn" href="https://github.com/breakdown6509/satrine-browser">Source code</a>
         </div>
-        <p class="note">Version 1.6.6 · Windows 10/11 (64-bit) · Installer for the current user, no admin rights needed. The installer is not code-signed, so Windows SmartScreen may show a warning. Choose More info → Run anyway if you trust the file and got it from this page.</p>
+        <p class="note">Version 1.6.7 · Windows 10/11 (64-bit) · Installer for the current user, no admin rights needed. The installer is not code-signed, so Windows SmartScreen may show a warning. Choose More info → Run anyway if you trust the file and got it from this page.</p>
       </div>
       <div class="hero-mark">
         <img src="assets/satrine-logo.png" alt="Satrine logo">
@@ -133,27 +133,27 @@
 
   <section id="download">
     <div class="wrap">
-      <h2>Download Satrine 1.6.6</h2>
+      <h2>Download Satrine 1.6.7</h2>
       <div class="downloads">
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.6/Install-Satrine-1.6.6.exe">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.7/Install-Satrine-1.6.7.exe">
           <strong>Windows installer</strong>
           <span>Installs Satrine for the current user, adds Desktop and Start Menu shortcuts and an uninstall entry. About 141 MB.</span>
-          <span class="file">Install-Satrine-1.6.6.exe</span>
+          <span class="file">Install-Satrine-1.6.7.exe</span>
         </a>
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.6/Satrine-Portable-1.6.6-win-x64.zip">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.7/Satrine-Portable-1.6.7-win-x64.zip">
           <strong>Portable build</strong>
           <span>Unzip and run Satrine Browser.exe. Data and downloads stay in folders next to the exe. Opens at once. About 184 MB.</span>
-          <span class="file">Satrine-Portable-1.6.6-win-x64.zip</span>
+          <span class="file">Satrine-Portable-1.6.7-win-x64.zip</span>
         </a>
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.6/Satrine-Standalone-1.6.6-win-x64.exe">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.7/Satrine-Standalone-1.6.7-win-x64.exe">
           <strong>Standalone app</strong>
           <span>One file, no install. Unpacks itself on each launch (about 11 to 13 seconds). About 123 MB.</span>
-          <span class="file">Satrine-Standalone-1.6.6-win-x64.exe</span>
+          <span class="file">Satrine-Standalone-1.6.7-win-x64.exe</span>
         </a>
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.6/Satrine-Browser-1.6.6.zip">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.7/Satrine-Browser-1.6.7.zip">
           <strong>Clean zip</strong>
           <span>Zip with Install Satrine.exe and README.txt only. About 141 MB.</span>
-          <span class="file">Satrine-Browser-1.6.6.zip</span>
+          <span class="file">Satrine-Browser-1.6.7.zip</span>
         </a>
       </div>
       <p class="note">All files are on the <a href="https://github.com/breakdown6509/satrine-browser/releases">GitHub Releases page</a>. The source code is in the <a href="https://github.com/breakdown6509/satrine-browser">satrine-browser repository</a>. Installed copies of Satrine check the GitHub releases of the repository for new versions and show an Update Satrine button when one is ready.</p>
@@ -218,9 +218,10 @@
 
   <section id="whats-new">
     <div class="wrap">
-      <h2>What's new in 1.6.6</h2>
+      <h2>What's new in 1.6.7</h2>
       <ul class="checks">
-        <li><strong>Code review bug fixes:</strong> Safe Browsing no longer warns on official brand sites with country endings (google.co.uk, amazon.de, paypal.me), e-mail addresses in links or news titles that start with a brand name, while real copies (paypal.xyz, paypa1.com, paypal.github.io, paypal.s3.amazonaws.com) stay dangerous. A Satine query with only an exclusion now runs, and the dashboard keeps typed limits while it refreshes. Tabs in Side By Side or MultiView are never put to sleep or hibernated. Changing a container between saved and temporary asks first and keeps one normal tab open. A second private tab waits for the proxy route, turning Tor off during start stops the start, and an update download stops after 60 seconds without data. Failed vault saves roll back in memory, and the Import dialog and Welcome page disable source checkboxes during an import.</li>
+        <li><strong>Follow-up fixes from the 1.6.6 review:</strong> mouse gestures now work on web page content in Advanced Mode: hold the right mouse button on a page, drag in a direction, then release. A plain right-click still opens the page menu, and a right-drag with gestures off does nothing. The portable build's zip fallback passes folder names to PowerShell as data, so $, backticks, quotes, brackets and &amp; in the project path no longer break it. Update information from the update feed and GitHub is read with a byte limit before the text is parsed.</li>
+        <li><strong>Code review bug fixes (from 1.6.6):</strong> Safe Browsing no longer warns on official brand sites with country endings (google.co.uk, amazon.de, paypal.me), e-mail addresses in links or news titles that start with a brand name, while real copies (paypal.xyz, paypa1.com, paypal.github.io, paypal.s3.amazonaws.com) stay dangerous. A Satine query with only an exclusion now runs, and the dashboard keeps typed limits while it refreshes. Tabs in Side By Side or MultiView are never put to sleep or hibernated. Changing a container between saved and temporary asks first and keeps one normal tab open. A second private tab waits for the proxy route, turning Tor off during start stops the start, and an update download stops after 60 seconds without data. Failed vault saves roll back in memory, and the Import dialog and Welcome page disable source checkboxes during an import.</li>
         <li><strong>"Import Successful" after a bookmark import (from 1.6.5):</strong> when a bookmark import finishes and worked, Satrine shows <strong>Import Successful</strong> with the counts in the Import bookmarks dialog, the Welcome page Bring your data step and the Advanced Mode bookmark import, plus a toast. The dialog scrolls the result into view, and Advanced Mode keeps an inline Import Successful status line in the bookmarks panel (also in Quiet Browsing Mode). The message is never shown before an import finishes, or when an import fails or is canceled.</li>
         <li><strong>Bookmark website icons, fixed and safer (from 1.6.4):</strong> bookmarks show the website's own icon (favicon) instead of a letter when the site has one, in the bookmarks bar, the Bookmarks dialog, the <strong>»</strong> More bookmarks menu and the My Favorite Websites card on the homepage. 1.6.4 fixes lost AVIF icons, falls back to the letter badge when an icon file is damaged, and blocks public websites from pointing the icon lookup at localhost or the local network. Icons are saved and sent in small groups, so large bookmark lists stay smooth. A website without an icon keeps its letter badge.</li>
         <li><strong>Updates always apply to the Desktop version (from 1.6.2):</strong> Install update starts Satrine Setup with <code>/currentuser</code> and the folder of your installed Satrine copy, so every update installs in place over the copy you open from the Desktop shortcut and keeps your settings, bookmarks, history and saved passwords. The update bar and Settings say that the update installs over the installed desktop copy.</li>
@@ -237,6 +238,14 @@
     <div class="wrap">
       <h2>Change log</h2>
       <div class="log">
+        <article>
+          <h3>1.6.7</h3>
+          <span class="date">December 24, 2026</span>
+          <ul>
+            <li><strong>Follow-up fixes from the 1.6.6 review:</strong> mouse gestures now work on page content in Advanced Mode (hold the right mouse button on a page, drag in a direction, then release); a plain right-click keeps the page menu and a right-drag with gestures off does nothing. The portable build zip fallback passes folder names to PowerShell as data, so $, backticks, quotes, brackets and &amp; in the project path no longer break the build. Update information from the feed and GitHub is read with a byte limit before the text is parsed.</li>
+            <li><strong>Release files:</strong> the release has the installer, portable zip, standalone exe and clean zip. Installed 1.5.x copies find 1.6.7 on the public legacy feed; 1.6.0 and newer copies find it with Check for updates.</li>
+          </ul>
+        </article>
         <article>
           <h3>1.6.6</h3>
           <span class="date">December 24, 2026</span>

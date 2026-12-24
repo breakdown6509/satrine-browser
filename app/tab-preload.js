@@ -1181,6 +1181,51 @@
         } catch (_) { /* ignore */ }
         setTimeout(() => { applyingScroll = false; }, 90);
       });
+
+      // 5. Mouse gestures: right-button drags on the page go to the browser UI (app/advanced.js),
+      //    which owns the gesture map and the actions. A drag also hides the page context menu.
+      let gestureModeOn = false;
+      try {
+        ipcRenderer.on('adv-gesture-mode', (_event, payload) => { gestureModeOn = Boolean(payload && payload.enabled); });
+      } catch (_) { /* ignore */ }
+      let gestureStart = null;
+      let gestureDragged = false;
+      let suppressMenuUntil = 0;
+      const GESTURE_MIN_PX = 70;
+      window.addEventListener('mousedown', (event) => {
+        if (!gestureModeOn || event.button !== 2 || !event.isTrusted) return;
+        gestureStart = { x: event.clientX, y: event.clientY };
+        gestureDragged = false;
+        try { ipcRenderer.send('adv:gesture', { phase: 'start', x: event.clientX, y: event.clientY }); } catch (_) { /* ignore */ }
+      }, true);
+      window.addEventListener('mousemove', (event) => {
+        if (!gestureStart || !(event.buttons & 2)) return;
+        if (Math.max(Math.abs(event.clientX - gestureStart.x), Math.abs(event.clientY - gestureStart.y)) >= GESTURE_MIN_PX) {
+          gestureDragged = true;
+          suppressMenuUntil = Date.now() + 700;
+        }
+      }, true);
+      window.addEventListener('mouseup', (event) => {
+        if (event.button !== 2 || !gestureStart || !event.isTrusted) return;
+        const moved = gestureDragged || Math.max(Math.abs(event.clientX - gestureStart.x), Math.abs(event.clientY - gestureStart.y)) >= GESTURE_MIN_PX;
+        gestureStart = null;
+        gestureDragged = false;
+        if (!moved) {
+          try { ipcRenderer.send('adv:gesture', { phase: 'cancel' }); } catch (_) { /* ignore */ }
+          return;
+        }
+        suppressMenuUntil = Date.now() + 700;
+        try { ipcRenderer.send('adv:gesture', { phase: 'end', x: event.clientX, y: event.clientY }); } catch (_) { /* ignore */ }
+      }, true);
+      window.addEventListener('contextmenu', (event) => {
+        if (gestureModeOn && Date.now() < suppressMenuUntil) { suppressMenuUntil = 0; event.preventDefault(); event.stopPropagation(); }
+      }, true);
+      window.addEventListener('blur', () => {
+        if (!gestureStart) return;
+        gestureStart = null;
+        gestureDragged = false;
+        try { ipcRenderer.send('adv:gesture', { phase: 'cancel' }); } catch (_) { /* ignore */ }
+      });
     }
   } catch (_) { /* never break page scripts */ }
 })();

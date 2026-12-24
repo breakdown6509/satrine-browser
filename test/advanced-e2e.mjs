@@ -1334,6 +1334,58 @@ async function run() {
     await waitFor(async () => (await page.evaluate(() => document.body.dataset.mode)) === 'advanced', 'Advanced Mode re-applied after feature check', 8000);
   });
 
+  await step('Mouse gestures: a right-drag on web page content opens a new tab only when gestures are on', async () => {
+    // Turn gestures on in the active layout: drag down = new tab.
+    const st0 = await advState();
+    const ui0 = st0.ui;
+    const activeLayout = ui0.layouts.find((l) => l.id === ui0.activeLayoutId) || ui0.layouts[0];
+    const cfgOn = { ...activeLayout.config, gesturesEnabled: true, gestures: { left: '', right: '', up: '', down: 'new-tab', 'down-right': '', 'down-left': '' } };
+    const savedOn = await advCall('uiSave', { config: cfgOn });
+    assert.equal(savedOn.ok, true, 'mouse gestures turn on in the active layout');
+    const gestureUrl = `${BASE}/page2?gesture=1`;
+    const gestureTab = await goNewTab(gestureUrl);
+    await waitFor(async () => { const list = await wcEvalAll('/page2?gesture=1', 'document.readyState'); return list.some((x) => x.result === 'complete' && !x.error) ? true : null; }, 'gesture test page loaded', 10000, 150);
+    const rightDragOnPage = async () => {
+      const sent = await app.evaluate(async ({ webContents }, target) => {
+        const wc = webContents.getAllWebContents().find((w) => { try { return w.getURL() === target; } catch (_) { return false; } });
+        if (!wc) return false;
+        wc.sendInputEvent({ type: 'mouseDown', x: 220, y: 220, button: 'right', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 90));
+        wc.sendInputEvent({ type: 'mouseMove', x: 224, y: 280, button: 'right' });
+        await new Promise((r) => setTimeout(r, 50));
+        wc.sendInputEvent({ type: 'mouseMove', x: 224, y: 340, button: 'right' });
+        await new Promise((r) => setTimeout(r, 90));
+        wc.sendInputEvent({ type: 'mouseUp', x: 224, y: 340, button: 'right', clickCount: 1 });
+        return true;
+      }, gestureUrl);
+      assert.equal(sent, true, 'the gesture test page has a web contents');
+    };
+    const closePopupMenu = () => app.evaluate(({ Menu, BrowserWindow }) => {
+      for (const w of BrowserWindow.getAllWindows()) { try { Menu.closePopup(w); } catch (_) { /* no popup */ } }
+    });
+    const idsBefore = new Set((await getState()).tabs.map((t) => t.id));
+    await rightDragOnPage();
+    let extra = null;
+    await waitFor(async () => { const s = await getState(); extra = s.tabs.find((t) => !idsBefore.has(t.id)); return extra || null; }, 'a down right-drag on the page opens a new tab', 6000, 150);
+    assert.equal((await getState()).tabs.length, idsBefore.size + 1, 'the page gesture opens exactly one new tab');
+    await closePopupMenu();
+    // Gestures off: the same drag does nothing and the page menu is left alone (it is closed again here).
+    const savedOff = await advCall('uiSave', { config: { ...cfgOn, gesturesEnabled: false } });
+    assert.equal(savedOff.ok, true, 'mouse gestures turn off in the active layout');
+    await activate(gestureTab.id);
+    await sleep(500);
+    const countBeforeOff = (await getState()).tabs.length;
+    await rightDragOnPage();
+    await sleep(1200);
+    await closePopupMenu();
+    assert.equal((await getState()).tabs.length, countBeforeOff, 'a right-drag on a page with gestures off adds no tab');
+    // Clean up: close the extra tab and the test page tab. Gestures stay off.
+    await page.evaluate((id) => window.satrine.closeTab(id), extra.id);
+    await sleep(350);
+    await page.evaluate((id) => window.satrine.closeTab(id), gestureTab.id);
+    await sleep(350);
+  });
+
   await step('Restart: advanced data persists in advanced.json and the UI works again', async () => {
     // Make one website permission change that must survive the restart (the earlier history entry was reset with its website).
     await advCall('sitePermission', { host: 'persist.test', key: 'camera', state: 'block' });

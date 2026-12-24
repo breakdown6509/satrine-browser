@@ -3416,7 +3416,8 @@ make sure to update all github information and files to the latest".
   preload, and `scripts/`. Each fix was confirmed by reading the code and with small `node -e`
   probes. Three review items were left as known limits: mouse gestures do not reach page
   content (needs a preload → main → renderer forwarding design), `make-portable` PowerShell
-  interpolation, and the update manifest text-size check after load.
+  interpolation, and the update manifest text-size check after load. All three were fixed in
+  1.6.7 (section 1bb).
 - **Fixes:**
   - Safe Browsing (`lib/safe-browsing.js`): per-brand ownership (`BRAND_ALIASES`, shared
     hosting excluded from company domains, regional ccTLD list) keeps google.co.uk,
@@ -4913,3 +4914,105 @@ gained an `app-recovered` entry (log line `UI renderer gone: crashed`). A GPU pr
   happened. The bank and email lists are starting points and do not contain every provider; use
   **Other** for a provider that is not listed, and check that the opened page is the real
   website of your bank.
+
+## 1bb. Follow-up fixes for the three 1.6.6 known limits and release 1.6.7 (December 24, 2026)
+
+- **Request:** "Fix the three items left as known limits from the 1.6.6 code review: mouse
+  gestures not reaching page content, the make-portable PowerShell interpolation, and the
+  update manifest text-size check after load. Add unit tests where possible and report what
+  you changed and checked."
+- **Fixes:**
+  - Mouse gestures on web pages: `app/tab-preload.js` (section 5, top-level http(s) preload)
+    listens for right-button `mousedown`/`mousemove`/`mouseup`/`contextmenu`/`blur` and sends
+    `adv:gesture` (`start`/`end`/`cancel`, x, y) over IPC. `lib/adv-main.js` checks that the
+    sender is a tab, that Advanced Mode is on and that `R2.activeUiConfig(S.ui)` has
+    `gesturesEnabled` and at least one action, then forwards `adv-gesture` with the tab id to
+    the browser UI. `app/advanced.js` moved the gesture logic into `onGestureStart(x, y)` /
+    `onGestureEnd(x, y)`, used by the window mouse handlers and by the `adv-gesture` command.
+    A drag of 70 px or more hides the page context menu for 700 ms; a plain right-click keeps
+    it. Main pushes the on/off flag (`adv-gesture-mode`) on `dom-ready`, after a layout change
+    (`emit('ui')`) and after a mode change (`applySettingValue` in `main.js`), so the preload
+    neither sends gestures nor hides the menu while gestures are off. A gesture end older than
+    30 s (tab changed mid-drag) is ignored. Known limit: a drag that starts inside a
+    cross-origin iframe (no preload in subframes) keeps the iframe's menu and runs no action;
+    written in `docs/ADVANCED_MODE.md` (gesture section and Known Limitations Summary).
+  - Portable build PowerShell: `scripts/make-portable.mjs` now runs a fixed `-Command` text,
+    `Compress-Archive -LiteralPath $env:SATRINE_PORTABLE_SRC -DestinationPath
+    $env:SATRINE_PORTABLE_ZIP -Force -CompressionLevel Optimal`, with both paths in environment
+    variables. The helper is exported as `portableZipPowerShell`; the script runs `main()` only
+    when it is started directly (`isMain`, Windows letter case ignored).
+  - Update answer size limit: new `lib/limited-response.js` (`readLimitedResponse`) holds the
+    bounded reader moved out of `main.js`: a `Content-Length` over the limit is refused before
+    reading and the body cancelled, a streamed body is cancelled when the total passes the
+    limit (then the reader is released), and a body without a stream is checked after its
+    buffer is read. A too-large answer throws an error with code `TOO_LARGE`. `main.js`
+    `readUpdateText(res, maxBytes, tooLargeMessage)` uses it for the feed manifest
+    (`MAX_MANIFEST_BYTES`), the GitHub releases list (`UPDATE_RELEASES_MAX_BYTES`) and the
+    signed manifest (`MAX_MANIFEST_BYTES`); no `.text()` remains on those answers. Bookmark
+    icon reads use the same reader and the same `TOO_LARGE` check.
+- **Unit tests:** three new tests in `test/unit.test.mjs` (161 total):
+  `follow-up fixes: update answers are read with a byte limit before parsing` (real
+  `Response`/`ReadableStream`: OK, over limit with code `TOO_LARGE`, declared size refused
+  before reading with body cancelled, stream cancelled after 3 pulls of 31 chunks, buffer
+  fallback, plus source checks that the three update reads use `readUpdateText` and no
+  `.text()`); `follow-up fixes: portable zip fallback passes folder names to PowerShell as
+  data, not code` (helper args/env, fixed command text, `isMain` guard, and on Windows a real
+  PowerShell zip and `Expand-Archive` of a folder named `src $x `tick` 'q' [a] & ; (p)` and a
+  zip named `out $x `y` [b] & ;.zip`); `follow-up fixes: mouse gestures reach web pages
+  through the preload, main and the interface` (source wiring of all three layers, the
+  `adv-gesture-mode` push, mode/layout gates and the 30 s stale-end check).
+  `test/advanced.test.mjs` adds `'adv:gesture'` to its preload wiring check.
+- **Advanced Mode e2e:** a new step, `Mouse gestures: a right-drag on web page content opens
+  a new tab only when gestures are on`, turns gestures on (down = new tab), opens
+  `page2?gesture=1`, sends a right-button drag with `webContents.sendInputEvent`
+  (`mouseDown` at 220,220 to `mouseUp` at 224,340), and expects one new tab; turns gestures
+  off, sends the same drag, and expects no new tab (the native page menu is closed with
+  `Menu.closePopup`). `npm run test:advanced`: 23 of 23 steps (new step 3,482 ms).
+- **Probes:** a temporary script on the dev app (same right-drag, `window.__cm` listener)
+  showed gestures on: tabs 2 to 3 and `contextmenu` `defaultPrevented` true; gestures off:
+  tabs 3 to 3 and `defaultPrevented` false. A real PowerShell zip/unzip probe and the unit
+  test's real PowerShell run both passed with metacharacters in both paths.
+- **Checks:** `npm run test:unit` 161 of 161 (one earlier run had the unrelated Firefox
+  password fixture test fail once; it passed on the rerun and in later full runs);
+  `npm run test:e2e` 47 of 47 on the dev app and 47 of 47 on the installed 1.6.7 copy;
+  `npm run test:advanced` 23 of 23; `npm run test:update` (GitHub update e2e) all checks
+  passed; `npm run test:installer` 38 of 38 (`INSTALL_CHECK_FAILS=0`);
+  `node scripts/check-update.mjs` 29 PASS lines and "ALL LIVE UPDATE CHECKS FOR SATRINE 1.6.7
+  PASSED"; build `(npm run dist && npm run portable && npm run standalone)` exit 0. Installed
+  desktop copy: `resources/app.asar` SHA-256 `0cbd23c0…` equals `dist/win-unpacked`; exe
+  FileVersion 1.6.7, ProductVersion 1.6.7.0; registry `DisplayVersion` 1.6.7. No Satrine,
+  Tor or VPN process was left running.
+- **Audit:** one audit pass scored spec 8, design 6, correctness 8, quality 6. Fixes from it:
+  a real page-gesture step in `test/advanced-e2e.mjs`; `gestureModeEnabled()` now uses
+  `R2.activeUiConfig(S.ui)`; the bounded reader sets error code `TOO_LARGE` and `main.js`
+  checks it; `isMain` in `make-portable.mjs` ignores letter case on Windows; a stale gesture
+  end older than 30 s is ignored; the cross-origin iframe limitation is documented. Left as
+  is: the gesture flag is pushed from three places (page load, layout change, mode change),
+  the forwarded tab id is not used in the interface, and the unit gesture test stays a
+  wiring check because the e2e step now covers the behaviour.
+- **Release:** version 1.6.7 in `package.json`, `package-lock.json`, `app/welcome.html`
+  (`data-satrine-version` ×2) and `test/adblock.test.mjs`; docs updated (`CHANGELOG.md`,
+  `README.md`, `docs/RELEASE_NOTES.md`, `docs/index.html`, `docs/SEARCH_ENGINE.md`,
+  `docs/MOCK_RUN_README.txt`, `docs/ADVANCED_MODE.md`). `publish-update.mjs --file "dist/Install
+  Satrine.exe" --version 1.6.7 --notes-file dist/notes-1.6.7.txt` signed the manifest and
+  created release **v1.6.7** (id 496585450) with the installer and `update-manifest.json`,
+  then committed the signed legacy manifest to `breakdown6509/satrine-updates@main`
+  (verified signed, version 1.6.7). The portable zip, standalone exe and clean zip were
+  uploaded afterwards; the release has five assets and each GitHub `sha256` digest equals the
+  local file.
+
+| File | Size (bytes) | SHA-256 |
+| --- | ---: | --- |
+| `dist/Install Satrine.exe` | 140,942,599 | `ff3c77df8b41897766a1225caf76714644010d68c864ce6cedb34334e275f574` |
+| `dist/Satrine-Portable-1.6.7-win-x64.zip` | 184,144,708 | `37095ad8907d18e5568b9d0462beee042fee233c188a308a82c5f16c3a909db9` |
+| `dist/Satrine-Standalone-1.6.7-win-x64.exe` | 123,447,360 | `99d9c0140aa7ddd7a67d8927e8aba663064b0532c16d6be9dfd75f4a8a7406f1` |
+| `dist/Satrine-Browser-1.6.7.zip` | 140,935,373 | `35c6b457515f9a3057fa712834e315dcc65c1cac98eea73882b6ec096e96a9f0` |
+| `dist/win-unpacked/resources/app.asar` | 63,578,986 | `0cbd23c0463e7097e5fcb5468de9d5048ec7bd6670372e1f5601f8a41bd95d16` |
+
+- **Not checked:** manual UI click-through and screenshots (the page-gesture step and the
+  probe drive a real Electron window with synthetic input); page gestures on the installed
+  1.6.7 copy (the gesture e2e step ran on the dev app; the installed copy ran the 47-check
+  e2e suite); a right-drag that starts inside a cross-origin iframe (documented limit); the
+  portable zip fallback inside a real portable build on this computer (the build used the
+  normal zip tool; the fallback was run directly with PowerShell in the probe and unit
+  test); code signing.

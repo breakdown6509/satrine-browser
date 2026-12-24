@@ -372,7 +372,7 @@ allow crawling.
 ```powershell
 # development
 npm start                      # run the app from source
-npm run test:unit              # 158 unit tests (includes search-engine.test.mjs)
+npm run test:unit              # 161 unit tests (includes search-engine.test.mjs)
 npm run test:satine            # 9-step Satine E2E against the dev app
 $env:SATRINE_E2E_EXE = "C:\path\to\win-unpacked\Satrine Browser.exe"; npm run test:satine   # packaged build
 npm run dist                   # NSIS installer

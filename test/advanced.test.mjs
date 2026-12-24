@@ -616,7 +616,7 @@ test('Source wiring: main.js, preload.js, index.html and renderer.js integrate A
   for (const needle of ['window.SatrineUI', 'SatrineAdvanced.attach', 'SatrineAdvanced.render', "modal.type.indexOf('adv-') === 0", 'SatrineAdvanced.onCommand', 'SatrineAdvanced.onBrowserState']) {
     assert.ok(renderer.includes(needle), `renderer.js contains ${needle}`);
   }
-  for (const needle of ["'adv-display'", "'adv-consent-mode'", "'adv-consent-apply'", "'adv:media-cmd'", "'adv-scroll-apply'", "'adv:consent-detected'", "'adv:media-state'", "'adv-scroll-msg'", 'satrine-adv-display']) {
+  for (const needle of ["'adv-display'", "'adv-consent-mode'", "'adv-consent-apply'", "'adv:media-cmd'", "'adv-scroll-apply'", "'adv:consent-detected'", "'adv:media-state'", "'adv:gesture'", "'adv-scroll-msg'", 'satrine-adv-display']) {
     assert.ok(tabPreload.includes(needle), `tab-preload.js contains ${needle}`);
   }
 });

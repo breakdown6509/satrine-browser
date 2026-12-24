@@ -1677,7 +1677,7 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   `make-clean-zip.py`, `build-signed.mjs`). Section 1ba in `docs/TESTING.md` lists each fix.
   Three review findings were left as known limits: mouse gestures not reaching page content,
   `make-portable` PowerShell interpolation, and the update manifest text-size check after
-  load. In `app/advanced.js`, the duplicate-tab command now stores `ctx.st.dupResult` and
+  load (all three fixed in 1.6.7, section 49). In `app/advanced.js`, the duplicate-tab command now stores `ctx.st.dupResult` and
   `chordFromEvent` validates its key like `cleanChord`.
 - **Checks:** unit 158 of 158 (five new tests in `test/unit.test.mjs`, one in
   `test/advanced.test.mjs`); `npm run test:e2e` 47 of 47 on the dev app and 47 of 47 on the
@@ -1709,3 +1709,53 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   in 1.6.6" and "Version 1.6.6" (19 mentions of 1.6.6).
 - **Not checked:** manual UI click-through and screenshots (automated e2e runs only), the
   native file-dialog paths, live Tor/Free VPN routing, code signing.
+
+## 49. Follow-up fixes for the three 1.6.6 known limits and release 1.6.7 (December 24, 2026)
+
+- **Request:** "Fix the three items left as known limits from the 1.6.6 code review: mouse
+  gestures not reaching page content, the make-portable PowerShell interpolation, and the
+  update manifest text-size check after load. Add unit tests where possible and report what
+  you changed and checked."
+- **Implementation:** `lib/limited-response.js` (new shared bounded response reader with error
+  code `TOO_LARGE`) used by `main.js` `readUpdateText` for the feed manifest, the GitHub
+  releases list and the signed manifest, and for bookmark icons; `scripts/make-portable.mjs`
+  uses a fixed PowerShell `-Command` with `SATRINE_PORTABLE_SRC`/`SATRINE_PORTABLE_ZIP`
+  environment variables, exports `portableZipPowerShell` and runs `main()` only when started
+  directly (Windows letter case ignored); `app/tab-preload.js` section 5 captures right-button
+  drags on top-level http(s) pages and sends `adv:gesture`; `lib/adv-main.js` gates them on
+  tab sender, Advanced Mode, `R2.activeUiConfig(S.ui)` gestures on with at least one action,
+  forwards `adv-gesture`, and pushes `adv-gesture-mode` on `dom-ready`, `emit('ui')` and mode
+  change; `app/advanced.js` shares `onGestureStart`/`onGestureEnd` between window and page
+  gestures and ignores a stale end older than 30 s. Section 1bb in `docs/TESTING.md` lists
+  each change. `docs/ADVANCED_MODE.md` documents the cross-origin iframe limit.
+- **Tests:** `test/unit.test.mjs` adds three tests (bounded update answers, portable
+  PowerShell helper with a real zip/unzip of a folder name with metacharacters, gesture
+  wiring); `test/advanced.test.mjs` adds the `adv:gesture` needle; `test/advanced-e2e.mjs`
+  adds a real page right-drag step (gestures on opens a new tab, gestures off does not).
+- **Checks:** unit 161 of 161; Advanced Mode e2e 23 of 23; end-to-end 47 of 47 on the dev app
+  and 47 of 47 on the installed 1.6.7 copy; GitHub update e2e all checks passed; installer
+  default-folder check 38 of 38; `node scripts/check-update.mjs` 29 PASS lines and "ALL LIVE
+  UPDATE CHECKS FOR SATRINE 1.6.7 PASSED"; installed `app.asar` SHA-256 `0cbd23c0…` equals
+  the build; exe FileVersion and registry `DisplayVersion` 1.6.7. A temporary probe confirmed
+  the page gesture on the dev app (tabs 2 to 3, page `contextmenu` prevented) and that
+  gestures off leave the menu alone (no new tab, `contextmenu` not prevented).
+- **Audit:** the single audit pass scored spec 8, design 6, correctness 8, quality 6 and named:
+  the gesture unit test was source text only (a real e2e step was added), duplicate layout
+  lookup (now `R2.activeUiConfig`), bare error-string matching (now error code `TOO_LARGE`),
+  case-sensitive `isMain` on Windows (now lower-cased on win32), a stale renderer gesture
+  (now expires after 30 s), cross-origin iframes get no gesture (documented limit) and the
+  stale "known limit" sentences in `docs/TESTING.md` and `docs/PROJECT_AUDIT.md` (this
+  section and the note below update them). The push from three places, the unused forwarded
+  tab id and the wiring-only unit gesture test were left as is.
+- **Release:** version 1.6.7; `publish-update.mjs` created release **v1.6.7** (id 496585450)
+  with the installer and signed `update-manifest.json`, committed the signed legacy manifest
+  to `breakdown6509/satrine-updates@main` (verified), and the portable zip, standalone exe
+  and clean zip were uploaded afterwards (five assets, GitHub `sha256` digests equal the
+  local hashes; table in `docs/TESTING.md` section 1bb).
+- **Known limits after this change:** mouse gestures need the top-level page (a drag that
+  starts inside a cross-origin iframe keeps the iframe's menu and runs no action); gestures
+  stay off in Easy and Standard Mode and when the layout has them off.
+- **Not checked:** manual UI click-through and screenshots; page gestures on the installed
+  1.6.7 copy; the portable zip PowerShell fallback inside a full portable build on this
+  computer (the fallback ran directly with PowerShell in the probe and unit test); code
+  signing.
