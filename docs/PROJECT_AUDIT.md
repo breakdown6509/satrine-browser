@@ -1402,3 +1402,25 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Checks:** unit 140 of 140; GitHub update E2E 26 of 26; live GitHub check in the dev app
   returned up to date with source github.
 - **Not checked:** full install from a real newer GitHub release; `publish:update` live run.
+
+## 40. Update 404 fix: legacy feed made public and 1.6.0 release published (December 24, 2026)
+
+- **Request:** "still gettin error 404 when tryin to update satrine fix this do whatever needs
+  to be done to make the updates work 100%".
+- **Cause:** `breakdown6509/satrine-updates` was a private repository with no
+  `update-manifest.json`, so the 1.5.x feed address answered HTTP 404. No 1.6.0 GitHub release
+  existed either.
+- **Fix:** `lib/updater.js` legacy feed helpers and `cleanReleaseNotes()`;
+  `scripts/publish-update.mjs` publishes the signed manifest to the legacy feed too
+  (`publishLegacyFeed`: creates the repository if missing, verifies the committed file, makes
+  the repository public, checks the raw address), reads multi-line notes with `--notes-file`
+  and updates release notes on `--force`; unit tests; docs. Published the 1.6.0 release
+  (unsigned installer + signed manifest) and committed the manifest to the public legacy feed.
+- **Audit:** one audit pass; top gap was that the first publish lost the multi-line notes
+  (`npm run` on Windows cut `--notes` after the first line). Fixed and republished with
+  `--force --notes-file`; also added the contents-API check, repo-public order and helper.
+- **Checks:** unit 141 of 141; live feed, release, manifest notes, asset digest and installer
+  checks without a token; `npm run test:update` 26 of 26; `npm run test:phase1` 22 of 22;
+  GitHub Actions Unit tests run for the final pushed commit.
+- **Not checked:** clicking the installer from the installed 1.5.0 copy (would replace the
+  installed app); code signing; Phase 2 features (not part of this release).

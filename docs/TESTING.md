@@ -2555,6 +2555,68 @@ releases of `breakdown6509/satrine-browser`.
   `publish:update` against GitHub (it would publish a release; not run now). The installed
   1.5.1 copy still checks the old feed address, so it needs one manual install of 1.6.0.
 
+
+## 1as. Update 404 fix: public legacy feed and published 1.6.0 release (December 24, 2026)
+
+Start of 1.6.0 Phase 2 session. Installed Satrine 1.5.0/1.5.1 copies showed an HTTP 404 error
+when the user clicked Check for updates.
+
+- **Cause:** 1.5.x copies read the fixed address
+  `https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`
+  (`DEFAULT_UPDATE_FEED_URL` in their `lib/updater.js`). The GitHub repository
+  `breakdown6509/satrine-updates` was **private** and held only `README.md` (no manifest), so
+  GitHub answered 404 to every copy without a GitHub token. The 1.6.0 code already reads GitHub
+  releases, but no 1.6.0 release existed, so there was nothing to install and old copies could
+  not find a newer version. The installed copy in `%LOCALAPPDATA%\Programs\Satrine Browser`
+  is 1.5.0 (log line "Starting Satrine Browser 1.5.0"); the 1.6.0 build only ran from
+  `dist/win-unpacked`.
+- **Changes (commit `26e9ed5`, then `3522e5f` after the audit):** `lib/updater.js` adds
+  `LEGACY_UPDATE_FEED_REPO`, `LEGACY_UPDATE_FEED_BRANCH`, `legacyFeedRawUrl()` (the exact old
+  feed address) and `cleanReleaseNotes()` (LF line endings, trimmed, max 2000 characters).
+  `scripts/publish-update.mjs` now, after the GitHub release upload, commits the same signed
+  `update-manifest.json` to `breakdown6509/satrine-updates` in a helper `publishLegacyFeed()`
+  (creates the repository if missing, checks the committed file through the contents API,
+  makes the repository public if it is private, then checks the raw address; a stale raw CDN
+  copy after a re-publish warns for up to 5 minutes). It reads multi-line notes from
+  `--notes-file` and updates name/body when `--force` replaces an existing release;
+  `--no-legacy` skips the legacy step. Tests: `test/unit.test.mjs` has 141 tests (new legacy
+  feed + notes tests; the old "publish no longer commits to the empty feed" check is
+  replaced). `README.md` and `CHANGELOG.md` note the fix and the 1.6.0 release.
+- **Audit note:** the first publish used `--notes "..."`; `npm run` on Windows cut the
+  multi-line value after the first line, so the release body and manifest notes were only
+  "Satrine 1.6.0." The audit named this as the top gap. Fixed with `--notes-file` and
+  `--force`; the release was replaced on the same tag with the full notes.
+- **Published 1.6.0 release (unsigned, built from commit `26e9ed5`):**
+  `https://github.com/breakdown6509/satrine-browser/releases/tag/v1.6.0`, installer
+  `Install-Satrine-1.6.0.exe` (140,918,268 bytes, SHA-256
+  `17b1d51b01bba70a2d58ee579576a3958bdda66ac379d5019f4f014f32e7d575`), signed
+  `update-manifest.json` asset (publishedAt `2026-12-24T07:02:35.830Z`, 6 lines of notes).
+  `node scripts/publish-update.mjs --force --notes-file dist/notes-1.6.0.txt` exited 0: updated
+  the release name/body, replaced the installer and manifest assets, verified the uploaded
+  manifest and installer address, committed `update-manifest.json` to
+  `breakdown6509/satrine-updates@main`, verified the committed file and the raw address.
+- **Live checks (no GitHub token, like the app):**
+  - `GET https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`
+    answers HTTP 200 with the same manifest as the release asset. The manifest verifies with
+    the public key embedded in 1.5.0 and in 1.6.0, version 1.6.0, notes include the 404 fix;
+    1.5.0's `compareVersions('1.6.0', '1.5.0')` is +1 (update offered).
+  - The installer address in the manifest answers HTTP 200 with the manifest size; the local
+    installer SHA-256 and size match the manifest and the GitHub asset digest.
+  - `GET https://api.github.com/repos/breakdown6509/satrine-browser/releases?per_page=30` answers
+    HTTP 200. `selectGithubUpdate(releases, '1.5.0')` and `'1.5.1'` pick release 1.6.0 with
+    its signed `update-manifest.json` asset; `'1.6.0'` reports up to date.
+  - The release page body (6 lines) includes the 404 fix and the 1.6.0 features; `private:
+    false`, default branch `main` for the feed repository.
+- **Checks:** `npm run test:unit`: 141 of 141, exit 0. `npm run test:update`: 26 of 26, exit 0.
+  `npm run test:phase1`: 22 of 22, exit 0. `node --check` passed on `lib/updater.js`,
+  `scripts/publish-update.mjs` and `test/unit.test.mjs`.
+- **Not checked:** a real install from the 1.5.0 updater on this PC was not clicked (it would
+  replace the installed app and close it); the check used 1.5.0's own `lib/updater.js` against
+  the live feed and installer instead. The installer is not code-signed (same as 1.5.x), so
+  Windows SmartScreen may warn. The portable, standalone and zip files for 1.6.0 were not
+  built; only the installer is on the v1.6.0 release. The 1.6.0 release contains Phase 1 and
+  the updater work; Phase 2 (translator, reader, Satine dashboard) is not included yet.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

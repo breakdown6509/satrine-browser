@@ -1,3 +1,34 @@
+# Satrine 1.6.0 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.0 adds the first part of the 1.6.0 plan and fixes app updates. Installed 1.5.x
+copies now find 1.6.0 on the update feed and install it from the GitHub release.
+
+## Highlights
+
+- **Updates from GitHub releases:** Settings → Updates → Check for updates reads the public
+  releases of `breakdown6509/satrine-browser`, downloads the new installer, checks its size and
+  SHA-256 (from the signed `update-manifest.json` on the release, or the GitHub digest), and
+  starts the installer in one click. Automatic checks at start and every 6 hours show the
+  update bar. The old update check gave HTTP 404; that feed is public again for 1.5.x copies.
+- **Tab search:** `Ctrl+Shift+K` or the title bar button opens a search box that filters open
+  tabs by name or address; Enter switches to the highlighted tab.
+- **Vertical tabs:** View → Vertical Tabs (or Settings → General) puts open tabs in a 220 px
+  strip on the left side.
+- **Tab sleep:** Settings → General → "Sleep tabs after 1 hour unused" (off by default) puts
+  background web tabs to sleep after 1 hour; they wake on click.
+- **Restore last session:** if the last run closed with web tabs open, a bar at start offers
+  Restore last session or Start fresh.
+- **New Tor circuit for this site:** the tab menu asks Tor for a fresh circuit (SIGNAL NEWNYM)
+  and reloads the site when the Tor shield is connected.
+- **Code signing (build):** `npm run dist:signed` signs the installer with `CSC_LINK` and
+  `CSC_KEY_PASSWORD` and checks the result; `npm run verify:signature` checks the files only.
+  See `docs/CODE_SIGNING.md`. The 1.6.0 installer on the Releases page is not code-signed.
+
+---
+
 # Satrine 1.5.1 — Release Notes
 
 Release date: December 24, 2026
