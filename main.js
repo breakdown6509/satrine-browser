@@ -959,6 +959,17 @@ async function downloadUpdate() {
   }
 }
 
+// Folder of the installed desktop copy when Satrine runs from it (the uninstaller sits next to
+// the exe). An unpacked build returns '', so its update still installs over the desktop copy.
+function installedDesktopDir() {
+  try {
+    const dir = path.dirname(app.getPath('exe'));
+    return fs.existsSync(path.join(dir, 'Uninstall Satrine Browser.exe')) ? dir : '';
+  } catch (_) {
+    return '';
+  }
+}
+
 async function installUpdate() {
   const manifest = pendingUpdate;
   if (!verifiedUpdateFile || updateState.status !== 'downloaded' || !manifest) {
@@ -995,9 +1006,17 @@ async function installUpdate() {
   // wizard shows its own steps, progress bar and finish page, and it can replace program files
   // only after the browser has exited. User data stays in place.
   const installerPath = verifiedUpdateFile.replace(/"/g, '');
+  // Updates always apply to the installed desktop copy: /currentuser keeps the per-user install,
+  // and /D=<folder> (last and unquoted, the NSIS rule) pins the folder of the running installed
+  // copy, so the update replaces that copy in place even if the install registry entry is missing.
+  // Unpacked builds pass no /D, so the installer updates the existing desktop install (or creates
+  // it in the default per-user folder). Portable builds never reach here (they return above).
+  const installDir = installedDesktopDir();
+  const installerArgs = updaterLib.updateInstallerArgs(installDir);
+  log(`Update target folder: ${installDir || 'installed desktop copy (default per-user folder)'} [${installerArgs}]`);
   // cmd.exe needs verbatim arguments below, and `timeout` fails when stdin is ignored (no console).
   // `ping -n 3` gives the same short delay without reading input.
-  const launcher = `ping -n 3 127.0.0.1 >nul & start "" "${installerPath}"`;
+  const launcher = `ping -n 3 127.0.0.1 >nul & start "" "${installerPath}" ${installerArgs}`;
   try {
     await new Promise((resolve, reject) => {
       const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', launcher], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });

@@ -1,3 +1,41 @@
+# Satrine 1.6.2 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.2 makes every update install over the installed desktop copy. When you click Update
+Satrine or Settings → Updates → Check for updates, Satrine closes and opens Satrine Setup with
+the current-user switch and the folder of the installed copy, so the new version replaces the
+Satrine you open from the Desktop shortcut. This installer is not code-signed (same as 1.6.1).
+
+## Highlights
+
+- **Updates always apply to the installed desktop copy:** Install update starts Satrine Setup
+  with `/currentuser` and `/D=<folder>` (the folder of the installed Satrine copy; `/D` is last
+  and unquoted, as NSIS requires). Setup installs the new version in place over the Desktop
+  version in the same folder, keeps your settings, bookmarks, history and saved passwords, and
+  keeps the Desktop and Start Menu shortcuts pointing at it. An installed copy pins its own
+  folder; an unpacked build passes no folder, so Setup updates the existing desktop install
+  (or creates it in the default per-user folder `%LOCALAPPDATA%\Programs\Satrine Browser`).
+  Portable and single-file builds still show the manual-install message.
+- **Clear wording:** the update bar now says that Setup installs the update over this Satrine
+  copy (the Desktop version), and Settings → Updates explains that Install update always
+  installs over the installed desktop copy in the same folder.
+- **All 1.6.1 features are included:** bookmarks bar overflow arrow », Satine search in a SQLite
+  database (one-time import of an old `pages.json`, backup copy, recovery), 32 synonym groups and
+  word forms, better ranking with explanations, the Index health panel in the dashboard, and
+  the 1.6.0 tab tools (tab search, vertical tabs, tab sleep, restore last session, new Tor
+  circuit for this site).
+- **Downloads:** the GitHub release `v1.6.2` holds the installer (`Install-Satrine-1.6.2.exe`),
+  the portable zip, the standalone exe, the clean zip and the signed `update-manifest.json`.
+  Installed 1.5.x copies find 1.6.2 on the public legacy feed; 1.6.0 and newer copies find it on
+  the GitHub releases check. The installer is not code-signed.
+- **Tests:** 149 unit tests (a new test covers the installer arguments and the desktop target),
+  `npm run test:update` 26 checks, and the installer default-folder check (updates the installed
+  desktop copy in place and leaves 1.6.2 installed).
+
+---
+
 # Satrine 1.6.1 — Release Notes
 
 Release date: December 24, 2026

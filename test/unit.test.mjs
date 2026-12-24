@@ -2725,7 +2725,7 @@ test('settings center has search, categories, an updates panel, crash recovery a
   const autoCheckFn = (main.match(/function runAutoUpdateCheck\(\) \{[\s\S]*?\n\}/) || [''])[0];
   assert.ok(autoCheckFn.includes("updateState.status === 'downloaded') return;") && autoCheckFn.includes('if (pendingUpdate) return;'), 'an automatic check never drops or replaces an update that is already offered for download');
   // Code review fixes: installer launcher, route switches, pending tabs, VPN blocking, UI wiring.
-  assert.ok(main.includes('const launcher = `ping -n 3 127.0.0.1 >nul & start "" "${installerPath}"`;'), 'the update installer launcher waits without a console and works with spaces in the path');
+  assert.ok(main.includes('const launcher = `ping -n 3 127.0.0.1 >nul & start "" "${installerPath}" ${installerArgs}`;'), 'the update installer launcher waits without a console, works with spaces in the path and passes the desktop target arguments');
   assert.ok(main.includes('windowsVerbatimArguments: true });'), 'the update launcher passes its cmd.exe arguments verbatim so quoting is not broken');
   assert.ok(!main.includes('timeout /t 2 /nobreak'), 'the update launcher does not use timeout, which fails when stdin is ignored');
   assert.ok(main.includes('async function restartTorService()') && main.includes('if (!settings.torEnabled) { await setTorEnabled(true); return; }'), 'Retry Tor from off uses the normal Tor switch');
@@ -3788,4 +3788,30 @@ test('bookmarks bar overflow: hidden bookmarks become a clean native menu with l
   assert.ok(main.includes('callback: () => resolve({ ok: true, count: template.length })'), 'the menu result resolves when the native menu closes (aria-expanded stays true)');
   assert.ok(renderer.includes("getComputedStyle(track).columnGap") && !renderer.includes('const GAP = 3;'), 'the fit rule reads the real chip gap from the styles');
   assert.ok(css.includes('body[data-mode="easy"] .bm-manage, body[data-mode="easy"] .bm-more') && css.includes('body[data-theme="light"]:not(.high-contrast) .bm-manage, body[data-theme="light"]:not(.high-contrast) .bm-more'), 'Easy Mode sizes and the light theme color cover the arrow too');
+});
+
+test('Satrine update installer arguments pin the update to the installed desktop copy', () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const updater = require('../lib/updater.js');
+  const desktop = 'C:\\Users\\Twist\\AppData\\Local\\Programs\\Satrine Browser';
+  const full = updater.updateInstallerArgs(desktop);
+  assert.equal(full, `/currentuser /D=${desktop}`);
+  assert.ok(full.endsWith(`/D=${desktop}`), '/D is the last argument (NSIS rule)');
+  assert.ok(!full.includes('"'), '/D is not quoted (NSIS rule)');
+  assert.ok(full.startsWith('/currentuser '), 'the update stays in the per-user desktop install');
+  assert.equal(updater.updateInstallerArgs(''), '/currentuser', 'an unpacked build passes no /D, so the installer targets the desktop install');
+  assert.equal(updater.updateInstallerArgs(null), '/currentuser');
+  assert.equal(updater.updateInstallerArgs('C:\\Apps\\Satrine (x64)'), '/currentuser /D=C:\\Apps\\Satrine (x64)');
+  for (const bad of ['relative\\folder', 'C:\\Apps\\A&B', 'C:\\Apps\\"quoted"', 'C:\\Apps\\100%', 'C:\\Apps\\a|b', 'C:\\']) {
+    assert.equal(updater.updateInstallerArgs(bad), '/currentuser', `unsafe folder is not passed on the command line: ${bad}`);
+  }
+  const main = fs.readFileSync(path.join(appRoot, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(main.includes('function installedDesktopDir()') && main.includes("path.join(dir, 'Uninstall Satrine Browser.exe')"), 'the updater detects the installed desktop copy by its uninstaller');
+  assert.ok(main.includes('const installDir = installedDesktopDir();') && main.includes('const installerArgs = updaterLib.updateInstallerArgs(installDir);'), 'installUpdate gets the desktop install folder and its installer arguments');
+  assert.ok(main.includes('const launcher = `ping -n 3 127.0.0.1 >nul & start "" "${installerPath}" ${installerArgs}`;'), 'the launcher starts the installer with the desktop target arguments');
+  assert.ok(main.includes('log(`Update target folder: ${installDir ||'), 'the update log names the target folder');
+  assert.ok(main.includes("if (PORTABLE_ROOT) {\n    return { ok: false, error: 'Automatic install is not available in portable mode."), 'portable builds still do not auto-install updates');
+  const renderer = fs.readFileSync(path.join(appRoot, 'app', 'renderer.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(renderer.includes('Setup installs the update over this Satrine copy (the Desktop version).'), 'the update bar says the update installs over the Desktop version');
+  assert.ok(renderer.includes('always installs over the installed desktop copy (the Desktop version) in the same folder'), 'Settings explains that updates install over the installed desktop copy');
 });

@@ -4,6 +4,21 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.6.2 — December 24, 2026
+
+- **Updates always install over the desktop copy:** Install update now starts Satrine Setup with
+  `/currentuser` and `/D=<folder>` (the folder of the installed Satrine copy; `/D` is last and
+  unquoted, as NSIS requires). Every update installs in place over the Desktop version in the
+  same folder and keeps settings, bookmarks, history and saved passwords, and the Desktop and
+  Start Menu shortcuts stay on that copy. An unpacked build passes no folder, so Setup updates
+  the existing desktop install (or creates it in the default per-user folder); portable and
+  single-file builds still do not auto-install. The update bar and Settings now say that the
+  update installs over the installed desktop copy (the Desktop version).
+- **Release files:** the GitHub release `v1.6.2` holds the installer, portable zip, standalone
+  exe and clean zip. Installed 1.5.x copies find 1.6.2 on the public legacy feed; installed 1.6.0
+  and 1.6.1 copies find it with Check for updates. The installer is not code-signed.
+- Tests: 149 unit tests, `npm run test:update` (26 checks), installer default-folder check.
+
 ## 1.6.1 — December 24, 2026
 
 - **Bookmarks bar overflow menu:** when bookmarks do not fit in the bar, a **»** arrow appears
