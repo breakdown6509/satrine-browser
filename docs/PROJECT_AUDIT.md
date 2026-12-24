@@ -1625,28 +1625,42 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 
 - **Request:** "also when importing bookmarks make it display 'Import Successful' once importing
   is done only if it is successful".
-- **Implementation (commit `a4863ae`):** the Import bookmarks dialog stores an
-  `importState.result` (`{ title: 'Import Successful', detail }`) only when the profile import
-  (`importSelected()`) or the file import (`importHtml()`) returns `ok`, clears it when a scan or
-  import starts and on failure or cancel, and shows a green `role="status"` `.import-result`
-  banner at the top of the modal body; the success toasts in the dialog say `Import Successful —
-  <detail>`. The Welcome page success result shows a `strong.bring-result-title` "Import
-  Successful" line above the detail line; the Advanced Mode `bm-import-file` and `bm-import-text`
-  success toasts say `Import Successful — Imported: N new, M updated.`. Dark and light styles
-  added. Version 1.6.5 in `package.json`, `package-lock.json` and `test/adblock.test.mjs`;
-  release docs, GitHub Pages and clean-zip README updated; built the four files, published
-  release v1.6.5 (id 496001513) with all five assets and updated the legacy feed.
-- **Checks:** unit 153 of 153 (new wiring test for the success-only placement in all three UIs
-  and the dark/light CSS); `npm run test:e2e` 47 of 47 on the dev app and 47 of 47 on the
-  installed 1.6.5 copy (import step: no banner before the import, banner and toast with
-  "Import Successful" after the first and repeat imports); `npm run test:welcome` 5 of 5 steps
-  (title and detail of the three Welcome import results); `npm run test:advanced` 22 of 22 steps
-  (toast says "Import Successful — Imported: N new, M updated."); dev-app screenshot with a fake
-  Chrome profile viewed (banner and toast both show "Import Successful"); live no-token update
-  checks passed (30 PASS lines); `npm run test:installer` 38 of 38; installed 1.6.5 asar hash
-  equals the build, exe FileVersion 1.6.5, registry `DisplayVersion` 1.6.5; GitHub Pages live
-  page shows 1.6.5 (19 mentions); GitHub Actions "Unit tests" passed for `a4863ae` (runs
-  51572377886 and 51572352060) and Pages deployment succeeded (run 51572350140).
+- **Implementation (`a4863ae`, follow-up `a874de7`):** the Import bookmarks dialog stores the
+  success detail in `importState.result` only when the profile import (`importSelected()`) or the
+  file import (`importHtml()`) returns `ok`, clears it when a scan or import starts and on
+  failure or cancel, shows a green `role="status"` `.import-result` banner at the top of the
+  modal body, and resets the dialog scroll to the top on finish so the banner is in view; the
+  success toasts say `Import Successful — <detail>`. A selection with no readable profile now
+  returns an error from `main.js`. The Welcome page success result shows a
+  `strong.bring-result-title` "Import Successful" line above the detail line. Advanced Mode
+  `bm-import-file` and `bm-import-text` say `Import Successful — Imported: N new, M updated.` in
+  the toast on success and keep an inline `#adv-bm-import-status` line in the bookmarks panel
+  (visible also in Quiet Browsing Mode). Dark and light styles added. Version 1.6.5 in
+  `package.json`, `package-lock.json` and `test/adblock.test.mjs`; release docs, GitHub Pages and
+  clean-zip README updated; built the four files, published release v1.6.5 (id 496001513) with
+  all five assets and updated the legacy feed.
+- **Checks:** unit 153 of 153 (new wiring test for the success-only placement in all three UIs,
+  the scroll resets, the zero-profile error, the Advanced Mode status line and the dark/light
+  CSS); `npm run test:e2e` 47 of 47 on the dev app and 47 of 47 on the installed 1.6.5 copy
+  (import step: no banner before the import, banner and toast with "Import Successful" after
+  the first and repeat imports, and a 1000×600 scrolled-dialog check that the banner is in view
+  with `scrollTop` back at 0); `npm run test:welcome` 5 of 5 steps (title and detail of the
+  three Welcome import results); `npm run test:advanced` 22 of 22 steps (toast and inline
+  status line say Import Successful); dev-app screenshot with a fake Chrome profile viewed
+  (banner and toast both show "Import Successful"); live no-token update checks passed (29 PASS
+  check lines plus the summary); `npm run test:installer` 38 of 38; installed 1.6.5 asar hash
+  `36fc6060…` equals the build, exe FileVersion 1.6.5, registry `DisplayVersion` 1.6.5;
+  GitHub Pages live page shows 1.6.5 (19 mentions); GitHub Actions "Unit tests" passed for
+  `a4863ae` (runs 51572377886 and 51572352060) and `a874de7` (run 51577375283); Pages
+  deployments succeeded (runs 51572350140 and 51577372769). The release files were replaced
+  after the follow-up (`publish-update.mjs --force`, the other three assets deleted and
+  re-uploaded; GitHub digests equal the local hashes).
+- **Audit:** the single audit pass scored spec 8, design 5, correctness 6, quality 6 and named:
+  the result banner could be scrolled out of view, Advanced Mode shows nothing in Quiet Browsing
+  Mode, zero readable profiles still counted as success, duplicated success blocks and a
+  constant `title` in the dialog state, the static unit test, and three doc slips. All are fixed
+  in `a874de7` or the docs except keeping the static wiring test (beside runtime e2e checks) and
+  the dialog banner re-created by `innerHTML` (persistent banner and toast still show it).
 - **Not checked:** a manual click-through in the installed copy, a screenshot of the Welcome and
   Advanced Mode results, the native file-dialog cancel path in an e2e run (wiring assertion
   only), code signing.
