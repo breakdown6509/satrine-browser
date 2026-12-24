@@ -1,0 +1,127 @@
+{
+  "name": "satrine-browser",
+  "productName": "Satrine Browser",
+  "version": "1.5.0",
+  "description": "Designed for the Way You Browse. Meet Satrine - a private desktop browser with built-in Tor and free Cloudflare WARP VPN routing, Satine search, keyless AI, incognito tabs and bookmark import.",
+  "main": "main.js",
+  "author": "Satrine",
+  "license": "MIT",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "postinstall": "node scripts/setup.mjs",
+    "start": "electron .",
+    "icon": "electron scripts/make-icon.cjs",
+    "prepack": "npm run icon",
+    "pack": "electron-builder --dir",
+    "portable": "npm run pack && node scripts/make-portable.mjs",
+    "prestandalone": "npm run icon",
+    "standalone": "electron-builder --win portable --x64",
+    "predist": "npm run icon",
+    "dist": "electron-builder --win nsis",
+    "test:unit": "node --test test/unit.test.mjs test/advanced.test.mjs test/quick-links.test.mjs test/search-engine.test.mjs test/adblock.test.mjs",
+    "test:advanced": "node test/advanced-e2e.mjs",
+    "test:satine": "node test/satine-e2e.mjs",
+    "test:quick-links": "node test/quick-links-e2e.mjs",
+    "test:welcome": "node test/welcome-e2e.mjs",
+    "test:remember": "node test/remember-e2e.mjs",
+    "test:e2e": "node test/e2e.mjs",
+    "test:standalone": "node test/standalone-smoke.mjs",
+    "test:installer": "node test/installer-default-check.mjs",
+    "publish:update": "node scripts/publish-update.mjs",
+    "test": "npm run test:unit && npm run test:e2e && npm run test:advanced && npm run test:quick-links && npm run test:satine && npm run test:welcome && npm run test:remember"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "@ghostery/adblocker-electron-preload": "^2.20.3",
+    "sql.js": "^1.17.0",
+    "tar": "^8.1.10",
+    "webtorrent": "^3.0.21"
+  },
+  "devDependencies": {
+    "@electron/asar": "^3.4.1",
+    "axe-core": "^4.14.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "com.satrine.browser",
+    "productName": "Satrine Browser",
+    "copyright": "Copyright © 2026 Satrine",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "lib/**/*",
+      "welcome.html",
+      "package.json",
+      "!test/**/*",
+      "!scripts/**/*",
+      "!vendor/**/*",
+      "!build/**/*",
+      "!dist/**/*",
+      "!node_modules/**/*.md",
+      "!node_modules/**/*.markdown",
+      "!node_modules/**/*.d.ts",
+      "!node_modules/**/*.map",
+      "!node_modules/**/.github/**/*",
+      "!node_modules/**/{test,tests,example,examples,docs,doc}/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/tor",
+        "to": "vendor/tor",
+        "filter": [
+          "tor/tor.exe"
+        ]
+      },
+      {
+        "from": "vendor/vpn",
+        "to": "vendor/vpn",
+        "filter": [
+          "usque.exe",
+          "LICENSE.md"
+        ]
+      }
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Install Satrine.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Satrine Browser",
+      "uninstallDisplayName": "Satrine Browser",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "Satrine-Standalone-${version}-win-x64.${ext}",
+      "requestExecutionLevel": "user"
+    }
+  }
+}

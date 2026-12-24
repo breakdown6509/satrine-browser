@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: satrine:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Satrine Browser</title>
+  <link rel="icon" type="image/png" href="brand/satrine-mark.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="advanced.css">
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83L6.62 20.15l1.03-6L3.3 9.9l6-.9z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 4 5.7 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.7-4-9s1.4-6.4 4-9z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></symbol>
+    <symbol id="i-bookmarks" viewBox="0 0 24 24"><path d="M7 4h10v15l-5-3.3L7 19z"/><path d="M4 6v14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4z"/><path d="M5 8h4M15 8h4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5l2.2 6.1 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.5L3.5 10.8l6.3-2.2z" fill="currentColor" stroke="none"/><path d="M19 16l.9 2.1 2.1.9-2.1.9L19 22l-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-incognito" viewBox="0 0 24 24"><circle cx="7" cy="14" r="3.2"/><circle cx="17" cy="14" r="3.2"/><path d="M10.2 14h3.6M3.8 12.2L5.5 8h13l1.7 4.2"/><path d="M5.5 8l1-4h11l1 4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5H5V6h5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.2"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21M8.5 21h7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/><path d="M8 7h7M8 10.5h5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.7 2.3c-.8.4-1.2 1-1.2 1.8"/><path d="M12 16.8v.2"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M8.5 3h7l-1.1 5.2 3.1 3.3H6.5l3.1-3.3z"/><path d="M12 11.5V21"/></symbol>
+  </svg>
+
+  <!-- Title bar emblem tint: the Satrine mark takes the colors of the active theme or custom accent.
+       The browser updates these table values when the theme or accent changes; the values below are
+       the Satrine Dark defaults. On the default Satrine Dark theme with no custom accent, the
+       body.logo-original class turns the filter off and the original purple, blue and orange
+       artwork shows (the same as the desktop icon).
+       -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute; width: 0; height: 0; overflow: hidden">
+    <defs>
+      <filter id="satrine-logo-tint" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0"/>
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.0549 0.0549 0.0549 0.0897 0.1864 0.2831 0.3891 0.5053 0.6059 0.6733 0.7388 0.8014 1.0000"/>
+          <feFuncG type="table" tableValues="0.3569 0.3569 0.3569 0.4015 0.5254 0.6493 0.7381 0.7890 0.8327 0.8613 0.8893 0.9166 1.0000"/>
+          <feFuncB type="table" tableValues="0.5333 0.5333 0.5333 0.5833 0.7222 0.8611 0.9403 0.9548 0.9667 0.9728 0.9786 0.9841 1.0000"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+  <div id="app">
+    <header id="titlebar">
+      <div class="brand" title="Satrine Browser">
+        <img class="brand-mark" src="brand/satrine-mark.png" alt="" aria-hidden="true" draggable="false">
+        <span class="brand-name">Satrine</span>
+      </div>
+      <div id="tabs" role="group" aria-label="Open tabs"></div>
+      <button id="new-tab-button" class="icon-btn tab-plus" title="New tab (Ctrl+T)" aria-label="New tab"></button>
+      <div class="titlebar-fill"></div>
+      <div class="window-controls-space" aria-hidden="true"></div>
+    </header>
+
+    <div id="toolbar" role="navigation" aria-label="Main toolbar">
+      <div class="nav-group">
+        <button id="back-button" class="icon-btn" title="Back (Alt+Left)" aria-label="Back"></button>
+        <button id="forward-button" class="icon-btn" title="Forward (Alt+Right)" aria-label="Forward"></button>
+        <button id="reload-button" class="icon-btn" title="Reload (Ctrl+R)" aria-label="Reload"></button>
+        <button id="home-button" class="icon-btn" title="Home" aria-label="Home"></button>
+      </div>
+
+      <form id="address-form" autocomplete="off">
+        <span id="site-icon" class="site-icon" title="Site information"></span>
+        <input id="address-input" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+               placeholder="Search or enter an address" aria-label="Address and search bar">
+        <button type="button" id="star-button" class="icon-btn inside" title="Bookmark this page" aria-label="Bookmark this page"></button>
+      </form>
+
+      <span id="private-pill" class="private-pill" hidden></span>
+      <button id="what-happened-button" class="icon-btn" title="What just happened?" aria-label="What just happened?"></button>
+      <button id="voice-button" class="icon-btn voice-btn" title="Talk to Satrine (voice command)" aria-label="Talk to Satrine voice command" hidden></button>
+      <button id="tor-button" class="tor-pill" title="Tor shield" aria-label="Tor shield: Tor">
+        <span class="tor-dot" aria-hidden="true"></span><span id="tor-label">Tor</span>
+      </button>
+      <button id="bookmarks-button" class="icon-btn" title="Bookmarks (Ctrl+Shift+O)" aria-label="Bookmarks"></button>
+      <button id="downloads-button" class="icon-btn" title="Downloads (Ctrl+J)" aria-label="Downloads"></button>
+      <button id="open-pdf-button" class="icon-btn" title="Open PDF (Ctrl+O)" aria-label="Open PDF file"></button>
+      <button id="torrents-button" class="icon-btn" title="Torrents (Ctrl+Shift+D)" aria-label="Torrents"></button>
+      <button id="private-button" class="icon-btn" title="New private tab (Ctrl+Shift+N)" aria-label="New private tab"></button>
+      <button id="ai-button" class="ai-button" title="Ask Satrine AI (Alt+A)" aria-label="Ask Satrine AI"></button>
+      <button id="advanced-button" class="icon-btn adv-open-btn" title="SATRINE Advanced Control Center (Ctrl+Shift+E)" aria-label="SATRINE Advanced Control Center" hidden></button>
+      <button id="menu-button" class="icon-btn" title="Menu" aria-label="Menu"></button>
+    </div>
+
+    <nav id="easy-bar" class="easy-bar" aria-label="Easy navigation" hidden>
+      <button type="button" class="easy-nav-btn" data-easy-action="back"><span class="easy-nav-icon" data-easy-icon="back"></span><span>Back</span></button>
+      <button type="button" class="easy-nav-btn" data-easy-action="forward"><span class="easy-nav-icon" data-easy-icon="forward"></span><span>Forward</span></button>
+      <button type="button" class="easy-nav-btn" data-easy-action="home"><span class="easy-nav-icon" data-easy-icon="home"></span><span>Home</span></button>
+      <button type="button" class="easy-nav-btn" data-easy-action="refresh"><span class="easy-nav-icon" data-easy-icon="refresh"></span><span>Refresh</span></button>
+      <button type="button" class="easy-nav-btn" data-easy-action="search"><span class="easy-nav-icon" data-easy-icon="search"></span><span>Search</span></button>
+      <button type="button" class="easy-nav-btn" data-easy-action="bookmarks"><span class="easy-nav-icon" data-easy-icon="bookmarks"></span><span>Bookmarks</span></button>
+      <button type="button" class="easy-nav-btn" data-easy-action="downloads"><span class="easy-nav-icon" data-easy-icon="download"></span><span>Downloads</span></button>
+      <button type="button" class="easy-nav-btn easy-help-btn" data-easy-action="help"><span class="easy-nav-icon" data-easy-icon="help"></span><span>Help</span></button>
+    </nav>
+
+    <div id="voice-indicator" class="voice-indicator" role="status" aria-live="assertive" hidden>
+      <span class="voice-pulse" aria-hidden="true"></span>
+      <strong id="voice-indicator-text">Microphone is on. Listening...</strong>
+      <button type="button" id="voice-stop" class="btn small">Stop listening</button>
+    </div>
+
+    <div id="experience-banner" class="experience-banner" role="region" aria-label="Suggestion" hidden></div>
+
+    <div id="reminder-banner" class="reminder-banner" role="region" aria-label="Reminder" hidden></div>
+
+    <div id="assist-banner" class="assist-banner" role="status" aria-live="polite" hidden>
+      <span class="assist-banner-icon" id="assist-banner-icon"></span>
+      <div class="assist-banner-text"><strong id="assist-banner-title">Family Assist screen sharing is on</strong><span>This preview stays on your computer. Click Stop sharing at any time.</span></div>
+      <img id="assist-preview" class="assist-preview" alt="Live preview of the screen you approved sharing">
+      <button type="button" class="btn small danger" data-assist-stop-share>Stop sharing</button>
+    </div>
+
+    <div id="bookmarks-bar" class="bookmarks-bar" role="navigation" aria-label="Bookmarks bar"></div>
+
+    <div id="update-banner" class="update-banner" role="region" aria-label="Satrine update" hidden></div>
+
+    <div id="default-banner" class="default-banner" role="region" aria-label="Default browser" hidden></div>
+
+    <div id="find-bar" class="find-bar" hidden>
+      <span class="find-icon" id="find-icon"></span>
+      <input id="find-input" type="text" placeholder="Find in page" spellcheck="false" autocomplete="off" aria-label="Find in page">
+      <span id="find-count" class="find-count">0/0</span>
+      <button id="find-prev" class="icon-btn small" title="Previous match (Shift+Enter)" aria-label="Previous match"></button>
+      <button id="find-next" class="icon-btn small" title="Next match (Enter)" aria-label="Next match"></button>
+      <button id="find-close" class="icon-btn small" title="Close find bar (Esc)" aria-label="Close find bar"></button>
+    </div>
+
+    <div id="workspace">
+      <main id="page-slot">
+        <div id="side-divider" hidden aria-hidden="true"></div>
+        <div id="modal-root" hidden></div>
+      </main>
+
+      <aside id="ai-panel" hidden aria-label="Satrine AI assistant">
+        <div class="ai-head">
+          <div class="ai-logo"><span class="ai-logo-spark"></span></div>
+          <div class="ai-titles">
+            <strong>Satrine AI</strong>
+            <span>Free &middot; no API key</span>
+          </div>
+          <button id="ai-close" class="icon-btn" title="Close AI panel" aria-label="Close AI panel"></button>
+        </div>
+        <div class="ai-context" id="ai-context"></div>
+        <div class="ai-messages" id="ai-messages"></div>
+        <div class="ai-suggestions">
+          <button type="button" data-ai-action="summarize">Summarize page</button>
+          <button type="button" data-ai-action="keypoints">Key points</button>
+          <button type="button" data-ai-action="explain">Explain selection</button>
+          <button type="button" data-ai-action="scam">Check a scam message</button>
+        </div>
+        <div class="ai-simple-row">
+          <label class="ai-simple-toggle"><input id="ai-simple-toggle" type="checkbox" aria-label="Use simple explanations"><span>Simple explanations</span></label>
+          <select id="ai-simple-pick" aria-label="Choose a common question">
+            <option value="">Common questions...</option>
+            <option value="How do I log into my email?">How do I log into my email?</option>
+            <option value="Where did my download go?">Where did my download go?</option>
+            <option value="How do I save a website?">How do I save a website?</option>
+            <option value="Why is this website asking for my password?">Why is this website asking for my password?</option>
+            <option value="How do I make the text bigger?">How do I make the text bigger?</option>
+            <option value="How do I get back to the website I was visiting?">How do I get back to the website I was visiting?</option>
+            <option value="Why am I seeing this warning?">Why am I seeing this warning?</option>
+            <option value="What just happened?">What just happened?</option>
+            <option value="Where was I?">Where was I?</option>
+          </select>
+        </div>
+        <div class="ai-input-row">
+          <textarea id="ai-input" rows="1" placeholder="Ask about this page or anything else..." aria-label="Message Satrine AI"></textarea>
+          <button id="ai-send" class="ai-send" title="Send (Enter)" aria-label="Send message"></button>
+        </div>
+        <div class="ai-foot">Satrine AI never asks for passwords or verification codes. Do not type secrets into chat. Simple Help answers are built on this computer. Other prompts go to free keyless AI services through Tor when the shield is on, and questions about this page include the page text shown above the chat. Check This Website, My Notes, Permission Guardian and Read This Page to Me work on this computer only.</div>
+      </aside>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="../lib/theme-color.js"></script>
+  <script src="../lib/vault-tools.js"></script>
+  <script src="advanced-r1.js"></script>
+  <script src="advanced-r2.js"></script>
+  <script src="advanced-r3.js"></script>
+  <script src="advanced.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: satrine:; form-action satine:; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Tab</title>
+  <link rel="icon" type="image/png" href="brand/satrine-mark.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --amber: #55b6ee;
+      --amber2: #8fd0f5;
+      --amber-ink: #0b1b2b;
+      --accent-rgb: 85, 182, 238;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #f4f7fa;
+      background: #050916;
+      min-height: 100vh; overflow: auto;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 48px 28px 76px;
+    }
+
+    /* ---------- Space backdrop ---------- */
+    .space {
+      position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(1200px 700px at 50% -12%, rgba(49, 139, 203, .32), transparent 62%),
+        radial-gradient(900px 620px at 94% 98%, rgba(107, 184, 232, .12), transparent 66%),
+        radial-gradient(760px 520px at 2% 92%, rgba(16, 42, 67, .15), transparent 66%),
+        linear-gradient(118deg, transparent 34%, rgba(92, 116, 200, .09) 46%, rgba(160, 170, 235, .07) 50%, rgba(92, 116, 200, .09) 54%, transparent 66%),
+        linear-gradient(180deg, #050916 0%, #060b1a 55%, #0e141a 100%);
+    }
+    .stars { position: absolute; inset: 0; }
+    .stars-far {
+      opacity: .8;
+      background-image:
+        radial-gradient(1.4px 1.4px at 2% 8%, #fff, transparent), radial-gradient(1.2px 1.2px at 7% 34%, #bfdcf2, transparent),
+        radial-gradient(1.5px 1.5px at 12% 62%, #fff, transparent), radial-gradient(1.2px 1.2px at 16% 88%, #d6ebfa, transparent),
+        radial-gradient(1.4px 1.4px at 21% 18%, #fff, transparent), radial-gradient(1.3px 1.3px at 25% 46%, #bfdcf2, transparent),
+        radial-gradient(1.2px 1.2px at 29% 72%, #fff, transparent), radial-gradient(1.4px 1.4px at 34% 6%, #a9cde8, transparent),
+        radial-gradient(1.5px 1.5px at 38% 30%, #fff, transparent), radial-gradient(1.2px 1.2px at 42% 56%, #e6f2fb, transparent),
+        radial-gradient(1.4px 1.4px at 46% 82%, #fff, transparent), radial-gradient(1.3px 1.3px at 51% 14%, #bfdcf2, transparent),
+        radial-gradient(1.2px 1.2px at 55% 40%, #fff, transparent), radial-gradient(1.4px 1.4px at 59% 66%, #d6ebfa, transparent),
+        radial-gradient(1.5px 1.5px at 63% 90%, #fff, transparent), radial-gradient(1.2px 1.2px at 67% 24%, #bfdcf2, transparent),
+        radial-gradient(1.4px 1.4px at 71% 50%, #fff, transparent), radial-gradient(1.3px 1.3px at 75% 76%, #e6f2fb, transparent),
+        radial-gradient(1.2px 1.2px at 79% 4%, #fff, transparent), radial-gradient(1.4px 1.4px at 83% 32%, #bfdcf2, transparent),
+        radial-gradient(1.5px 1.5px at 87% 58%, #fff, transparent), radial-gradient(1.2px 1.2px at 91% 84%, #d6ebfa, transparent),
+        radial-gradient(1.4px 1.4px at 95% 20%, #fff, transparent), radial-gradient(1.2px 1.2px at 98% 48%, #bfdcf2, transparent),
+        radial-gradient(1.3px 1.3px at 5% 52%, #fff, transparent), radial-gradient(1.2px 1.2px at 14% 4%, #a9cde8, transparent),
+        radial-gradient(1.4px 1.4px at 24% 94%, #fff, transparent), radial-gradient(1.3px 1.3px at 44% 20%, #bfdcf2, transparent),
+        radial-gradient(1.2px 1.2px at 64% 4%, #fff, transparent), radial-gradient(1.4px 1.4px at 84% 94%, #fff, transparent),
+        radial-gradient(1.3px 1.3px at 8% 76%, #e6f2fb, transparent), radial-gradient(1.4px 1.4px at 32% 38%, #fff, transparent),
+        radial-gradient(1.2px 1.2px at 52% 94%, #bfdcf2, transparent), radial-gradient(1.4px 1.4px at 72% 62%, #fff, transparent),
+        radial-gradient(1.3px 1.3px at 92% 38%, #fff, transparent), radial-gradient(1.4px 1.4px at 18% 48%, #fff, transparent),
+        radial-gradient(1.3px 1.3px at 4% 22%, #fff, transparent), radial-gradient(1.2px 1.2px at 10% 94%, #d6ebfa, transparent),
+        radial-gradient(1.4px 1.4px at 15% 30%, #bfdcf2, transparent), radial-gradient(1.2px 1.2px at 27% 56%, #fff, transparent),
+        radial-gradient(1.3px 1.3px at 31% 4%, #e6f2fb, transparent), radial-gradient(1.4px 1.4px at 36% 60%, #fff, transparent),
+        radial-gradient(1.2px 1.2px at 40% 86%, #bfdcf2, transparent), radial-gradient(1.3px 1.3px at 45% 38%, #fff, transparent),
+        radial-gradient(1.4px 1.4px at 49% 62%, #d6ebfa, transparent), radial-gradient(1.2px 1.2px at 54% 26%, #fff, transparent),
+        radial-gradient(1.3px 1.3px at 58% 8%, #bfdcf2, transparent), radial-gradient(1.4px 1.4px at 62% 48%, #fff, transparent),
+        radial-gradient(1.2px 1.2px at 66% 76%, #e6f2fb, transparent), radial-gradient(1.3px 1.3px at 70% 36%, #fff, transparent),
+        radial-gradient(1.4px 1.4px at 74% 92%, #bfdcf2, transparent), radial-gradient(1.2px 1.2px at 78% 22%, #fff, transparent),
+        radial-gradient(1.3px 1.3px at 82% 52%, #d6ebfa, transparent), radial-gradient(1.4px 1.4px at 86% 14%, #fff, transparent),
+        radial-gradient(1.2px 1.2px at 90% 70%, #bfdcf2, transparent), radial-gradient(1.3px 1.3px at 94% 94%, #fff, transparent),
+        radial-gradient(1.4px 1.4px at 99% 8%, #e6f2fb, transparent), radial-gradient(1.2px 1.2px at 96% 62%, #fff, transparent);
+      animation: twinkle 7s ease-in-out infinite alternate;
+    }
+    .stars-near {
+      opacity: .95;
+      background-image:
+        radial-gradient(2.2px 2.2px at 9% 22%, #ffffff, transparent),
+        radial-gradient(1.9px 1.9px at 19% 70%, #c9e3f6, transparent),
+        radial-gradient(2.5px 2.5px at 28% 12%, #e6f2fb, transparent),
+        radial-gradient(2px 2px at 40% 44%, #ffffff, transparent),
+        radial-gradient(2.5px 2.5px at 49% 78%, #c9e3f6, transparent),
+        radial-gradient(2px 2px at 57% 22%, #ffffff, transparent),
+        radial-gradient(2.4px 2.4px at 66% 54%, #d6ebfa, transparent),
+        radial-gradient(2px 2px at 74% 10%, #ffffff, transparent),
+        radial-gradient(2.5px 2.5px at 81% 66%, #c9e3f6, transparent),
+        radial-gradient(2px 2px at 90% 36%, #ffffff, transparent),
+        radial-gradient(2.2px 2.2px at 96% 78%, #e6f2fb, transparent),
+        radial-gradient(2px 2px at 4% 84%, #ffffff, transparent),
+        radial-gradient(2.3px 2.3px at 36% 92%, #ffffff, transparent),
+        radial-gradient(2px 2px at 70% 88%, #c9e3f6, transparent),
+        radial-gradient(2.4px 2.4px at 14% 42%, #ffffff, transparent),
+        radial-gradient(2px 2px at 24% 84%, #e6f2fb, transparent),
+        radial-gradient(2.3px 2.3px at 61% 32%, #ffffff, transparent),
+        radial-gradient(2px 2px at 85% 24%, #c9e3f6, transparent),
+        radial-gradient(2.4px 2.4px at 46% 60%, #ffffff, transparent),
+        radial-gradient(2px 2px at 31% 52%, #d6ebfa, transparent);
+      animation: twinkle 4.5s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes twinkle { from { opacity: .5; } to { opacity: .95; } }
+
+    /* ---------- Asteroids ---------- */
+    .asteroid {
+      position: absolute; border-radius: 47% 53% 46% 54% / 55% 45% 55% 45%;
+      background: radial-gradient(circle at 32% 30%, #919aa2 0%, #656e75 38%, #3f464e 72%, #262c32 100%);
+      box-shadow: inset -4px -5px 10px rgba(0, 0, 0, .55), 0 0 20px rgba(140, 160, 220, .08);
+      opacity: .88; transform: rotate(var(--r, 0deg));
+      animation: drift var(--dur, 34s) ease-in-out infinite alternate;
+    }
+    .asteroid::before, .asteroid::after {
+      content: ""; position: absolute; border-radius: 50%; background: rgba(20, 24, 36, .48);
+      box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .42), 0 1px 0 rgba(255, 255, 255, .07);
+    }
+    .asteroid::before { width: 28%; height: 28%; left: 22%; top: 26%; }
+    .asteroid::after { width: 18%; height: 18%; left: 58%; top: 56%; }
+    .a2 { width: 26px; height: 22px; left: 13%; top: 68%; --r: 24deg; --dur: 30s; animation-delay: -6s; }
+    .a3 { width: 38px; height: 30px; right: 7%; top: 14%; --r: 32deg; --dur: 38s; animation-delay: -12s; }
+    .a4 { width: 20px; height: 17px; right: 16%; top: 56%; --r: -28deg; --dur: 26s; animation-delay: -4s; }
+    .a5 { width: 30px; height: 24px; left: 26%; bottom: 7%; --r: 12deg; --dur: 46s; animation-delay: -18s; opacity: .7; }
+    .a6 { width: 16px; height: 14px; right: 31%; bottom: 12%; --r: 40deg; --dur: 28s; animation-delay: -9s; opacity: .72; }
+    .a7 { width: 22px; height: 18px; left: 46%; top: 9%; --r: -8deg; --dur: 40s; animation-delay: -20s; opacity: .65; }
+    @keyframes drift {
+      from { transform: translate3d(0, 0, 0) rotate(var(--r, 0deg)); }
+      to { transform: translate3d(6px, -14px, 0) rotate(calc(var(--r, 0deg) + 8deg)); }
+    }
+
+    /* ---------- Content ---------- */
+    .shell { width: min(780px, 100%); text-align: center; position: relative; z-index: 1; }
+    /* The Satrine emblem keeps its artwork. The default Satrine Dark theme with no custom accent shows the original purple, blue and orange colors (html.logo-original); other themes and custom accents tint it through the SVG filter at the end of the page. */
+    .logo { width: 204px; height: auto; margin: 0 auto 14px; display: block; filter: url(#satrine-logo-tint) drop-shadow(0 10px 22px rgba(2, 6, 16, .5)); }
+    html.logo-original .logo { filter: drop-shadow(0 10px 22px rgba(2, 6, 16, .5)); }
+    h1 { font-size: clamp(36px, 5vw, 50px); margin: 4px 0 8px; letter-spacing: 1px; font-weight: 700; background: linear-gradient(120deg, #fff 20%, var(--amber2) 60%, var(--amber) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    html.theme-has-image body {
+      background:
+        linear-gradient(180deg, rgba(5, 9, 20, .56), rgba(4, 7, 15, .84)),
+        var(--theme-image) center / cover no-repeat fixed #050916;
+    }
+    html.theme-has-image .space { display: none; }
+    html.theme-has-image .tag, html.theme-has-image .tag-copy { color: #dbe5f7; text-shadow: 0 1px 10px rgba(0, 0, 0, .85); }
+    html.theme-has-image .foot { color: #c3cdd6; text-shadow: 0 1px 8px rgba(0, 0, 0, .85); }
+    html.theme-has-image .foot b { color: #eef3ff; }
+    html.theme-has-image .search { background: rgba(9, 17, 34, .78); backdrop-filter: blur(14px); }
+    html.theme-has-image .link, html.theme-has-image .themes-fab, html.theme-has-image .adv-home-btn { background-color: rgba(9, 17, 34, .68); backdrop-filter: blur(10px); }
+    .tag { margin: 0 0 8px; color: var(--amber2); font-size: clamp(16px, 2.2vw, 20px); font-weight: 650; letter-spacing: .2px; }
+    .tag-copy { max-width: 620px; margin: 0 auto 26px; color: #a1b0be; font-size: 13.5px; line-height: 1.55; }
+    .search {
+      display: flex; align-items: center; gap: 12px; width: 100%; height: 60px; padding: 0 9px 0 22px;
+      background: rgba(14, 22, 42, .86); border: 1px solid #364758; border-radius: 20px;
+      box-shadow: 0 20px 56px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .04);
+    }
+    .search:focus-within { border-color: rgba(var(--accent-rgb), .75); box-shadow: 0 20px 56px rgba(0, 0, 0, .38), 0 0 0 4px rgba(var(--accent-rgb), .12); }
+    .search svg { width: 21px; height: 21px; color: #95a5b4; flex: none; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; }
+    .search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #eef3ff; font-size: 16px; font-family: inherit; }
+    .search input::placeholder { color: #768694; }
+    .search button {
+      height: 42px; padding: 0 22px; border: 0; border-radius: 13px; cursor: pointer; font: inherit; font-weight: 700; font-size: 14px;
+      color: var(--amber-ink); background: linear-gradient(135deg, var(--amber2), var(--amber)); box-shadow: 0 6px 18px rgba(var(--accent-rgb), .25);
+    }
+    .search button:hover { filter: brightness(1.06); }
+    .links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 30px; }
+    .link {
+      display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px 15px; text-decoration: none;
+      color: #dfe5ea; font-size: 13px; background: rgba(14, 22, 42, .58); border: 1px solid rgba(42, 60, 96, .66); border-radius: 16px;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+    .link:hover { transform: translateY(-2px); border-color: rgba(var(--accent-rgb), .55); background: rgba(22, 34, 62, .85); }
+    html.theme-has-image .link:hover { background-color: rgba(22, 34, 62, .86); }
+    .link .badge { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff; background: linear-gradient(135deg, hsl(var(--h) 70% 52%), hsl(var(--h) 65% 36%)); box-shadow: 0 5px 14px rgba(0, 0, 0, .3); }
+    .foot { margin-top: 36px; color: #788795; font-size: 12px; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+    .foot b { color: #d0d9e1; font-weight: 600; }
+    .foot .dot { width: 4px; height: 4px; border-radius: 50%; background: #5f6e7b; }
+
+    /* ---------- Bottom-right Appearance / Themes button ---------- */
+    .themes-fab {
+      position: fixed; right: 20px; bottom: 18px; z-index: 5;
+      display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 15px;
+      border: 1px solid rgba(var(--accent-rgb), .38); border-radius: 999px;
+      background: rgba(12, 19, 37, .9); color: var(--amber2); font: inherit; font-size: 12.5px; font-weight: 600; letter-spacing: .2px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+      cursor: pointer; transition: transform .12s ease, border-color .12s ease, background .12s ease, color .12s ease;
+    }
+    .themes-fab svg { width: 17px; height: 17px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .themes-fab:hover { transform: translateY(-1px); border-color: rgba(var(--accent-rgb), .7); background: rgba(22, 32, 58, .96); color: var(--amber2); }
+    .themes-fab:focus-visible { outline: 2px solid var(--amber2); outline-offset: 2px; }
+
+    /* ---------- Advanced Mode: Control Center button (Advanced Mode only) ---------- */
+    /* The preload adds html.mode-advanced when Advanced Mode is on. In Easy and Standard Mode
+       the bar stays display:none, so the button is neither shown nor reachable by keyboard.
+       In Advanced Mode the button floats in the bottom-left corner of the page, opposite the
+       Appearance / Themes button in the bottom-right corner. */
+    .adv-home-bar { display: none; position: fixed; left: 20px; bottom: 18px; z-index: 5; }
+    html.mode-advanced .adv-home-bar { display: flex; }
+    .adv-home-btn {
+      display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px;
+      border: 1px solid rgba(var(--accent-rgb), .55); border-radius: 999px;
+      background: rgba(12, 19, 37, .9); color: var(--amber2); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .2px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .06);
+      cursor: pointer; transition: transform .12s ease, border-color .12s ease, background .12s ease, color .12s ease;
+    }
+    .adv-home-btn svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .adv-home-btn:hover { transform: translateY(-1px); border-color: rgba(var(--accent-rgb), .85); background: rgba(22, 32, 58, .96); }
+    .adv-home-btn:focus-visible { outline: 2px solid var(--amber2); outline-offset: 2px; }
+
+    @media (max-width: 640px) {
+      body { padding: 40px 20px 72px; }
+      .themes-fab { right: 12px; bottom: 12px; padding: 0 12px; height: 36px; }
+      .adv-home-bar { left: 12px; bottom: 12px; }
+      .adv-home-btn { height: 38px; padding: 0 13px; font-size: 12.5px; }
+      .search button { padding: 0 15px; }
+      .tag { margin-bottom: 7px; }
+      .tag-copy { margin-bottom: 22px; }
+      .links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+      .link { padding: 14px 8px 12px; gap: 7px; }
+      .foot { margin-top: 28px; }
+      .a3 { right: 4%; top: 9%; width: 30px; height: 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .stars-far, .stars-near, .asteroid { animation: none; }
+    }
+
+    /* ---------- Accessibility, Easy Mode and Satrine settings ---------- */
+    .easy-hint { display: none; }
+    html.no-shortcuts .links { display: none !important; }
+    html.reduced-motion .stars-far, html.reduced-motion .stars-near, html.reduced-motion .asteroid { animation: none !important; }
+    html.reduced-motion .link, html.reduced-motion .themes-fab, html.reduced-motion .adv-home-btn { transition: none !important; }
+    html.reduced-motion .link:hover, html.reduced-motion .themes-fab:hover, html.reduced-motion .adv-home-btn:hover { transform: none !important; }
+
+    /* Text size and interface scaling for the built-in New Tab page */
+    html.text-large .search input { font-size: 19px; }
+    html.text-large .search { height: 66px; }
+    html.text-large .search button { height: 46px; font-size: 15px; }
+    html.text-large .tag { font-size: 22px; }
+    html.text-large .tag-copy { font-size: 15px; }
+    html.text-large .link { font-size: 15px; padding: 20px 10px; }
+    html.text-large .foot { font-size: 13.5px; }
+    html.text-xlarge .search input { font-size: 22px; }
+    html.text-xlarge .search { height: 74px; padding-left: 24px; }
+    html.text-xlarge .search button { height: 52px; font-size: 17px; padding: 0 26px; }
+    html.text-xlarge .tag { font-size: 25px; }
+    html.text-xlarge .tag-copy { font-size: 16px; line-height: 1.6; }
+    html.text-xlarge .link { font-size: 17px; padding: 24px 10px; }
+    html.text-xlarge .foot { font-size: 14.5px; }
+    html.ui-large .themes-fab, html.ui-large .adv-home-btn { height: 44px; font-size: 14px; padding: 0 18px; }
+    html.ui-xlarge .themes-fab, html.ui-xlarge .adv-home-btn { height: 50px; font-size: 15.5px; padding: 0 20px; }
+
+    /* High contrast option */
+    html.high-contrast body { background: #000 !important; color: #fff; }
+    html.high-contrast .space { display: none; }
+    html.high-contrast .logo { filter: url(#satrine-logo-tint) drop-shadow(0 0 2px rgba(255, 255, 255, .6)); }
+    html.high-contrast h1 { background: none; color: #ffd400; -webkit-text-fill-color: #ffd400; }
+    html.high-contrast .tag { color: #fff; }
+    html.high-contrast .tag-copy { color: #f0f0f0; }
+    html.high-contrast .search { background: #000; border: 2px solid #fff; box-shadow: none; }
+    html.high-contrast .search input { color: #fff; }
+    html.high-contrast .search input::placeholder { color: #d8d8d8; }
+    html.high-contrast .search button { background: #ffd400; color: #000; box-shadow: none; }
+    html.high-contrast .link { background: #000; border: 2px solid #fff; color: #fff; }
+    html.high-contrast .link:hover { background: #1a1a1a; border-color: #ffd400; }
+    html.high-contrast .link .badge { background: #ffd400; color: #000; box-shadow: none; }
+    html.high-contrast .foot { color: #f0f0f0; }
+    html.high-contrast .foot b { color: #fff; }
+    html.high-contrast .themes-fab { background: #000; color: #ffd400; border: 2px solid #fff; }
+    html.high-contrast .adv-home-btn { background: #000; color: #ffd400; border: 2px solid #fff; }
+    html.high-contrast :focus-visible { outline: 3px solid #ffd400 !important; outline-offset: 3px !important; }
+
+    /* Easy Mode: a calm, uncluttered homepage with large, clearly labelled controls */
+    html.mode-easy body { padding: 34px 26px 62px; justify-content: center; }
+    html.mode-easy .space .stars-near, html.mode-easy .space .asteroid { display: none; }
+    html.mode-easy .space .stars-far { opacity: .28; }
+    html.mode-easy .themes-fab { display: none; }
+    html.mode-easy .logo { width: 164px; margin-bottom: 12px; }
+    html.mode-easy h1 { font-size: clamp(42px, 6vw, 60px); margin: 2px 0 6px; }
+    html.mode-easy .tag { font-size: clamp(21px, 2.6vw, 27px); margin-bottom: 10px; }
+    html.mode-easy .tag-copy, html.mode-easy .foot { display: none; }
+    html.mode-easy .easy-hint { display: block; margin: 0 auto 22px; max-width: 600px; color: #d1dae1; font-size: clamp(16px, 2vw, 20px); line-height: 1.5; }
+    html.mode-easy .search { height: 76px; padding: 0 12px 0 24px; border-radius: 22px; border: 2px solid rgba(var(--accent-rgb), .55); }
+    html.mode-easy .search svg { width: 28px; height: 28px; }
+    html.mode-easy .search input { font-size: 21px; }
+    html.mode-easy .search button { height: 54px; padding: 0 30px; font-size: 18px; border-radius: 15px; }
+    html.mode-easy .links { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
+    html.mode-easy .link { min-height: 100px; padding: 20px 12px; font-size: 17px; font-weight: 600; gap: 11px; border-radius: 18px; border-width: 1.5px; }
+    html.mode-easy .link .badge { width: 48px; height: 48px; border-radius: 14px; font-size: 20px; }
+    html.mode-easy a.link:focus-visible, html.mode-easy .search button:focus-visible { outline: 3px solid var(--amber2); outline-offset: 3px; }
+    /* Satrine Daily Dashboard */
+    #newtab-dashboard { margin-top: 28px; text-align: left; position: relative; z-index: 1; }
+    .dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .dash-card { background: rgba(14, 22, 42, .72); border: 1px solid rgba(42, 60, 96, .72); border-radius: 18px; padding: 18px 20px; color: #f4f7fa; min-width: 0; overflow: hidden; }
+    .dash-card.dash-wide { grid-column: 1 / -1; }
+    .dash-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; letter-spacing: .5px; color: var(--amber2); text-transform: uppercase; }
+    .dash-clock { margin: 0; font-size: 40px; font-weight: 750; letter-spacing: .5px; }
+    .dash-date { margin: 4px 0 0; font-size: 15px; color: #c3cdd6; }
+    .dash-weather-temp { margin: 0; font-size: 30px; font-weight: 750; }
+    .dash-note { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: #c3cdd6; display: block; overflow-wrap: anywhere; }
+    .dash-btn { margin-top: 12px; padding: 10px 16px; border-radius: 11px; border: 1px solid rgba(var(--accent-rgb), .5); background: rgba(var(--accent-rgb), .14); color: var(--amber2); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+    .dash-btn:hover { background: rgba(var(--accent-rgb), .24); }
+    .dash-btn:focus-visible, .dash-fav:focus-visible, .dash-quick:focus-visible, .dash-list a:focus-visible { outline: 3px solid var(--amber2); outline-offset: 3px; }
+    .dash-favorites { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+    .dash-fav { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 14px; background: rgba(10, 18, 36, .65); border: 1px solid rgba(42, 60, 96, .7); color: #f4f7fa; text-decoration: none; font-size: 13.5px; font-weight: 600; text-align: center; }
+    .dash-fav:hover { border-color: rgba(var(--accent-rgb), .65); background: rgba(22, 34, 62, .85); }
+    .dash-fav-icon { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; font-size: 19px; font-weight: 800; color: var(--amber-ink); background: linear-gradient(135deg, var(--amber2), var(--amber)); }
+    .dash-fav-name { overflow-wrap: anywhere; }
+    /* Lists stay inside their card: the track can shrink to zero, so a long no-wrap name ends with "..." at the card edge. */
+    .dash-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+    .dash-list li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .dash-list a { display: block; max-width: 100%; min-width: 0; color: #dbe6fb; text-decoration: none; font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dash-list a:hover { text-decoration: underline; color: #fff; }
+    .dash-download-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; max-width: 100%; }
+    .dash-shortcuts { margin-top: 20px; }
+    .dash-quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .dash-quick { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 16px; border-radius: 16px; background: rgba(14, 22, 42, .72); border: 1px solid rgba(42, 60, 96, .72); color: #f4f7fa; text-decoration: none; font: inherit; cursor: pointer; text-align: left; min-width: 0; }
+    .dash-quick:hover { border-color: rgba(var(--accent-rgb), .6); background: rgba(22, 34, 62, .88); }
+    .dash-quick-icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 800; font-size: 16px; color: var(--amber-ink); background: linear-gradient(135deg, var(--amber2), var(--amber)); margin-bottom: 4px; }
+    .dash-quick-label { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+    .dash-quick-hint { font-size: 12.5px; color: #a1b0be; overflow-wrap: anywhere; }
+    .dash-quick-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .dash-quick-head .dash-title { margin: 0; }
+    .dash-quick-head .dash-btn { margin-top: 0; padding: 7px 12px; font-size: 12.5px; }
+    .dash-quick-setup { border-style: dashed; }
+    .dash-quick-badge { margin-top: 6px; padding: 3px 12px; border-radius: 99px; background: linear-gradient(135deg, var(--amber2), var(--amber)); color: var(--amber-ink); font-size: 12px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+    html.mode-easy .dash-quick-badge { padding: 5px 14px; font-size: 13.5px; }
+    html.mode-easy #newtab-dashboard { margin-top: 32px; }
+    html.mode-easy .links { display: none; }
+    html.mode-easy .dash-card, html.mode-easy .dash-quick { background: rgba(14, 22, 42, .82); border-width: 1.5px; }
+    html.mode-easy .dash-clock { font-size: 46px; }
+    html.mode-easy .dash-title { font-size: 16px; }
+    html.mode-easy .dash-fav { min-height: 112px; font-size: 16px; padding: 16px 10px; }
+    html.mode-easy .dash-fav-icon { width: 54px; height: 54px; font-size: 22px; border-radius: 15px; }
+    html.mode-easy .dash-quick { padding: 20px 18px; }
+    html.mode-easy .dash-quick-label { font-size: 18px; }
+    html.mode-easy .dash-quick-icon { width: 46px; height: 46px; font-size: 20px; }
+    html.mode-easy .dash-btn { font-size: 16px; padding: 12px 18px; min-height: 46px; }
+    html.mode-easy .dash-list a { font-size: 17px; }
+    html.text-large .dash-note, html.text-xlarge .dash-note { font-size: 15px; }
+    html.high-contrast .dash-card, html.high-contrast .dash-fav, html.high-contrast .dash-quick { background: #000; border: 2px solid #fff; color: #fff; }
+    html.high-contrast .dash-title, html.high-contrast .dash-btn { color: #ffd400; }
+    html.high-contrast .dash-list a, html.high-contrast .dash-date, html.high-contrast .dash-note, html.high-contrast .dash-quick-hint { color: #f0f0f0; }
+    html.high-contrast .dash-fav-icon, html.high-contrast .dash-quick-icon { background: #ffd400; color: #000; }
+    html.theme-light body { background: #f8fafc; color: #102a43; }
+    html.theme-light .space { display: none; }
+    html.theme-light .logo { filter: url(#satrine-logo-tint) drop-shadow(0 8px 18px rgba(16, 42, 67, .22)); }
+    html.theme-light h1 { background: none; color: #102a43; -webkit-text-fill-color: #102a43; }
+    html.theme-light .tag { color: #318bcb; }
+    html.theme-light .tag-copy, html.theme-light .easy-hint, html.theme-light .foot { color: #526579; }
+    html.theme-light .foot b { color: #102a43; }
+    html.theme-light .search { background: #fff; border-color: #c3d2de; box-shadow: 0 12px 32px rgba(16, 42, 67, .10); }
+    html.theme-light .search input { color: #102a43; }
+    html.theme-light .search input::placeholder { color: #6b7d8f; }
+    html.theme-light .search button { color: #fff; background: linear-gradient(135deg, #318bcb, #2679b3); }
+    html.theme-light .link, html.theme-light .dash-card, html.theme-light .dash-quick, html.theme-light .dash-fav { background: #fff; border-color: #d5dfe8; color: #102a43; }
+    html.theme-light .dash-title { color: #2679b3; }
+    html.theme-light .dash-note, html.theme-light .dash-date, html.theme-light .dash-quick-hint { color: #6b7d8f; }
+    html.theme-light .dash-list a { color: #2679b3; }
+    html.theme-light .dash-btn { color: #2679b3; border-color: #318bcb; background: #e8f3fa; }
+    html.theme-light .dash-fav:hover, html.theme-light .dash-quick:hover { background: #eef6fb; }
+    html.theme-light .dash-fav-icon, html.theme-light .dash-quick-icon { color: #fff; background: linear-gradient(135deg, #318bcb, #2679b3); }
+    @media (max-width: 640px) {
+      .dash-grid { grid-template-columns: 1fr; }
+      .dash-clock { font-size: 34px; }
+      html.mode-easy body { padding: 24px 16px 48px; }
+      html.mode-easy .links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      html.mode-easy .link { min-height: 92px; font-size: 15.5px; padding: 16px 8px; }
+      html.mode-easy .search { height: 68px; padding: 0 8px 0 16px; }
+      html.mode-easy .search input { font-size: 17px; }
+      html.mode-easy .search button { height: 48px; padding: 0 16px; font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="space" aria-hidden="true">
+    <div class="stars stars-far"></div>
+    <div class="stars stars-near"></div>
+    <div class="asteroid a2"></div>
+    <div class="asteroid a3"></div>
+    <div class="asteroid a4"></div>
+    <div class="asteroid a5"></div>
+    <div class="asteroid a6"></div>
+    <div class="asteroid a7"></div>
+  </div>
+
+  <!-- New Tab emblem tint: the Satrine mark takes its colors from the active theme or custom accent.
+       The browser updates these table values when the theme or accent changes; the values below are
+       the Satrine Dark defaults. On the default Satrine Dark theme with no custom accent, the
+       html.logo-original class turns the filter off and the original purple, blue and orange
+       artwork shows. -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute; width: 0; height: 0; overflow: hidden">
+    <defs>
+      <filter id="satrine-logo-tint" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0"/>
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.0549 0.0549 0.0549 0.0897 0.1864 0.2831 0.3891 0.5053 0.6059 0.6733 0.7388 0.8014 1.0000"/>
+          <feFuncG type="table" tableValues="0.3569 0.3569 0.3569 0.4015 0.5254 0.6493 0.7381 0.7890 0.8327 0.8613 0.8893 0.9166 1.0000"/>
+          <feFuncB type="table" tableValues="0.5333 0.5333 0.5333 0.5833 0.7222 0.8611 0.9403 0.9548 0.9667 0.9728 0.9786 0.9841 1.0000"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+
+  <main class="shell">
+    <img class="logo" src="brand/satrine-mark.png" alt="" aria-hidden="true" draggable="false">
+    <h1>Satrine</h1>
+    <p class="tag">Designed for the Way You Browse.</p>
+    <p class="tag-copy">Meet Satrine. Your browser. Your way.</p>
+    <p class="easy-hint">Type what you are looking for, or type a website address in the box below.</p>
+
+    <form class="search" action="satine://search/" method="get">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input type="text" name="q" placeholder="Search Satine or type a web address in the bar above" aria-label="Search Satine" autocomplete="off">
+      <button type="submit">Search</button>
+    </form>
+
+    <section id="newtab-dashboard" class="dashboard" aria-label="Daily dashboard" hidden></section>
+
+    <nav class="links" aria-label="Quick links">
+      <a class="link" href="https://en.wikipedia.org/"><span class="badge" style="--h:210">W</span>Wikipedia</a>
+      <a class="link" href="https://github.com/"><span class="badge" style="--h:255">G</span>GitHub</a>
+      <a class="link" href="https://www.youtube.com/"><span class="badge" style="--h:2">Y</span>YouTube</a>
+      <a class="link" href="https://www.reddit.com/"><span class="badge" style="--h:20">R</span>Reddit</a>
+      <a class="link" href="https://news.ycombinator.com/"><span class="badge" style="--h:28">H</span>Hacker News</a>
+      <a class="link" href="https://developer.mozilla.org/"><span class="badge" style="--h:195">M</span>MDN Docs</a>
+      <a class="link" href="https://check.torproject.org/"><span class="badge" style="--h:275">T</span>Tor Check</a>
+      <a class="link" href="https://example.com/"><span class="badge" style="--h:165">E</span>Example</a>
+    </nav>
+
+    <div class="foot">
+      <span><b>Tor shield</b> built in</span><span class="dot"></span>
+      <span><b>Free VPN</b> built in</span><span class="dot"></span>
+      <span><b>Private tabs</b></span><span class="dot"></span>
+      <span><b>Satine</b> own search index</span><span class="dot"></span>
+      <span><b>Satrine AI</b> with no API key</span>
+    </div>
+  </main>
+
+  <!-- Advanced Mode only: the Control Center button floats in the bottom-left corner of the page. -->
+  <div class="adv-home-bar">
+    <button id="newtab-advanced-button" class="adv-home-btn" type="button" title="Open the Advanced Control Center (Advanced Mode)" aria-label="Open the Advanced Control Center">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+      <span>Control Center</span>
+    </button>
+  </div>
+
+  <button id="newtab-themes-button" class="themes-fab" type="button" title="Change appearance and themes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.2 2.2 0 0 0 0-4.4h-.8a1.6 1.6 0 0 1 0-3.2H16a5 5 0 0 0 5-5c0-3-4-5.4-9-5.4z"/><path d="M8 10.5h.01M10.5 7.2h.01M15 7.2h.01" style="stroke-width:2.6"/></svg>
+    <span>Appearance / Themes</span>
+  </button>
+</body>
+</html>

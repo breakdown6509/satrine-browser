@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Satrine Browser — Designed for the Way You Browse</title>
+  <meta name="description" content="Satrine is a free private desktop browser for Windows with built-in Tor, a free Cloudflare WARP VPN, ad blocking, its own Satine search engine, a password vault and a keyless AI assistant.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <style>
+    :root {
+      --navy: #102a43;
+      --navy-deep: #0a1c2e;
+      --panel: #16344f;
+      --line: #23496b;
+      --blue: #318bcb;
+      --blue-light: #5aa9e0;
+      --text: #e8f0f7;
+      --muted: #a9bccf;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+      background: var(--navy-deep);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--blue-light); }
+    a:hover { color: #fff; }
+    .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(10, 28, 46, 0.92);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(8px);
+    }
+    header .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
+    header img { height: 30px; display: block; }
+    nav { margin-left: auto; display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a:hover { color: #fff; }
+    .hero { padding: 64px 0 56px; background: linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%); }
+    .hero .wrap { display: flex; gap: 48px; align-items: center; flex-wrap: wrap; }
+    .hero-text { flex: 1 1 380px; }
+    .hero-mark { flex: 0 0 220px; display: flex; justify-content: center; }
+    .hero-mark img { width: 220px; height: auto; filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.45)); }
+    h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.15; margin: 0 0 12px; }
+    .slogan { color: var(--blue-light); font-size: 20px; font-weight: 600; margin: 0 0 16px; }
+    .lead { color: var(--muted); font-size: 17px; margin: 0 0 28px; max-width: 600px; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-block; padding: 12px 22px; border-radius: 8px;
+      text-decoration: none; font-weight: 600; font-size: 15px;
+      border: 1px solid var(--line); color: var(--text); background: var(--panel);
+    }
+    .btn:hover { border-color: var(--blue-light); color: #fff; }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.primary:hover { background: var(--blue-light); }
+    .note { color: var(--muted); font-size: 13px; margin-top: 16px; max-width: 600px; }
+    section { padding: 48px 0; }
+    section + section { border-top: 1px solid var(--line); }
+    h2 { font-size: 26px; margin: 0 0 20px; }
+    h3 { font-size: 17px; margin: 0 0 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+    .card p { color: var(--muted); font-size: 14px; margin: 0; }
+    .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+    .download {
+      display: flex; flex-direction: column; gap: 6px; text-decoration: none;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px;
+      color: var(--text);
+    }
+    .download:hover { border-color: var(--blue-light); }
+    .download strong { font-size: 16px; }
+    .download span { color: var(--muted); font-size: 13px; }
+    .download .file { color: var(--blue-light); font-size: 12px; font-family: Consolas, monospace; word-break: break-all; }
+    ul.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    ul.checks li { padding-left: 26px; position: relative; color: var(--muted); }
+    ul.checks li::before { content: "✓"; position: absolute; left: 0; color: var(--blue-light); font-weight: 700; }
+    ul.checks li strong { color: var(--text); }
+    .log { display: grid; gap: 22px; }
+    .log article { border-left: 3px solid var(--blue); padding: 2px 0 2px 18px; }
+    .log h3 { font-size: 18px; margin: 0 0 2px; }
+    .log .date { color: var(--muted); font-size: 13px; margin-bottom: 8px; display: block; }
+    .log ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    .log li { margin-bottom: 4px; }
+    .log li strong { color: var(--text); }
+    .links { display: flex; flex-wrap: wrap; gap: 24px; font-size: 14px; }
+    footer { padding: 32px 0 48px; color: var(--muted); font-size: 13px; text-align: center; }
+    footer p { margin: 6px 0; }
+    @media (max-width: 640px) {
+      header .wrap { height: auto; padding: 12px 0; flex-wrap: wrap; gap: 10px; }
+      nav { margin-left: 0; gap: 14px; }
+      .hero { padding: 40px 0; }
+      .hero-mark { flex-basis: 100%; }
+      .hero-mark img { width: 160px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a href="#top" aria-label="Satrine Browser home"><img src="assets/satrine-horizontal-dark.png" alt="Satrine Browser"></a>
+      <nav>
+        <a href="#download">Download</a>
+        <a href="#features">Features</a>
+        <a href="#whats-new">What's new</a>
+        <a href="#changelog">Change log</a>
+        <a href="https://github.com/breakdown6509/satrine-browser">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="hero" id="top">
+    <div class="wrap">
+      <div class="hero-text">
+        <h1>Satrine Browser</h1>
+        <p class="slogan">Designed for the Way You Browse.</p>
+        <p class="lead">Meet Satrine. Your browser. Your way. A free private desktop browser for Windows with built-in Tor, a free Cloudflare WARP VPN, a full ad blocker, its own Satine search engine, a password vault, a keyless AI assistant and a built-in torrent downloader. No account, no key, no payment.</p>
+        <div class="buttons">
+          <a class="btn primary" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Install-Satrine-1.5.0.exe">Download Installer for Windows</a>
+          <a class="btn" href="https://github.com/breakdown6509/satrine-browser/releases">All downloads</a>
+          <a class="btn" href="https://github.com/breakdown6509/satrine-browser">Source code</a>
+        </div>
+        <p class="note">Version 1.5.0 · Windows 10/11 (64-bit) · Installer for the current user, no admin rights needed. The installer is not code-signed, so Windows SmartScreen may show a warning. Choose More info → Run anyway if you trust the file and got it from this page.</p>
+      </div>
+      <div class="hero-mark">
+        <img src="assets/satrine-logo.png" alt="Satrine logo">
+      </div>
+    </div>
+  </div>
+
+  <section id="download">
+    <div class="wrap">
+      <h2>Download Satrine 1.5.0</h2>
+      <div class="downloads">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Install-Satrine-1.5.0.exe">
+          <strong>Windows installer</strong>
+          <span>Installs Satrine for the current user, adds Desktop and Start Menu shortcuts and an uninstall entry. About 141 MB.</span>
+          <span class="file">Install-Satrine-1.5.0.exe</span>
+        </a>
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Satrine-Portable-1.5.0-win-x64.zip">
+          <strong>Portable build</strong>
+          <span>Unzip and run Satrine Browser.exe. Data and downloads stay in folders next to the exe. Opens at once. About 184 MB.</span>
+          <span class="file">Satrine-Portable-1.5.0-win-x64.zip</span>
+        </a>
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Satrine-Standalone-1.5.0-win-x64.exe">
+          <strong>Standalone app</strong>
+          <span>One file, no install. Unpacks itself on each launch (about 11 to 13 seconds). About 123 MB.</span>
+          <span class="file">Satrine-Standalone-1.5.0-win-x64.exe</span>
+        </a>
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Satrine-Browser-1.5.0.zip">
+          <strong>Clean zip</strong>
+          <span>Zip with Install Satrine.exe and README.txt only. About 140 MB.</span>
+          <span class="file">Satrine-Browser-1.5.0.zip</span>
+        </a>
+      </div>
+      <p class="note">All files are on the <a href="https://github.com/breakdown6509/satrine-browser/releases">GitHub Releases page</a>. The source code is in the <a href="https://github.com/breakdown6509/satrine-browser">satrine-browser repository</a>. Installed copies of Satrine also check a signed update feed for new versions.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>What Satrine is</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Built-in Tor shield</h3>
+          <p>Routes the browser's traffic through the Tor network. No account and no key. Accepts .onion addresses and blocks external requests until Tor is ready.</p>
+        </div>
+        <div class="card">
+          <h3>Free VPN (Cloudflare WARP)</h3>
+          <p>Routes the browser's traffic through Cloudflare WARP. No account, no payment. Tor has priority when both are on.</p>
+        </div>
+        <div class="card">
+          <h3>Free ad blocker</h3>
+          <p>Open-source Ghostery engine with 15 free public filter lists (EasyList, EasyPrivacy and uBlock Origin lists). On by default, with an ads blocked count.</p>
+        </div>
+        <div class="card">
+          <h3>Satine search engine</h3>
+          <p>Own crawler, own local full-text index and own ranking. Sends no query to a public engine. Other engines (DuckDuckGo, Google, Bing and more) can be picked in Settings.</p>
+        </div>
+        <div class="card">
+          <h3>Password Vault</h3>
+          <p>Encrypted with Windows DPAPI. Master password, one-tap unlock with Windows Hello, one-time codes (TOTP) with autofill, weak and reused password checks, a generator and a Forgotten Password Assistant.</p>
+        </div>
+        <div class="card">
+          <h3>Satrine AI</h3>
+          <p>Side panel assistant, free and keyless. Summarizes or explains the current page, with a local non-AI fallback.</p>
+        </div>
+        <div class="card">
+          <h3>Side By Side</h3>
+          <p>Right-click a page and choose Side By Side to show two tabs next to each other in equal halves, for example two videos at the same time.</p>
+        </div>
+        <div class="card">
+          <h3>Back up and restore</h3>
+          <p>One JSON file for bookmarks, history, notes, reminders and settings. The Password Vault has its own password-protected backup file.</p>
+        </div>
+        <div class="card">
+          <h3>Torrent downloader</h3>
+          <p>Built-in WebTorrent with magnet links, .torrent files and curated legal sources. Works while the Tor shield is off.</p>
+        </div>
+        <div class="card">
+          <h3>Safe Browsing and Rescue</h3>
+          <p>Warns about phishing pages and popups. Satrine Rescue explains load errors and restores tabs.</p>
+        </div>
+        <div class="card">
+          <h3>14 themes and accessibility</h3>
+          <p>Satrine Dark, Satrine Light, Match Windows and more, plus custom accent colors, Easy Mode, text size, interface scaling, high contrast and reduced motion.</p>
+        </div>
+        <div class="card">
+          <h3>Import from other browsers</h3>
+          <p>Imports bookmarks, history, settings and (with your consent) saved passwords from Chrome, Edge, Firefox, Opera and more.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="whats-new">
+    <div class="wrap">
+      <h2>What's new in 1.5.0</h2>
+      <ul class="checks">
+        <li><strong>Back up my Satrine:</strong> Settings → About Satrine (also the Help menu) saves one JSON file with your bookmarks (each keeps its homepage favorite flag), history, notes, reminders and settings. Saved passwords are never in this file.</li>
+        <li><strong>Restore my Satrine:</strong> pick a backup file and confirm. Missing bookmarks, favorite flags, history visits, notes and reminders come back, the saved settings are applied, and items added after the backup stay. Restoring the same file twice adds nothing twice.</li>
+        <li><strong>Password Vault backup:</strong> the unlocked vault gets Back up vault... and Restore vault backup.... The .vault file is locked with a backup password you choose (AES-256-GCM with a scrypt key). A wrong password or a changed file is refused.</li>
+        <li><strong>Control Center on the homepage (Advanced Mode):</strong> a button at the bottom-left of the New Tab homepage opens the Advanced Control Center with all 15 tools. Easy and Standard Mode never show it.</li>
+        <li><strong>New Tab opens at the top:</strong> the homepage no longer jumps to the bottom while the dashboard cards load, and the search box takes keyboard focus.</li>
+        <li><strong>Leaving Advanced Mode:</strong> an open Advanced panel closes at once and a live MultiView layout stops. Saved layouts and advanced data stay.</li>
+        <li><strong>Google sign-in page left unmodified:</strong> on accounts.google.com and accounts.youtube.com the page preload no longer redefines navigator.userAgent, and those hosts are left out of ad blocking.</li>
+        <li><strong>Yahoo Mail messages display:</strong> ad blocking is left off on Yahoo Mail pages so the message view is not hidden. Other Yahoo sites still get ad blocking.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="changelog">
+    <div class="wrap">
+      <h2>Change log</h2>
+      <div class="log">
+        <article>
+          <h3>1.5.0</h3>
+          <span class="date">December 23, 2026</span>
+          <ul>
+            <li>Back up my Satrine and Restore my Satrine for bookmarks, history, notes, reminders and settings.</li>
+            <li>Password-protected Password Vault backup and restore.</li>
+            <li>Control Center button at the bottom-left of the New Tab homepage (Advanced Mode only).</li>
+            <li>New Tab opens at the top with search box focus; leaving Advanced Mode closes panels and stops MultiView.</li>
+            <li>Google sign-in page left unmodified; Yahoo Mail left out of ad blocking.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>1.4.0</h3>
+          <span class="date">December 23, 2026</span>
+          <ul>
+            <li><strong>Side By Side:</strong> two tabs next to each other in equal halves of the page area, from the page right-click menu. Both keep playing audio and video.</li>
+            <li><strong>Escape leaves full screen</strong> and returns the window to its standard size.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>1.3.0</h3>
+          <span class="date">December 23, 2026</span>
+          <ul>
+            <li><strong>Free ad blocker on by default:</strong> Ghostery engine with 15 free public filter lists. Hides ad spaces and blocks ad and tracking requests before they leave the browser.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>1.2.0</h3>
+          <span class="date">December 23, 2026</span>
+          <ul>
+            <li><strong>Restore to default:</strong> puts the theme and every other setting back to its default after a confirmation step. Personal data stays.</li>
+            <li><strong>Original Satrine artwork</strong> on the default Satrine Dark theme with no custom accent color.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>1.1.0</h3>
+          <span class="date">December 22, 2026</span>
+          <ul>
+            <li><strong>Update prompt:</strong> checks a public signed update feed and shows Update Satrine and Later. The installer is checked against the signed SHA-256 fingerprint.</li>
+            <li><strong>One-time codes (TOTP)</strong> in the Password Vault, with copy and autofill.</li>
+            <li><strong>Welcome page Bring your data step</strong> and a password check (weak, reused, known breaches) in the vault form.</li>
+            <li><strong>Satine search engine</strong> with its own crawler, index, ranking and dashboard.</li>
+            <li><strong>Accessibility</strong> axe-core checks and screen-reader fixes; new Satrine logo, icon and colors; 14 themes.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>1.0.0</h3>
+          <span class="date">December 22, 2026</span>
+          <ul>
+            <li>First release under the Satrine name (the former Saturnex browser, renamed and rebuilt with the Satrine logo).</li>
+            <li>Built-in Tor shield, free Cloudflare WARP VPN, tracker blocking, HTTPS-Only mode, Satine search, Satrine AI, Password Vault, Safe Browsing, Rescue, torrent downloader, import from other browsers, themes, private tabs and portable and standalone builds.</li>
+          </ul>
+        </article>
+      </div>
+      <p class="note">Full notes for every version: <a href="https://github.com/breakdown6509/satrine-browser/blob/main/docs/RELEASE_NOTES.md">docs/RELEASE_NOTES.md</a>. Short change log: <a href="https://github.com/breakdown6509/satrine-browser/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
+    </div>
+  </section>
+
+  <section id="links">
+    <div class="wrap">
+      <h2>More</h2>
+      <div class="links">
+        <a href="https://github.com/breakdown6509/satrine-browser">Source code</a>
+        <a href="https://github.com/breakdown6509/satrine-browser/releases">Releases and downloads</a>
+        <a href="https://github.com/breakdown6509/satrine-browser/blob/main/README.md">Full README</a>
+        <a href="https://github.com/breakdown6509/satrine-browser/blob/main/docs/PROJECT_AUDIT.md">Project audit</a>
+        <a href="https://github.com/breakdown6509/satrine-browser/blob/main/docs/TESTING.md">Test reports</a>
+        <a href="https://github.com/breakdown6509/satrine-browser/issues">Report an issue</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <p>Satrine Browser · Designed for the Way You Browse.</p>
+      <p>Tor is not a VPN. The Tor shield and the Free VPN cover browser traffic only. Satrine is not a fork of Tor Browser.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,563 @@
+# Satrine 1.5.0 — Release Notes
+
+Release date: December 23, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.5.0 adds **Back up my Satrine** and **Restore my Satrine** for bookmarks, favorite
+websites, history, notes, reminders and settings. The Password Vault stays out of that file and
+gets its own password-protected backup and restore. Satrine 1.4.0 added Side By Side and
+full-screen Escape; 1.3.0 added the free ad blocker.
+
+## Highlights
+
+- **Back up my Satrine:** open Settings → About Satrine (the new **Back up and restore** section)
+or Help → Back up my Satrine... and click **Back up my Satrine**. Satrine asks where to save the
+backup (default `satrine-backup-YYYY-MM-DD.json` in Documents) and writes one JSON file with your
+bookmarks (each keeps its homepage favorite flag), history, notes, reminders and settings. A toast
+shows what was saved (for example `Satrine backup saved: 12 bookmarks (3 homepage favorites), 60
+history visits, 2 notes, 1 reminder and 27 settings in satrine-backup-2026-12-23.json.`).
+- **Restore my Satrine:** click **Restore my Satrine** in the same place (or Help → Restore my
+Satrine...), pick a backup file and confirm the question, which shows the backup date, what the
+file holds and that saved passwords are not changed. Satrine adds the bookmarks, homepage
+favorites, history visits, notes and reminders that are not on this computer yet, applies the
+valid settings saved in the backup and shows the result in a toast (for example `Restored 2
+bookmarks (1 homepage favorite), 1 history visit, 1 note, 1 reminder and 3 settings.`); the
+settings count includes only the settings whose value changed. Items already on this computer
+stay, so restoring the same backup twice adds nothing twice. A file that
+is not a Satrine backup, is damaged or comes from a different version is refused with a plain
+message.
+- **Kept out of the Satrine backup:** no saved passwords or Password Vault files (`passwords.json`,
+`vault-lock.json`, `hello-unlock.json`) are ever in the Satrine backup, and machine-only settings
+keep their local values: added extension folders (`extensionPaths`), the theme background image
+settings, the download and torrent folders, the Tor and Free VPN route choices, Remember Me
+trusted websites (`trustedSites`) and first-run markers (`firstRunComplete`, `welcomeSeen`,
+`voicePermissionGranted`).
+- **Password Vault backup (its own password-protected export):** in the unlocked Password Vault,
+**Back up vault...** asks for a backup password (at least 8 characters, typed twice) and saves your
+logins, categories and one-time code keys in their own `.vault` file (default
+`satrine-vault-backup-YYYY-MM-DD.vault` in Documents). The file is encrypted with AES-256-GCM with
+a key derived from the backup password by scrypt (N=16384, r=8, p=1); no website, user name or
+password is readable in it. **Restore vault backup...** asks for the backup password and adds the
+logins from the file to the vault; a login with the same website and user name is updated when
+its password, one-time code key, site name or category changed, and other saved logins stay. A
+wrong password or a changed file is refused with a plain message (only the scrypt parameters
+Satrine writes are accepted from a backup file). If the two backup passwords differ or one is
+too short, the form shows why and keeps what you typed. The vault backup and restore need the vault
+to be unlocked. The existing plain **Export file...** / **Import file...** stay as they are.
+- **Files:** new `lib/satrine-backup.js` (backup build, parse and merge helpers; AES-256-GCM and
+scrypt vault backup encryption; merge plan for vault logins). `lib/passwords.js` adds
+`listForBackup()` (decrypted logins with one-time code keys for the vault backup only). `main.js`
+adds `createSatrineBackup()`, `applySatrineBackup()`, `restoreSatrineBackupFromFile()`, the
+`backup:create`, `backup:restore`, `vault:backupExport` and `vault:backupImport` handlers and two
+Help menu items. `preload.js` exposes `backupCreate`, `backupRestore`, `vaultBackupExport` and
+`vaultBackupImport`. `app/renderer.js` adds the **Back up and restore** section in Settings →
+About Satrine and the **Back up vault...** / **Restore vault backup...** forms in the Password
+Vault.
+- **Tests:** `test/unit.test.mjs` adds 3 tests (now 73 in that file, 136 in `npm run test:unit`):
+the backup and restore round trip (bookmarks, favorite flags, history, notes, reminders,
+settings, skipped settings, rejects and repeatable merges), the vault backup encryption round trip
+(right password, wrong password, changed file, plain export refused, short password refused,
+merge plan and a round trip through the Password Vault store with a one-time code key), and
+wiring checks. The E2E check for the Add/Edit login form and the generator also covers **Generate**
+in the Edit form and saving a login while weak and reused warnings show; the vault backup form
+check confirms the typed backup passwords stay in the form after a mismatch error. `test/e2e.mjs` adds vault backup and restore checks inside the Password Vault step
+(locked vault backup file, deleted login restored only with the right password) and a new step 46:
+Back up my Satrine and Restore (backup file contents, Open Password Vault button, Help menu backup
+and restore, removed data and changed settings restored, data added later kept, cancel leaves data
+unchanged, a second restore adds nothing and reports 0 settings). The suite now has 47 checks;
+closing the last tab is step 47.
+- **Update feed:** the feed published with this build offers version 1.5.0 (installer
+`Install-Satrine-1.5.0.exe`). Older Satrine installations offer **Update Satrine** when the public
+feed is reachable.
+
+### Final Easy Mode and Advanced Mode review (same 1.5.0 build)
+
+- **Google sign-in page unmodified (later, in 1.5.0):** on `accounts.google.com` and
+  `accounts.youtube.com` the page preload no longer redefines `navigator.userAgent` (main sets
+  Electron's own user agent on the webContents, so the native getter returns the same string as
+  the request headers), and those two hosts are left out of ad blocking. This targets GitHub's
+  **Continue with Google** account chooser, where clicking the listed Google account did nothing.
+  Other sites keep the Chrome identity and ad blocking (`docs/TESTING.md` section 1ao).
+- **Yahoo Mail messages display (later, in 1.5.0):** ad blocking is now left off on Yahoo Mail
+  pages (`mail.yahoo.com` and Yahoo Mail sites in other countries), because the filter lists can
+  hide Yahoo Mail's message view: after sign-in, clicking a message left the reading pane blank.
+  Network rules, cosmetic rules and page scriptlets are skipped on Yahoo Mail, as if the blocker
+  were paused there; other Yahoo sites (for example `www.yahoo.com`) still get ad blocking, and
+  Satrine's own tracker blocking still runs (`docs/TESTING.md` section 1an).
+- **Control Center on the homepage (Advanced Mode only):** the New Tab homepage now has a
+  **Control Center** button above the logo, right-aligned (later, in 1.5.0, the button moved to
+  the bottom-left corner of the homepage; `docs/TESTING.md` section 1am). It opens the Advanced
+  Control Center with all 15 tools. Easy Mode and Standard Mode never show the button, and the
+  main process refuses the request while Advanced Mode is off.
+- **New Tab opens at the top:** the homepage no longer jumps to the bottom while the dashboard
+  cards load; the search box takes keyboard focus without scrolling.
+- **Leaving Advanced Mode:** an open Advanced panel closes at once and a live MultiView layout
+  stops. Saved MultiView layouts and all other advanced data stay.
+- **Checks:** the E2E suite (47 checks) checks the homepage button hidden in Easy and Standard
+  Mode, visible in Advanced Mode, opening all 15 tools, the page staying at the top, and the
+  search box focus; the Advanced Mode suite (22 steps) checks the button, the panel close and
+  MultiView stop in the Modes step. Unit tests stay at 136.
+
+---
+
+# Satrine 1.4.0 — Release Notes
+
+Release date: December 23, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.4.0 adds **Side By Side** (two pages next to each other in equal halves, from the page
+right-click menu) and makes **Escape leave full screen** and return the window to its standard size.
+Satrine 1.3.0 added the free ad blocker.
+
+## Highlights
+
+- **Side By Side:** right-click a page (outside a link, selected text or a text box) and choose
+  **Side By Side**. The submenu has **Put “<tab title>” on the Right** for every other open tab
+  (hibernated tabs are left out; normal tabs pair with normal tabs and private tabs with private
+  tabs) and **Open a New Tab on the Right**. The page you right-clicked stays on the left and the
+  chosen tab (or a new tab with the cursor in the address bar) opens on the right. Both pages fill
+  the page area in equal halves (within one pixel on odd widths) with a 6 pixel gap holding a thin
+  divider in the accent color. Use it for two videos at the same time: open one video in each tab,
+  right-click the first page and pick the second tab. On YouTube, right-click the page outside the
+  video player (for example the title, the area beside the video or the empty space below it),
+  because the player itself shows YouTube's own right-click menu.
+- **Playback and focus:** both pages stay loaded and visible, so videos in both panes keep playing
+  with their sound. Clicking in a pane makes its tab the active tab, so the toolbar, address bar and
+  tab strip follow the pane you are using. The split follows window resizes and full screen. If a
+  video player's own full-screen button is pressed inside a pane, that pane fills the whole page
+  area while it is full screen, the divider hides, and `Esc` returns to the equal split.
+- **Ending the split:** **Stop Side by Side** (in the same submenu while a split is active) returns
+  to one full-width page. The split also ends when you close either pane, switch to a tab outside
+  the split, open a new foreground tab (a normal New Tab or a link that opens in a new tab), when
+  one of the panes is hibernated or discarded, or when Advanced Mode MultiView starts. MultiView
+  ignores Side By Side and clears it when it becomes active.
+- **Escape leaves full screen:** in a full-screen window (`F11` or **View → Toggle Full Screen**),
+  `Esc` returns the window to its standard size and restores its earlier bounds. This works when
+  focus is in the web page and when focus is in the toolbar or address bar. If a page is in HTML5
+  full screen (for example a video player's full-screen button), Chromium handles the first `Esc`
+  itself: the video leaves full screen and the window returns to its standard size; a further `Esc`
+  in the normal window changes nothing. If a dialog is open in the window UI, `Esc` still closes the
+  dialog as before. Inside HTML5 full screen Satrine leaves `Esc` to the page.
+- **Files:** new `lib/side-by-side.js` (equal-half page layout with rounding, pane titles, other-tab
+  candidates, submenu labels and split state checks). `main.js` adds the split state, layout,
+  pane-focus activation, the context menu submenu, the new-tab-in-right-pane flow and
+  `handleFullscreenEscape` on every tab page and on the window UI. `lib/adv-main.js` adds
+  `isMultiViewActive()` and `stopMultiView()` and calls a new `onMultiViewActive` hook when MultiView
+  starts. `app/index.html`, `app/styles.css` and `app/renderer.js` add the divider between the panes
+  in the page area.
+- **Tests:** `test/unit.test.mjs` adds 2 tests (now 70 in that file, 132 in `npm run test:unit`):
+  the layout, titles, candidate list, submenu label and split state helpers, and wiring checks for
+  the context menu, layout order, focus, MultiView hook and full-screen Escape. `test/e2e.mjs` adds
+  two checks (the suite now has 46): Side By Side (submenu labels, equal panes and gap with the
+  divider, pane focus activation and address bar, Stop Side by Side, a new right tab with the
+  address bar and a second page loaded beside the first, HTML5 full screen from a pane filling
+  the page area and returning to the split on Escape, and ending the split with a normal New Tab)
+  and Escape leaving full screen (from the page, from HTML5 full screen and from the toolbar).
+- **Audit pass (first 1.4.0 build replaced under the same version):** an independent review
+  found that HTML5 full screen from a split pane kept the pane at half width, that private and
+  normal tabs could be paired, and three doc inaccuracies; all were fixed. A pane that goes full
+  screen now fills the whole page area while it is full screen and `Esc` returns to the split;
+  private tabs pair only with private tabs; the docs say that any new foreground tab ends the
+  split and that on YouTube the page menu is reached by right-clicking outside the video player.
+  The build was tested and published again under the same version.
+- **Update feed:** the feed published with this build offers version 1.4.0 (installer
+  `Install-Satrine-1.4.0.exe`). Older Satrine installations offer **Update Satrine** when the public
+  feed is reachable.
+
+---
+
+# Satrine 1.3.0 — Release Notes
+
+Release date: December 23, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.3.0 adds a **full free ad blocker** that removes ads on Yahoo Mail and other websites.
+Satrine 1.2.0 added **Restore to default** and brought the original Satrine artwork back on the default
+theme.
+
+## Highlights
+
+- **Ad blocking (on by default):** Settings → Privacy & Security has a new **Block ads on websites**
+  switch. It uses the free, open-source Ghostery adblocker engine (`@ghostery/adblocker-electron`
+  2.20.3, Mozilla Public License 2.0, no account, key or paid tier) with 15 free public filter lists:
+  EasyList and EasyPrivacy (GPLv3 / CC BY-SA 3.0, "The EasyList authors (https://easylist.to/)"), and
+  the uBlock Origin lists Badware risks, 2020, 2021, 2022, 2023, 2024, 2025, 2026, uBlock filters,
+  Quick fixes, Resource abuse, Unbreak and Privacy (GPLv3), plus uBlock Origin's scriptlet and redirect
+  resources. The same lists power uBlock Origin and Ghostery. All licenses are recorded in
+  `lib/adblocker-assets/LICENSES.md`, with the full GPLv3 and CC BY-SA 3.0 texts in the same folder.
+  Peter Lowe's server list is not bundled because its redistribution terms are not clearly stated.
+  Ghostery's EasyList and EasyPrivacy copies comment out rules that duplicate that list; Satrine
+  restores those rules when it loads or refreshes the lists, so no EasyList or EasyPrivacy rule is
+  lost.
+- **What it blocks:** ad scripts, banners, ad frames, tracking pixels and analytics requests (for
+  example `ads.yahoo.com`, `geo.yahoo.com`, Google Ads and Google Analytics) are cancelled in the main
+  request handler before they leave the browser, in normal, private and Smart Container tabs. Page
+  rules hide ad spaces on websites (Yahoo Mail's right rail and search ads, Yahoo's `#adsStream`, and
+  many generic ad slots) and run safe uBlock Origin scriptlets on the page (for example `json-prune`
+  for Yahoo Mail offers). Page navigations and the built-in Satrine pages are never blocked, and
+  local/loopback addresses are not touched. The existing tracker blocking still runs first, so domains
+  on the built-in tracker list stay counted as trackers. Redirect rules that replace tracking stubs
+  are cancelled like other blocked requests (Electron cancels `data:` URL redirects, so no redirect is
+  used). Ad blocking works together with Tor and the Free VPN, and the kill switch still cancels
+  traffic when no privacy route is ready.
+- **Yahoo Mail Safe Browsing fix:** Satrine Safe Browsing compared page words with trusted brand
+  names. Yahoo Mail pages can mention a Gmail account, so `https://mail.yahoo.com/` could open the
+  warning "This page says it is Gmail, but the address is different". `brandClaim()` in
+  `lib/safe-browsing.js` now skips this check when the page is on an official domain of a trusted
+  brand (for example `yahoo.com`). Pages on other addresses that claim a brand are still flagged.
+  Unit test added in `test/unit.test.mjs`.
+- **Settings, counts and restore:** the switch is on by default. Turning it off or on reloads open
+  web pages at once so ad spaces return or hide again. Settings → About Satrine shows "N ads · M
+  trackers · …" in **Blocked this session**, and the Privacy Checkup card shows the ads blocked and
+  whether ad blocking is on or off. **Restore to default** and **Reset privacy and homepage settings**
+  (Satrine Rescue) turn ad blocking back on.
+- **Offline lists and automatic updates:** the 15 lists and resources are bundled in
+  `lib/adblocker-assets/` (about 6.2 MB) so ads are blocked on the first start without a network
+  connection. The compiled engine is cached in the Satrine data folder (`adblock-engine.bin`, about
+  6.9 MB, with `adblock-lists.json` info), so later starts load it in a few milliseconds instead of
+  parsing the lists again. When a privacy route is connected, Satrine refreshes the lists from
+  Ghostery's public list files through the active Tor or Free VPN route 25 seconds after start and
+  checks again every 6 hours; lists older than 4 days are replaced only after the new engine is
+  built successfully. A failed or invalid download keeps the current lists. Lists are not fetched
+  while ad blocking is off or while an enabled Tor or VPN route is still connecting, so turning ad
+  blocking on during startup does not count as a failed update.
+- **Files and dependencies:** new `lib/adblocker.js` (engine load, cache, refresh, request matching
+  and page rule handling), `lib/adblocker-assets/` (15 filter lists, `ublock-origin-resources.json`,
+  `LICENSES.md`, `GPL-3.0.txt` and `CC-BY-SA-3.0.txt`), and direct dependencies
+  `@ghostery/adblocker-electron` and `@ghostery/adblocker-electron-preload` 2.20.3. Ghostery's
+  sandboxed preload script is registered on every tab session (normal, private and containers); two
+  IPC channels serve page rules for http(s) pages only and check that the sender frame and the page
+  address are http(s) pages.
+- **Tests:** new `test/adblock.test.mjs` (6 tests) runs in `npm run test:unit` (now 130 tests): the
+  exact set of 15 free lists, resources and license texts, cancelling ad and tracking requests
+  (Yahoo, Google, Taboola, Scorecard Research, 2o7.net and a 2026 uBlock rule) while keeping normal
+  sites, restored dedupe rules, Yahoo Mail cosmetic filters and scriptlets, the engine cache, list
+  refresh with a mock fetch (new rules, same lists, network failure, invalid lists, restart), and
+  wiring checks. `test/e2e.mjs` adds an
+  ad-blocking step right after the local tracker step (the suite now has 44 checks): on a local
+  `demo.localhost` page two ad requests are cancelled and counted, the base, id and class ad slots are
+  hidden while normal content stays visible, the Settings switch turns ad blocking off, the open page
+  reloads and the ad spaces return with no new blocked ads, and switching it on again reloads the page
+  and blocks and hides the ads again. The Advanced Mode test now counts the new **Ad blocking**
+  feature row in the Satrine Features section (66 rows; its 15 tool buttons are unchanged).
+- **Audit pass (first 1.3.0 build replaced under the same version):** an independent review found
+  filter gaps and hardening items; all were fixed and the build was tested and published again.
+  Added the missing uBlock 2025 and 2026 lists (13 to 15 lists); restored 473 EasyList and
+  EasyPrivacy rules (464 domains, for example `taboola.com`, `scorecardresearch.com` and `2o7.net`)
+  that Ghostery had disabled as duplicates of the non-bundled Peter Lowe list; added the GPLv3 and
+  CC BY-SA 3.0 texts and a dedupe note to the license file; added sender frame URL checks to the two
+  page-rule IPC handlers; list refresh now waits for a ready Tor or VPN route; the README no longer
+  says the 44-step suite runs on the portable folder (it runs on the packaged exe).
+- **Update feed:** the feed published with this build offers version 1.3.0 (installer
+  `Install-Satrine-1.3.0.exe`). Older Satrine installations offer **Update Satrine** when the public
+  feed is reachable.
+
+---
+
+# Satrine 1.2.0 — Release Notes
+
+Release date: December 23, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.2.0 adds **Restore to default** and brings the original Satrine artwork back on the default
+theme. Satrine 1.1.0 added the update prompt and signed update feed.
+
+## Highlights
+
+- **Restore to default (Settings → Appearance):** a new **Restore to default** button at the bottom of the
+  Appearance settings card puts the theme and every other Satrine setting back to its default value:
+  Satrine Dark theme, no custom accent color, no theme background image, Standard mode, normal text
+  size, normal interface scale, default privacy, search engine, AI, accessibility, notifications and
+  update settings (automatic update checks on, and so on).
+  A confirmation step asks first. **Restore to default** swaps to **Yes, restore defaults** and
+  **Cancel**, and keyboard focus moves to the confirm button; Cancel keeps the current settings and
+  returns focus, and Yes, restore defaults applies them at once without a restart. The Settings
+  dialog and the title bar update straight away. The restore runs as one batch: no per-setting undo
+  entries or appearance activity rows are added.
+  Bookmarks, history, saved passwords, open tabs, downloads, added extensions, Remember Me trusted
+  websites, personal Quick Shortcuts and Quick Links, Family & Friends links, learned lessons, the
+  onboarding and Welcome markers, the microphone permission and the Tor / Free VPN route choices
+  stay as they are.
+- **Original Satrine logo on the default theme:** when the theme is the default Satrine Dark theme with
+  no custom accent color and high contrast is off, the Satrine logo in the title bar and on the New
+  Tab, Welcome, Torrents and Satine results pages shows its original purple, blue and orange colors,
+  the same as the desktop icon and the app icon. The tint filter is switched off on those surfaces,
+  so the artwork is shown as drawn (only the drop shadow stays). Other themes, custom accent colors
+  and the high-contrast accessibility option still tint the logo with the active theme colors, and
+  changing the theme or accent updates the logo at once on open pages. Restoring the default theme
+  with **Restore to default**, or choosing Satrine Dark again and clearing the custom accent, brings
+  the original artwork back.
+- **Help text:** the Theme, Custom accent color and Color wheel descriptions now say that the default
+  Satrine Dark theme with no custom color shows the original purple, blue and orange logo artwork.
+- **Tests:** `test/e2e.mjs` adds step 42, **Restore to default resets the theme and settings and brings
+  the original Satrine logo back** (the suite now has 43 checks), and the theme step (step 11) now
+  checks the original artwork on the default theme and when the theme returns to Satrine Dark. Step
+  42 also uploads a theme background image, adds a Quick Link and a Quick Shortcut, checks the
+  confirm-button focus, and checks that the restore removes the background image and keeps the
+  quick items. `test/unit.test.mjs` adds checks for `logoOriginalFor`, the `logo-original` rules on
+  all five logo surfaces and the Restore to default wiring (still 124 tests).
+- **Update feed:** the feed published with this build offers version 1.2.0 (installer
+  `Install-Satrine-1.2.0.exe`). Satrine 1.1.0 and older installations offer **Update Satrine** when
+  the public feed is reachable.
+
+---
+
+# Satrine 1.1.0 — Release Notes
+
+Release date: December 22, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.1.0 adds update prompts. Satrine 1.0.0 was the first release under the Satrine name: it is
+the former Saturnex browser, renamed and rebuilt from the supplied Satrine logo picture.
+
+## Highlights
+
+- **Update prompt (Update Satrine):** Satrine now checks the public signed update feed automatically a few seconds after it starts and then every 6 hours. When the feed offers a newer version, a bar at the top of the window says **"Satrine <version> is ready."** with the signed release notes and two buttons: **Update Satrine** and **Later**. **Update Satrine** downloads the installer, checks its size and SHA-256 fingerprint against the signed feed, closes Satrine and opens Satrine Setup; **Later** hides the bar for that version. Settings → Updates has a new **Check for updates automatically** switch (on by default), and a manual **Check for updates** that finds a newer version shows the same bar. The feed is published with `npm run publish:update` (`scripts/publish-update.mjs`): it signs `update-manifest.json` with the Satrine update key, uploads `Install-Satrine-<version>.exe` to the GitHub release `v<version>` and commits the signed manifest to the public `breakdown6509/satrine-updates` repository; the app reads `https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`. The package version is now 1.1.0. The end-to-end updates step starts the app against a signed loopback feed with a short automatic-check delay, checks that the update bar and the **Update Satrine** button appear without any click, that **Later** hides the bar for that version and a newer version shows it again, that wrong bytes are refused with a retry button, and that **Update Satrine** downloads and verifies the installer and then tries the install step. Details are in `docs/TESTING.md` section 1r.
+- **Accessibility: axe-core checks and screen-reader fixes:** the end-to-end suite (`npm run test:e2e`, now 42 checks) runs axe-core inside the real app on the Welcome page, New Tab, Settings, Help & Support and the Advanced Control Center and fails on any violation. What the checks found is fixed: each dialog is one dialog named by its visible title and described by its visible subtitle (the old inner dialog had no name and the modal root was a second unnamed dialog); every Settings switch is named by its visible title and described by its help text; the Tor shield button includes its visible state (`Tor On`, `Tor 45%`, `Tor Off`) in its accessible name; tabs are a labelled group of separate tab and **Close tab** buttons with `aria-current` on the active tab instead of a tab role wrapping the close button; the toolbar and the bookmarks bar are labelled landmarks; the New Tab **Appearance / Themes** button is named by its visible text; Advanced Control Center tool cards hold separate open and pin buttons, and its tools bar is a labelled group. The main dialogs were also checked with Windows Narrator and NVDA (portable 2026.3.3): UIA tree dumps for the first-run card, Settings, Help & Support, Password Vault, History, Bookmarks, Downloads and What Just Happened, NVDA speech-log captures of the Settings dialog and switch, Bookmarks dialog and Help & Support, and a Narrator run with the first-run card, Settings and Help & Support in front. Details and capture limits are in `docs/TESTING.md` section 1q.
+- **New slogan and tagline:** the slogan is now "Designed for the Way You Browse." (it replaced "A Better Way to Browse.") and the tagline is now "Meet Satrine. Your browser. Your way." (it replaced "Meet Satrine! it's Your internet, your way."). The slogan appears on the Welcome page (hero and closing), the New Tab page, the static welcome entry, the first-run setup card and the Settings About box; the tagline appears on the Welcome page, the New Tab page and the static welcome entry. The package description and the default-browser registration use the new slogan too. The first-launch E2E step checks the new wording on the Welcome page, New Tab page, static entry, first-run card and Settings About box and checks that the old slogan and tagline are gone; the Welcome test checks the new Welcome heading and hero tagline, and the installer check checks the new wording and the absence of the old slogan and tagline inside the installed app.asar.
+- **Password Vault one-time codes (TOTP):** saved logins can now keep a one-time code key (a Base32 setup key or an `otpauth://totp/...` link) next to the password. The key is encrypted with Windows `safeStorage` like the password and is never shown again in the form or returned by the vault list. The unlocked vault shows the current 6-digit code and a countdown in the login row with a **Copy code** button (cleared from the clipboard automatically), made with the same SHA-1, 6-digit, 30-second generator as the vault's own 2FA lock. Autofill fills the code into the sign-in page's one-time code field on the matching website on normal tabs, sign-in popups and the Forgotten Password Assistant, including a second sign-in step that asks only for the code (when exactly one saved login for that website has a key) and a page that already filled the password (only when the user name matches). Card security code fields are never treated as one-time code fields, private tabs never get the code, and export files do not include the keys. The Vault E2E step covers the whole path (see `docs/TESTING.md` section 1o).
+- **Welcome page import step:** the Welcome page now starts with a **Bring your data** step, so new users do not have to find the importer in the menu. It scans this computer for other browser profiles and imports their bookmarks and history in one click. Saved passwords stay behind a clear consent box (**Also import saved passwords.**), which is empty by default. With the box empty, no saved password is read or imported. With the box ticked, the saved passwords go into the Password Vault and the result line reports them. The main process imports passwords only when the Welcome page sends both the ticked consent box and the saved-passwords choice. `npm run test:welcome` now has 5 steps, including the import step (Chrome, Edge, Firefox and Opera profiles, plus a settings-only profile that is listed as **Empty** and not offered; Chrome and Edge have a real Windows DPAPI-encrypted saved password and Firefox has one in its `logins.json` + `key4.db`): no password imports without consent, the vault holds the decrypted logins after consent, also when the consent import runs before the vault lock is set up, and the import never changes profile settings.
+- **Password Vault form password check:** the Add/Edit login form and the Generate button now check the password before it is saved. A weak password shows **Weak password** with the reasons; a password used on another saved login shows **Reused password**; and a single-password breach check (only the first 5 characters of a SHA-1 hash leave the computer, the answer is not saved) shows **Found in known data breaches (N times)** or **Not found in the known breach list** with the caveat sentence. Warnings never block saving. The step 30 E2E checks and new unit tests cover typing, Generate and the Edit login form.
+- **Old welcome copy removed:** the Welcome page, New Tab page and static welcome entry no longer show "A cleaner, calmer browser with privacy tools that are easy to use." or "Just open Satrine and enjoy a better way to browse." One tagline now sits under the slogan (see the slogan and tagline bullet above). The first-launch E2E step checks that the old copy is gone.
+- **Title bar and built-in page logos follow the theme:** the Satrine logo in the title bar and on the Welcome, Torrents and Satine results pages now uses the same SVG tint filter as the New Tab emblem (`#satrine-logo-tint`), so it takes the colors of the active theme, the high-contrast option and any custom accent color picked with the color wheel. `app/renderer.js` paints the title bar filter, `app/tab-preload.js` (`applyLogoTint`) updates the filter on every built-in page, and `lib/theme-color.js` (`logoFilterFor`) picks the theme or yellow high-contrast colors in one place. The theme E2E step checks the title bar tint through accent, preset and high-contrast changes and checks the Welcome, Torrents and Satine logos under a custom accent, Satrine Light and high contrast.
+- **Vault breach-check caveat text:** the Password Vault breach-check results now say plainly that a breach check does not prove a password is completely safe, both when a breach is found and when none is found. When a breach is found, the results also say to change that password. The vault breach step in `test/e2e.mjs` now asserts this wording.
+- **Remember Me across app starts:** session cookies for normal tabs are now saved encrypted on exit and restored on the next start, so trusted websites stay signed in when Remember Me is off while untrusted session cookies are removed. New `npm run test:remember` (three app starts) and a new unit test cover this.
+- **Popup safety and dialog focus E2E checks:** `test/e2e.mjs` (`npm run test:e2e`) now also checks that a flagged popup shows the safety warning, a popup whose loaded content looks like a fake support scam is caught after load and reopened in a warned tab, and dialogs keep keyboard focus inside across redraws and restore it to the control that opened them.
+- **Welcome page launch tests:** `test/welcome-e2e.mjs` (`npm run test:welcome`, also with `SATRINE_E2E_EXE` for a packaged build) covers the remaining Welcome page launch paths in the real app: a first run launched with a link opens the link and skips Welcome, the first normal launch shows Welcome once, **Start browsing** turns Welcome into a New Tab when it is the only tab, and a second normal launch skips Welcome.
+- **New Tab fix:** long "Recently Visited" names now end with "…" inside their card and no longer
+  run across the "My Downloads" card. Long download file names wrap inside their card. Hovering a
+  recently visited name shows the name the card holds (recent titles are capped at 120 characters).
+  The regression test is `test/newtab-overflow.mjs`.
+- **Independent SATINE search engine (Phase 1 + real Phase 2):** Satine now has its own crawler,
+  own full-text index (inverted index with BM25), own ranking with explanations, typo correction,
+  prefix matching, suggestions, search operators, filters, result views (Web, Documents, News,
+  Developer, Academic), SafeSearch, spam signals and language detection. The private **Satine index
+  and crawler** dashboard (Settings → Search engine section → **Open Satine Dashboard**) shows real
+  crawl statistics, starts and stops crawls, edits crawl limits, tests ranking, recrawls or removes
+  pages and clears the index. Data stays on this computer in `%APPDATA%\Satrine\search`
+  (`SatrineData\search` in portable mode). No other search engine is called and no third-party
+  results are shown. Robots.txt is obeyed on every redirect hop and on sitemap fetches; a page that
+  becomes `noindex`, robots-blocked, a duplicate or is gone is removed from the index on its next
+  crawl; robots.txt is read again after 30 minutes (a 401/403 robots.txt blocks the whole site).
+  An interrupted crawl queue continues on the next start or with **Continue crawl**. Not built yet:
+  image, video, shopping, local, jobs and AI-answer search, a Search Quality dashboard screen, an
+  admin passcode, a hosted API and distributed scale — see [docs/SEARCH_ENGINE.md](docs/SEARCH_ENGINE.md).
+- **New identity:** Satrine logo (planet emblem and wordmark), app icon, installer icon, favicon,
+  PNG and SVG brand files, and Deep Navy (`#102A43`) / Satrine Blue (`#318BCB`) colors across the
+  window, built-in pages, Welcome page, Torrents, Satine results and dialogs.
+- **14 themes**, including **Satrine Dark** (default), **Satrine Light**, **Match Windows**
+  (follows the Windows light/dark setting, including the window caption buttons), Warm Amber and
+  more; custom accent color and background image still work.
+- **Homepage logo follows the theme:** the Satrine emblem on the New Tab page keeps its artwork
+  but takes the colors of the active theme or custom accent color. It turns amber for Warm Amber,
+  violet for Amethyst, yellow for High Contrast and the high-contrast option, blue for the blue
+  themes, and follows any color picked with the color wheel, on open New Tabs too. The same tint
+  now applies to the title bar logo and the Welcome, Torrents and Satine results page logos.
+- **Desktop icon: just the emblem, no tile:** the app, taskbar, installer and favicon icons now
+  show only the Satrine planet emblem on a transparent background. The blue background tile is
+  gone, and the icon has no "Satrine Browser" wording. The emblem is bigger: it is cut to its
+  visible pixels and is as wide as the Google Chrome and Microsoft Edge icons on the desktop and
+  taskbar, while it keeps its own wider-than-tall shape. The Windows icon file keeps all sizes
+  from 16 to 256 px.
+- **Google and YouTube sign-in fixed:** Google showed "This browser or app may not be secure"
+  because Satrine claimed to be Google Chrome while other browser signals (User-Agent Client
+  Hints, fingerprint shielding) said Chromium/Electron. Sign-in pages on `accounts.google.com`
+  and `accounts.youtube.com` now get Electron's own user agent for the tab or popup, its frames
+  and their requests, and keep the real Chromium client hints, timezone, graphics and WebRTC
+  values, while other sites keep the Chrome-style identity. User-Agent Client Hints now carry
+  Chrome's real GREASE brand, version and order for the bundled Chromium version, send only the
+  low-entropy hints unless a site asks for more with `Accept-CH`, and the user agent uses
+  Chrome's reduced `Chrome/<major>.0.0.0` form. The email step of YouTube sign-in gets Google's
+  normal answer (not the rejection page) in normal tabs, private tabs and sign-in popups, with
+  the Tor shield on or off.
+- **Settings center:** search box plus 16 categories — All settings, General, Appearance,
+  Easy Mode, Accessibility, Privacy & Security, Search Engine, AI Assistant, Bookmarks, Downloads,
+  Passwords, Extensions, Notifications, Startup Behavior, Updates, About Satrine. Every row is a
+  working control.
+- **Yahoo search** added to the engine list: Satine (built in, default), DuckDuckGo, Google, Bing,
+  Yahoo, Brave Search, Startpage, Ecosia. Change it at any time in Settings → Search Engine or
+  during first-run setup.
+- **Application updates (Settings → Updates):** shows the current version and the version offered
+  by a signed update feed, downloads the installer with progress, verifies the Ed25519 signature of
+  the update list (version, address, size, release notes, date) plus the size and SHA-256
+  fingerprint of the installer, and only then offers **Install update**. Unsigned, changed or
+  wrong-fingerprint updates are refused. Install update closes Satrine and opens the Satrine Setup
+  window, which shows its steps, progress bar and finish page. Older downloaded installers are
+  removed when a new one is downloaded. Portable and single-file builds do not install updates in
+  place; Satrine tells the user to use the downloaded installer or new portable build.
+- **Tab tools:** pin tabs (pinned tabs stay first in the strip, show a pin mark and have no close
+  button), tab groups with a name and color (create, add, rename, recolor, remove and ungroup from
+  the tab context menu, the **Tabs** menu or the group label), duplicate tab, reopen closed tab
+  (`Ctrl+Shift+T`, also in the **Tabs** menu and tab context menu) and close other tabs. Pinned tabs
+  and groups are saved with the session so Satrine Rescue restores them.
+- **Explain it (Easy Mode only):** highlight a word or short sentence (up to 600 characters) on a
+  webpage and a small **Explain it** button appears next to the text; click it to read a
+  plain-language explanation in a large-text dialog with **Explain it simpler**. Right-click a
+  highlighted phrase for **Explain it in Simple Words**, or right-click a single word for
+  **Explain “word” in Simple Words** (words in any language work). Satrine AI answers in
+  simple-language mode, and only the picked words are sent to the AI service, never the page text.
+  When AI is off or
+  busy, a built-in offline list of 61 common computer and web words answers instead and is labelled
+  as not AI. The **Explain it** toggle in Settings → Easy Mode and accessibility (on by default)
+  hides the button and the right-click item when off. Standard and Advanced Mode never show it.
+- **Clear history by date:** History dialog has a range selector (All time, Last hour,
+  Last 24 hours, Last 7 days, Last 4 weeks) with Undo.
+- **First-run setup:** shows the Satrine logo, the tagline and a short privacy explanation next to
+  the existing Easy Mode, theme, search engine and optional AI choices. Every step is skippable.
+- **Crash handling:** a crashed browser window now records an activity event and reloads in place;
+  a crashed page keeps its error page and reload path.
+- **Documentation:** README, this release note, `docs/PROJECT_AUDIT.md` and `docs/TESTING.md`.
+
+## SATRINE Advanced Mode (Advanced Control Center)
+
+- **Advanced Mode** sits next to Easy Mode and Standard Mode. The **SATRINE Advanced Control
+  Center** opens from the shield button on the toolbar, the **Advanced** menu, `Ctrl+Shift+E` or
+  Quick Commands (`Ctrl+Shift+P`). It has 10 categories, a searchable tool list, favorite and
+  hidden tools, quick actions, status indicators and recent activity. Easy and Standard Mode keep
+  their interface, and switching modes never deletes advanced data (`advanced.json`).
+- **15 tools in three releases:** Release 1 — Site Control Center, Tracker Intelligence, Tab
+  Command, Bookmark Intelligence, Cookie Control; Release 2 — Extension Permissions, Interface
+  Architect, Performance Profiles, Smart Containers, Universal Display; Release 3 — MultiView,
+  Session Vault, Quick Commands, Media Studio, Connection Inspector. Each tool uses real browser
+  engine APIs; the full list, controls and limits are in `docs/ADVANCED_MODE.md`.
+- **Settings → Satrine Features:** a new settings category lists every Satrine feature with a
+  short note in five groups: the three browsing modes, 15 browsing and everyday tools, 23
+  Satrine Companion and ease-of-use tools (My Notes, Website Reminders, Check This Website,
+  Translate This Page, Read This Page to Me, Permission Guardian, Privacy Checkup, Family &
+  Friends, Learn As You Browse, Scam Alert Translator, Where Was I?, Printable Help Center, Talk
+  to Satrine, Simple Download Center, Daily Dashboard, My Favorite Websites, Explain it, custom
+  homepage and default browser, Big Button Mode, Quiet Browsing Mode, Accidental click
+  protection, first-time onboarding and habit suggestions), 9 privacy and security features and
+  the 15 Advanced Mode tools — 65 rows in all. Each Advanced tool has an **Open** button (in
+  Standard or Easy Mode a warning says that Advanced Mode is off, also with Quiet Browsing Mode
+  on), the settings search box filters the rows, and the list uses the same style as the rest of
+  Settings.
+- **Robustness fixes found by the Advanced Mode test run:** the tool tab bar keeps its scroll
+  position on redraws and scrolls the active tool into view (later, in 1.5.0, the tab bar became
+  a wrapped grid of all 15 tools with no sideways scrolling and that scroll code was removed);
+  typed words survive a background
+  state update; saved MultiView layouts restore with their real pane count; the Quick Commands
+  palette takes focus at once; the floating media window keeps its remembered size and position
+  on scaled displays.
+- **Tests:** 28 Advanced Mode unit and source tests (95 unit tests in total) and a 21-step
+  end-to-end run over all 15 features, the modes, the Satrine Features settings section and a
+  restart; see `docs/TESTING.md`.
+
+## Quick Shortcuts: My Email, My Bank and your own links
+
+- **Add your email and bank:** on New Tab and Easy Mode home, **My Email** and **My Bank** show an
+  **Add** button until they are set up. Clicking the tile opens the SATRINE provider list in the
+  main window: 10 email providers (Gmail, Outlook.com, Yahoo Mail, iCloud Mail, Proton Mail, Zoho
+  Mail, GMX, AOL Mail, Fastmail, Tuta Mail) and 46 banks from the United States, the United
+  Kingdom, Canada, Australia, India and Europe, each with **Other email provider…** / **Other
+  bank…** for any name and sign-in address. A search box filters the list.
+- **Sign in and connect:** pick a provider, press **Open sign-in page**, and Satrine opens that
+  provider's own page in a new tab. Sign in there as usual and press **I have signed in**: the
+  shortcut is then connected to that provider and opens it from now on. Satrine never sees or
+  stores your password. For Gmail, Outlook.com, Yahoo Mail, iCloud Mail and Proton Mail, Satrine
+  also checks for the provider's sign-in cookie every 2 seconds and marks the shortcut **Signed
+  in** by itself. For banks and other websites **I have signed in** confirms the sign-in.
+  The saved signed-in state is not checked again after the dialog closes; the tile always opens
+  the provider page, which asks for a sign-in when needed.
+- **No more dead or wrong shortcuts:** My Email no longer sits on a fixed Gmail address, and My
+  Bank no longer searches the web for banks. **Family and Friends** opens its dialog.
+- **Edit and customize:** **Settings → Appearance → Home dashboard → Edit shortcuts** (or the new
+  **Edit shortcuts** button on the dashboard) opens the Quick shortcuts editor. Change or remove
+  My Email / My Bank providers, edit, reset or hide the other built-in shortcuts (Shopping,
+  Family and Friends, News, Weather, My Calendar), add up to 20 personal shortcuts with your own
+  name and website address, move them up or down, remove them, and **Restore default shortcuts**.
+  To rename a built-in shortcut, leave the website address empty: it keeps its search or dialog
+  (for example a renamed News shortcut still searches for news). Adding an address opens a
+  website instead. Choices are saved in `settings.json` (`quickLinks`, `quickShortcuts`,
+  `quickHidden`) and checked again on every load.
+- **Bank sign-in pages:** ING opens `mijn.ing.nl/login`, Deutsche Bank opens
+  `meine.deutsche-bank.de` and Société Générale opens its Espace Client sign-in page directly.
+  The other banks open their official website, which carries the sign-in link.
+- **Satrine Features and tests:** `lib/quick-links.js` with 13 unit tests, a 10-step Quick
+  Shortcuts end-to-end test (`npm run test:quick-links`, now also part of `npm test`) and the
+  Satrine Features entry for the Daily Dashboard mention the shortcut setup. The last end-to-end
+  step chooses Gmail, checks that `https://mail.google.com/` opens in a new tab, and checks that
+  the dialog connects by itself when a Gmail sign-in cookie is present. See `docs/TESTING.md`.
+
+## Code review fixes
+
+- **Install update opens the installer again:** the helper that starts the downloaded installer after
+  Satrine closes now waits with `ping` (the old `timeout` command fails without a console) and
+  passes its command to `cmd.exe` unchanged, so spaces in the path no longer break quoting. The
+  Satrine Setup window opens after Satrine exits.
+- **Retry Tor and Free VPN:** Retry Tor from the off state now uses the normal Tor switch, so it
+  pauses torrents, stops the Free VPN and blocks external traffic until Tor is ready. When Tor is
+  already on, Retry Tor stops the Tor manager properly (including a reused Tor process) and waits
+  for the SOCKS port before it starts Tor again. Turning the Free VPN on or retrying it blocks
+  external traffic until it connects. Tabs that were held while a privacy route was connecting now
+  load at once when Satrine switches to Direct, and a navigation error cannot reject the proxy
+  change.
+- **Local address check:** only a real `127.x.x.x` address counts as loopback. A host name such as
+  `127.example.com` no longer skips the privacy route, tracker blocking or Safe Browsing warnings,
+  and never gets password autofill over plain HTTP. `[::1]` addresses open over `http://` like
+  other local addresses.
+- **Password Vault:** CSV import keeps a password that contains a line break. A new login keeps its
+  whole typed form (website, site name, user name, password and category) when a background update
+  redraws the vault dialog. Saved logins can keep an encrypted one-time code (TOTP) key, show and
+  copy the current 6-digit code, and autofill it on the matching normal sign-in page (not in
+  private tabs).
+- **Vault dialog redraws:** an async check (Windows Hello) that finishes while the vault dialog is
+  open can redraw the Edit login form; the remove-one-time-code tick is now kept across that redraw
+  like the typed form fields.
+- **Import and dialog buttons:** **Select all profiles** in Import now includes profiles that have
+  only history, settings or passwords. **Settings** buttons inside Help, Rescue, Reading Comfort,
+  Privacy Checkup and Learn open Settings.
+- **Rescue, Satine and bookmarks:** error codes such as `constructor` no longer break the error
+  explanation, a bad Satine result limit falls back to 24, an out-of-range HTML character code no
+  longer stops a bookmarks import, and Tor restarts after a failed start.
+- **New Tab, Explain it and autofill:** the New Tab dashboard does not redraw when its data did not
+  change, so focus and clicks stay. The Help shortcut sends its action once. The Explain it button
+  stays hidden in all editable fields, and the saved-login chooser can open again after a failure
+  and keeps one Escape key listener.
+- **Build:** `prepack`, `predist` and `prestandalone` regenerate `build/icon.ico` first, and
+  `build/` is no longer ignored, so packaging works from a clean checkout.
+
+## Downloads (files in `dist/`)
+
+| File | What it is |
+| --- | --- |
+| `Install Satrine.exe` | Windows installer (per user, no admin rights needed). Installs Satrine Browser with Desktop and Start Menu shortcuts and an uninstall entry. |
+| `Satrine-Portable-1.0.0-win-x64.zip` (and folder) | Portable build: unzip, run `Satrine Browser.exe`. Data stays in `SatrineData`, downloads in `Downloads` next to the exe. |
+| `Satrine-Standalone-1.0.0-win-x64.exe` | Single-file standalone app. No install; data and downloads stay in folders next to the exe. |
+| `Satrine-Browser-1.0.0.zip` | Clean mock-run zip for testers: only `Install Satrine.exe` and `README.txt` at the top level, with no project files or folders. Rebuild it after a new build with `python scripts/make-clean-zip.py`. |
+
+Brand files: `app/brand/` (PNG logos, horizontal and square logos, SVGs, favicon) and `build/`
+(`icon.ico`, `icon.png`).
+
+## Upgrade and rollback
+
+- Install 1.0.0 over an older Satrine build with `Install Satrine.exe`; your data in
+  `%APPDATA%\Satrine` stays.
+- To roll back, run the earlier `Install Satrine.exe` again. Settings, bookmarks, history and
+  saved passwords are kept.
+- Future updates can be delivered from your own signed feed: see README → Application updates and
+  `scripts/make-update-manifest.cjs`.
+
+## Known limitations
+
+- Satine's own web index is local and small: it holds only pages that the user's crawler fetched
+  on this computer (practically up to about 20,000–50,000 pages). It is not a web-wide index.
+  PDF/Office documents are indexed from metadata only; image, video, shopping, local, jobs and
+  AI-answer search are not built yet. Crawler traffic uses a direct connection (not Tor or the VPN).
+  There is no Search Quality dashboard screen (`evaluate()` is library and test only) and no admin
+  passcode (the dashboard is a main-window modal guarded by IPC sender checks). See
+  `docs/SEARCH_ENGINE.md` for details, limits and infrastructure needs.
+- No update server is hosted for this build, so Settings → Updates reports that no update source
+  is configured until `SATRINE_UPDATE_FEED` points to a signed feed.
+- No automatic rollback; to go back to an earlier version, run that version's `Install Satrine.exe`.
+- Automatic install of updates is for installed copies only (portable and single-file builds are
+  updated by hand).
+- Installation progress is shown by the Satrine Setup window, not inside the browser window.
+- Custom search engine URL templates are not supported (fixed engine list).
+- Account sync is not included.
+- Windows-specific extras that need hardware (Windows Hello, live speech recognition, real
+  Cloudflare WARP connectivity) are left for manual checking; see `docs/TESTING.md`.
+
+## Checksums and test results
+
+See `docs/TESTING.md` for build hashes and the full test report.

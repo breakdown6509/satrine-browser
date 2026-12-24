@@ -1,0 +1,102 @@
+# Satrine Browser — Change log
+
+All versions of Satrine Browser for Windows. The full notes for each version are in
+[docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
+[Releases page](https://github.com/breakdown6509/satrine-browser/releases).
+
+## 1.5.0 — December 23, 2026
+
+- **Back up my Satrine:** Settings → About Satrine (also the Help menu) saves one JSON file with
+  bookmarks (including homepage favorites), history, notes, reminders and settings. Saved
+  passwords are never in this file.
+- **Restore my Satrine:** restores a backup file. Missing bookmarks, favorite flags, history
+  visits, notes and reminders come back, the saved settings are applied, and items added after
+  the backup stay. A bad or foreign file is refused with a plain message.
+- **Password Vault backup:** the unlocked vault gets **Back up vault...** and **Restore vault
+  backup...**. The `.vault` file is locked with a backup password you choose (AES-256-GCM with a
+  scrypt key). A wrong password or a changed file is refused.
+- **Control Center button on the homepage (Advanced Mode):** a Control Center button at the
+  bottom-left of the New Tab homepage opens the Advanced Control Center with all 15 tools. Easy
+  and Standard Mode never show it.
+- **New Tab opens at the top:** the homepage no longer jumps to the bottom while the dashboard
+  cards load; the search box takes keyboard focus.
+- **Leaving Advanced Mode:** an open Advanced panel closes at once and a live MultiView layout
+  stops. Saved layouts and advanced data stay.
+- **Google sign-in page left unmodified:** on `accounts.google.com` and `accounts.youtube.com`
+  the page preload no longer redefines `navigator.userAgent`, and those hosts are left out of ad
+  blocking. Other sites keep the Chrome-style identity and ad blocking.
+- **Yahoo Mail messages display:** ad blocking is left off on Yahoo Mail pages so the message
+  view is not hidden. Other Yahoo sites still get ad blocking.
+- **Tests:** 136 unit tests, 47 end-to-end checks and 22 Advanced Mode end-to-end steps.
+
+## 1.4.0 — December 23, 2026
+
+- **Side By Side:** right-click a page and choose **Side By Side** to show two tabs next to each
+  other in equal halves of the page area. Use **Put “<tab title>” on the Right** or **Open a New
+  Tab on the Right**, and **Stop Side by Side** to return to one page. Both pages keep playing
+  audio and video.
+- **Escape leaves full screen:** `Esc` returns a full-screen window to its standard size and
+  restores its earlier bounds.
+- **Tests:** unit tests now 132; 46 end-to-end checks.
+
+## 1.3.0 — December 23, 2026
+
+- **Free ad blocker (on by default):** powered by the open-source Ghostery adblocker engine with
+  15 free public filter lists (EasyList, EasyPrivacy and 13 uBlock Origin lists). It cancels ad,
+  analytics and tracking requests, hides ad spaces on pages and runs safe page scriptlets. On by
+  default in Settings → Privacy & Security → **Block ads on websites**, with an ads blocked
+  count. Lists are bundled for offline use and refresh automatically.
+
+## 1.2.0 — December 23, 2026
+
+- **Restore to default:** Settings → Appearance → **Restore to default** puts the theme and every
+  other Satrine setting back to its default value after a confirmation step. Bookmarks, history,
+  saved passwords, open tabs, downloads and other personal data stay.
+- **Original Satrine artwork on the default theme:** the Satrine logo shows its original purple,
+  blue and orange colors on the default Satrine Dark theme with no custom accent color.
+- **Tests:** 124 unit tests; 43 end-to-end checks.
+
+## 1.1.0 — December 22, 2026
+
+- **Update prompt (Update Satrine):** Satrine checks a public signed update feed at start and
+  every 6 hours. When a newer version is ready, a bar shows the signed release notes with
+  **Update Satrine** and **Later**. The installer is checked against the signed SHA-256
+  fingerprint before it runs.
+- **Password Vault one-time codes (TOTP):** saved logins can keep a one-time code key. The vault
+  shows the current 6-digit code with a countdown and **Copy code**, and autofill fills the code
+  on the matching sign-in page.
+- **Welcome page “Bring your data” step:** imports bookmarks and history from other browsers on
+  this computer. Saved passwords import only after you tick the consent box.
+- **Password check in the vault form:** weak, reused and known-breach passwords are reported with
+  plain warnings. Warnings never block saving.
+- **Accessibility:** axe-core checks run inside the real app, and screen-reader fixes for
+  dialogs, switches, tabs and toolbars.
+- **Satine search engine:** own crawler, own full-text index with BM25 ranking, typo correction,
+  suggestions, search operators, filters, result views, SafeSearch and a private Satine index
+  dashboard. Data stays on this computer.
+- **New identity:** Satrine logo, app icon, installer icon and Deep Navy / Satrine Blue colors.
+  14 themes.
+- **Remember Me across app starts:** trusted websites stay signed in when Remember Me is off.
+- **Tests:** 42 end-to-end checks at release; 5 Welcome checks; new Remember Me test.
+
+## 1.0.0 — December 22, 2026
+
+- First release under the Satrine name (the former Saturnex browser, renamed and rebuilt with the
+  Satrine logo).
+- Windows desktop browser built with Electron: tab strip with pinned tabs and tab groups, private
+  tabs, address bar with built-in **Satine** search, free built-in **Tor** shield, free built-in
+  **Cloudflare WARP VPN**, tracker blocking, HTTPS-Only mode, anti-fingerprinting, **Satrine AI**
+  side panel (free, no API key), bookmark manager, built-in **Password Vault** with Windows Hello
+  one-tap unlock and a Forgotten Password Assistant, **Satrine Safe Browsing**, **Satrine
+  Rescue**, **Family Assist**, **AI Simple Help**, built-in torrent downloader, bookmark and
+  history import from other browsers, built-in PDF viewer, extension loading,
+  portable and single-file standalone builds, and Easy, Standard and Advanced Modes.
+
+## Downloads
+
+| File | What it is |
+| --- | --- |
+| `Install-Satrine-1.5.0.exe` | Windows installer for the current user (no admin rights needed) |
+| `Satrine-Portable-1.5.0-win-x64.zip` | Portable build: unzip, run `Satrine Browser.exe` |
+| `Satrine-Standalone-1.5.0-win-x64.exe` | Single-file standalone app, no install |
+| `Satrine-Browser-1.5.0.zip` | Clean zip with `Install Satrine.exe` and `README.txt` |

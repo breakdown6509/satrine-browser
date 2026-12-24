@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+  <title>SATRINE Media Studio</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #11161f; color: #e8eef8; font: 13px/1.35 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+    #wrap { display: flex; flex-direction: column; height: 100%; padding: 8px 10px 10px; gap: 6px; }
+    #head { display: flex; align-items: center; gap: 8px; -webkit-app-region: drag; user-select: none; min-height: 22px; }
+    #head .dot { width: 8px; height: 8px; border-radius: 50%; background: #7c8aa0; flex: none; }
+    #head.live .dot { background: #3ddc97; box-shadow: 0 0 8px #3ddc97; }
+    #title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 12px; }
+    #close { -webkit-app-region: no-drag; background: transparent; border: 0; color: #9fb0c8; font-size: 16px; cursor: pointer; padding: 0 4px; line-height: 1; }
+    #close:hover { color: #fff; }
+    #site { font-size: 11px; color: #8fa1ba; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    button.ctl, select.ctl { background: #1c2635; color: #e8eef8; border: 1px solid #2c3a4f; border-radius: 7px; padding: 4px 8px; font: inherit; font-size: 12px; cursor: pointer; min-width: 30px; }
+    button.ctl:hover, select.ctl:hover { background: #26344a; }
+    button.ctl:disabled { opacity: 0.45; cursor: default; }
+    #play { min-width: 42px; font-weight: 700; }
+    #vol { width: 74px; accent-color: #5aa9ff; }
+    #time { font-variant-numeric: tabular-nums; color: #a9bad2; font-size: 11px; margin-left: auto; white-space: nowrap; }
+    #empty { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; color: #8fa1ba; font-size: 12px; padding: 4px 12px; }
+    #note { font-size: 11px; color: #ffcc80; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #note:empty { display: none; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div id="head">
+      <span class="dot"></span>
+      <span id="title">SATRINE Media Studio</span>
+      <button id="close" type="button" title="Close the floating window" aria-label="Close floating window">×</button>
+    </div>
+    <div id="empty">Nothing is playing yet. Start a video or audio file in a tab, then use this floating remote to control it.</div>
+    <div id="player" class="hidden" style="display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;">
+      <div id="site"></div>
+      <div id="bar">
+        <button class="ctl" id="back" type="button" title="Back 15 seconds" aria-label="Back 15 seconds">−15</button>
+        <button class="ctl" id="play" type="button" title="Play or pause" aria-label="Play or pause">▶</button>
+        <button class="ctl" id="fwd" type="button" title="Forward 15 seconds" aria-label="Forward 15 seconds">+15</button>
+        <select class="ctl" id="speed" title="Playback speed" aria-label="Playback speed">
+          <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option>
+          <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option><option value="2.5">2.5×</option><option value="3">3×</option>
+        </select>
+        <button class="ctl" id="mute" type="button" title="Mute or unmute" aria-label="Mute or unmute">🔊</button>
+        <input id="vol" type="range" min="0" max="1" step="0.05" value="1" title="Volume" aria-label="Volume">
+      </div>
+      <div id="bar2" style="display:flex;align-items:center;gap:6px;">
+        <button class="ctl" id="pip" type="button" title="Picture-in-Picture on the original page">Picture-in-Picture</button>
+        <button class="ctl" id="return" type="button" title="Go to the tab that plays this media">Go to tab</button>
+        <span id="time"></span>
+      </div>
+    </div>
+    <div id="note" role="status"></div>
+  </div>
+  <script src="media-float.js"></script>
+</body>
+</html>

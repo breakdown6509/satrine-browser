@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Torrents — Satrine</title>
+  <link rel="icon" type="image/png" href="brand/satrine-mark.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg0: #111820;
+      --bg1: #131c24;
+      --bg2: #17212a;
+      --bg3: #1d2834;
+      --panel: rgba(27, 39, 51, .92);
+      --line: #2b3846;
+      --line2: #394959;
+      --text: #f4f7fa;
+      --muted: #aab8c5;
+      --dim: #717f8c;
+      --amber: #55b6ee;
+      --amber2: #8fd0f5;
+      --amber-ink: #0b1b2b;
+      --accent-rgb: 85, 182, 238;
+      --green: #3ddc97;
+      --red: #ff7373;
+      --blue: #66aaff;
+      --purple: #93a0ff;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { min-height: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text);
+      background:
+        radial-gradient(1100px 480px at 88% -10%, rgba(var(--accent-rgb), .12), transparent 62%),
+        radial-gradient(900px 520px at -5% 20%, rgba(102, 170, 255, .10), transparent 60%),
+        var(--bg0);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .48; }
+    a { color: var(--blue); }
+    ::selection { background: rgba(var(--accent-rgb), .35); }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #323f4d; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background: #435364; }
+
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 26px 26px 34px; }
+
+    header.top {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .planet { width: 100px; height: auto; flex: none; display: block; filter: url(#satrine-logo-tint) drop-shadow(0 6px 14px rgba(2, 6, 16, .45)); }
+    html.high-contrast .planet { filter: url(#satrine-logo-tint) drop-shadow(0 0 2px rgba(255, 255, 255, .6)); }
+    /* Default Satrine Dark theme with no custom accent: the original purple, blue and orange artwork shows (no tint filter). */
+    html.logo-original .planet { filter: drop-shadow(0 6px 14px rgba(2, 6, 16, .45)); }
+    .brand h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.2px; }
+    .brand .sub { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+      padding: 18px 20px; margin-bottom: 16px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, .28);
+    }
+    .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .panel-head h2 { margin: 0; font-size: 15.5px; font-weight: 650; letter-spacing: .1px; }
+    .hint { color: var(--dim); font-size: 12px; }
+    .subhead { margin: 20px 0 10px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .9px; color: var(--muted); font-weight: 600; }
+
+    .banner {
+      display: flex; flex-direction: column; gap: 3px;
+      border-radius: 14px; padding: 13px 16px; margin-bottom: 16px;
+      border: 1px solid transparent; font-size: 13px;
+    }
+    .banner strong { font-size: 13.5px; }
+    .banner span { color: #dce3e8; opacity: .92; }
+    .banner.blocked { background: rgba(255, 115, 115, .10); border-color: rgba(255, 115, 115, .42); }
+    .banner.blocked strong { color: #ffb1b1; }
+    .banner.blocked strong::before { content: "Shield on · "; color: var(--amber2); }
+    .banner.open { background: rgba(var(--accent-rgb), .09); border-color: rgba(var(--accent-rgb), .42); }
+    .banner.open strong { color: var(--amber2); }
+    .banner.open strong::before { content: "Direct connection · "; color: #ffb1b1; }
+
+    form#torrent-add-form { display: flex; flex-wrap: wrap; gap: 9px; }
+    #torrent-input {
+      flex: 1 1 340px; min-width: 220px; height: 40px; padding: 0 13px;
+      border-radius: 10px; border: 1px solid var(--line2); background: #121a22;
+      outline: none; font-size: 13px; color: var(--text); user-select: text;
+    }
+    #torrent-input::placeholder { color: #677682; }
+    #torrent-input:focus { border-color: rgba(var(--accent-rgb), .7); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .14); }
+    #torrent-input:disabled { background: #151d26; color: var(--dim); }
+
+    .primary-btn, .ghost-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 40px; padding: 0 15px; border-radius: 10px; font-weight: 600; font-size: 13px;
+      border: 1px solid transparent; white-space: nowrap; transition: background .15s ease, border-color .15s ease, transform .08s ease;
+    }
+    .primary-btn { background: linear-gradient(180deg, var(--accent-soft, #8fd0f5), var(--accent-strong, #3aa0e0)); color: var(--amber-ink); }
+    .primary-btn:hover:not(:disabled) { filter: brightness(1.06); }
+    .primary-btn:active:not(:disabled), .ghost-btn:active:not(:disabled) { transform: translateY(1px); }
+    .ghost-btn { background: rgba(18, 29, 52, .85); border-color: var(--line2); color: #e1e7ec; }
+    .ghost-btn:hover:not(:disabled) { background: #243342; border-color: #465767; }
+    .ghost-btn.danger { color: #ffb3b3; border-color: rgba(255, 115, 115, .3); }
+    .ghost-btn.danger:hover:not(:disabled) { background: rgba(255, 115, 115, .12); border-color: rgba(255, 115, 115, .55); }
+    .primary-btn.small, .ghost-btn.small { height: 31px; padding: 0 11px; border-radius: 8px; font-size: 12.3px; }
+    .top-actions .ghost-btn { height: 34px; font-size: 12.5px; border-radius: 9px; }
+
+    .message { min-height: 19px; margin-top: 9px; font-size: 12.5px; color: var(--muted); }
+    .message.error { color: #ff9c9c; }
+    .message.success { color: #7be8b8; }
+    .message.info { color: var(--muted); }
+    .folder-line { margin-top: 4px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+    .folder-line code { color: #c3cfd8; background: rgba(8, 14, 28, .8); border: 1px solid #24313d; border-radius: 6px; padding: 2px 6px; user-select: text; }
+    .folder-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+    .folder-row .folder-line { margin-top: 0; flex: 1 1 260px; }
+    .add-target-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+    .add-target-row .folder-line { margin-top: 0; flex: 1 1 260px; }
+
+    .torrent-list { display: flex; flex-direction: column; gap: 10px; }
+    .empty {
+      border: 1px dashed var(--line2); border-radius: 12px; padding: 22px 18px;
+      text-align: center; color: var(--muted); background: rgba(7, 13, 26, .45);
+    }
+    .empty strong { display: block; color: #d9e0e6; margin-bottom: 3px; font-weight: 600; }
+    .torrent-item {
+      border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px;
+      background: linear-gradient(180deg, rgba(16, 27, 49, .86), rgba(10, 18, 34, .86));
+    }
+    .item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .item-name { font-weight: 600; font-size: 14px; word-break: break-word; }
+    .badge {
+      flex: none; display: inline-flex; align-items: center; gap: 5px;
+      border-radius: 999px; padding: 3px 9px; font-size: 11.3px; font-weight: 650; letter-spacing: .2px;
+      border: 1px solid var(--line2); color: var(--muted); background: rgba(8, 14, 28, .7);
+    }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .badge.metadata { color: var(--blue); border-color: rgba(102, 170, 255, .35); }
+    .badge.downloading { color: var(--amber2); border-color: rgba(var(--accent-rgb), .4); }
+    .badge.paused { color: var(--purple); border-color: rgba(147, 160, 255, .35); }
+    .badge.completed { color: var(--green); border-color: rgba(61, 220, 151, .38); }
+    .badge.error { color: #ff9c9c; border-color: rgba(255, 115, 115, .42); }
+
+    .bar { height: 7px; border-radius: 99px; background: #17202a; border: 1px solid #253443; overflow: hidden; margin: 10px 0 8px; }
+    .bar > span { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--amber), var(--amber2)); transition: width .35s ease; }
+    .torrent-item.completed .bar > span { background: linear-gradient(90deg, #2fbf82, #67efb5); }
+    .torrent-item.paused .bar > span { background: linear-gradient(90deg, #7786e8, #a6b0ff); }
+    .torrent-item.error .bar > span { background: #c85b5b; }
+
+    .item-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12.3px; }
+    .item-meta .pct { color: #e7ebef; font-weight: 650; }
+    .item-error { margin-top: 7px; font-size: 12.3px; color: #ffabab; }
+    .item-path { margin-top: 7px; font-size: 11.8px; color: var(--dim); overflow-wrap: anywhere; user-select: text; }
+    .item-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+
+    .legal-note { margin: 0 0 4px; color: #ccd6de; font-size: 12.8px; max-width: 860px; }
+    .featured-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .featured-card {
+      display: flex; flex-direction: column; gap: 5px;
+      border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px;
+      background: rgba(10, 18, 34, .72);
+    }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+    .tag {
+      font-size: 10.6px; letter-spacing: .5px; text-transform: uppercase; font-weight: 650;
+      padding: 2px 7px; border-radius: 6px; color: var(--amber2);
+      background: rgba(var(--accent-rgb), .11); border: 1px solid rgba(var(--accent-rgb), .28);
+    }
+    .tag.source { color: #a9c6f7; background: rgba(102, 170, 255, .10); border-color: rgba(102, 170, 255, .26); }
+    .featured-card h3 { margin: 0; font-size: 13.6px; font-weight: 650; line-height: 1.35; }
+    .featured-card p { margin: 0; color: var(--muted); font-size: 12.4px; }
+    .featured-card p.license { color: #c3cfd8; font-size: 11.8px; }
+    .card-actions { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 9px; }
+    .link { font-size: 12.3px; color: #9fc0ee; text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+
+    .sources-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .source-card {
+      display: flex; flex-direction: column; gap: 3px; text-decoration: none;
+      border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px;
+      background: rgba(10, 18, 34, .62); transition: border-color .15s ease, background .15s ease;
+    }
+    .source-card:hover { border-color: #475a6a; background: rgba(17, 29, 53, .85); }
+    .source-name { font-weight: 650; color: #e3ebfb; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+    .source-name .arrow { color: var(--dim); }
+    .source-desc { color: var(--muted); font-size: 12px; }
+
+    footer.foot { max-width: 1060px; margin: 0 auto; padding: 0 26px 30px; color: var(--dim); font-size: 11.8px; }
+    @media (max-width: 640px) {
+      .wrap { padding: 18px 14px 26px; }
+      .panel { padding: 14px; border-radius: 13px; }
+      footer.foot { padding: 0 14px 22px; }
+      .top-actions { width: 100%; }
+    }
+      /* ---------- Satrine Light (html.theme-light) ---------- */
+    html.theme-light { color-scheme: light; --bg0: #F8FAFC; --bg1: #F1F6FA; --bg2: #E9EFF4; --bg3: #FFFFFF; --panel: #FFFFFF; --line: #D5DFE8; --line2: #C3D2DE; --text: #102A43; --muted: #526579; --dim: #6B7D8F; --green: #157A52; --red: #B42323; --blue: #318BCB; --purple: #526579; }
+    html.theme-light body { background: #F8FAFC; color: #102A43; }
+    html.theme-light ::-webkit-scrollbar-thumb { background: #C3D2DE; }
+    html.theme-light .panel { box-shadow: 0 10px 26px rgba(16, 42, 67, .08); }
+    html.theme-light .planet { filter: url(#satrine-logo-tint) drop-shadow(0 5px 12px rgba(16, 42, 67, .20)); }
+    html.theme-light .banner span { color: #33475B; opacity: 1; }
+    html.theme-light .banner.blocked { background: #FDF1F1; border-color: #EDB9B9; }
+    html.theme-light .banner.blocked strong { color: #A32121; }
+    html.theme-light .banner.open { background: #EEF6FB; border-color: #B7D8EE; }
+    html.theme-light .banner.open strong { color: #1C6EA4; }
+    html.theme-light #torrent-input { background: #FFFFFF; color: #102A43; }
+    html.theme-light #torrent-input::placeholder { color: #6B7D8F; }
+    html.theme-light #torrent-input:disabled { background: #E9EFF4; color: #6B7D8F; }
+    html.theme-light .ghost-btn { background: #FFFFFF; border-color: #C3D2DE; color: #102A43; }
+    html.theme-light .ghost-btn:hover:not(:disabled) { background: #E9EFF4; border-color: #9DB6D6; }
+    html.theme-light .ghost-btn.danger { color: #A32121; border-color: #EDB9B9; }
+    html.theme-light .ghost-btn.danger:hover:not(:disabled) { background: #FDF1F1; border-color: #EDB9B9; }
+    html.theme-light .folder-line code { color: #33475B; background: #EEF3F7; border-color: #D5DFE8; }
+    html.theme-light .empty { background: #F8FAFC; }
+    html.theme-light .empty strong { color: #102A43; }
+    html.theme-light .torrent-item { background: #F8FAFC; }
+    html.theme-light .badge { background: #EEF3F7; }
+    html.theme-light .badge.metadata, html.theme-light .badge.downloading { color: #1C6EA4; }
+    html.theme-light .badge.paused { color: #526579; }
+    html.theme-light .badge.error, html.theme-light .message.error { color: #A32121; }
+    html.theme-light .message.success { color: #157A52; }
+    html.theme-light .bar { background: #E3EAF0; border-color: #D5DFE8; }
+  </style>
+</head>
+<body>
+  <!-- Torrents emblem tint: the Satrine mark takes the colors of the active theme or custom accent.
+       The browser updates these table values when the theme or accent changes; the values below are
+       the Satrine Dark defaults.
+       -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute; width: 0; height: 0; overflow: hidden">
+    <defs>
+      <filter id="satrine-logo-tint" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0"/>
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.0549 0.0549 0.0549 0.0897 0.1864 0.2831 0.3891 0.5053 0.6059 0.6733 0.7388 0.8014 1.0000"/>
+          <feFuncG type="table" tableValues="0.3569 0.3569 0.3569 0.4015 0.5254 0.6493 0.7381 0.7890 0.8327 0.8613 0.8893 0.9166 1.0000"/>
+          <feFuncB type="table" tableValues="0.5333 0.5333 0.5333 0.5833 0.7222 0.8611 0.9403 0.9548 0.9667 0.9728 0.9786 0.9841 1.0000"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img class="planet" src="brand/satrine-mark.png" alt="" aria-hidden="true" draggable="false">
+        <div>
+          <h1>Torrents</h1>
+          <p class="sub">Built-in BitTorrent downloader for Satrine</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="ghost-btn" type="button" data-action="change-default-folder">Change save folder</button>
+        <button id="open-folder-button" class="ghost-btn" type="button" data-action="open-folder">Open Torrents folder</button>
+      </div>
+    </header>
+
+    <section id="tor-banner" class="banner blocked" role="status" aria-live="polite"></section>
+
+    <section class="panel" aria-labelledby="add-heading">
+      <div class="panel-head">
+        <h2 id="add-heading">Add a torrent</h2>
+        <span class="hint">Any magnet link, .torrent link from any website, or a .torrent file</span>
+      </div>
+      <form id="torrent-add-form" novalidate>
+        <input id="torrent-input" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+               placeholder="magnet:?xt=urn:btih:... or https://.../file.torrent" aria-label="Magnet link or .torrent web address">
+        <button id="torrent-add-button" class="primary-btn" type="submit">Add torrent</button>
+        <button id="torrent-file-button" class="ghost-btn" type="button">Open .torrent file</button>
+        <input id="torrent-file-input" type="file" accept=".torrent,application/x-bittorrent" hidden>
+      </form>
+      <div class="add-target-row">
+        <div class="folder-line">Save this torrent to: <code id="add-save-dir">Default folder</code></div>
+        <button id="choose-add-folder-button" class="ghost-btn small" type="button" data-action="choose-add-folder">Choose folder…</button>
+        <button id="reset-add-folder-button" class="ghost-btn small" type="button" data-action="reset-add-folder" hidden>Use default folder</button>
+      </div>
+      <div id="add-message" class="message" role="status" aria-live="polite"></div>
+      <div class="folder-row">
+        <div class="folder-line">Save folder: <code id="download-dir">Loading…</code></div>
+        <button id="change-default-folder-button" class="ghost-btn small" type="button" data-action="change-default-folder">Change</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="downloads-heading">
+      <div class="panel-head">
+        <h2 id="downloads-heading">Downloads</h2>
+        <span id="torrent-count" class="hint">0 torrents</span>
+      </div>
+      <div id="torrent-list" class="torrent-list"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="legal-heading">
+      <div class="panel-head">
+        <h2 id="legal-heading">Legal torrent sources</h2>
+        <span id="checked-date" class="hint">Checked 2026-12-20</span>
+      </div>
+      <p class="legal-note">
+        Legal sources only. Piracy sites such as The Pirate Bay and 1337x are not included.
+        Featured torrent links were checked on 2026-12-20. Seeder availability can change, so a torrent can be slow
+        or stall when no peers are online. You can add your own magnet link or a .torrent link from any website above.
+        Only download content you have the right to download.
+      </p>
+      <h3 class="subhead">Featured torrents</h3>
+      <div id="featured-list" class="featured-list"></div>
+      <h3 class="subhead">More legal torrent libraries</h3>
+      <div id="sources-list" class="sources-list"></div>
+    </section>
+  </div>
+  <footer class="foot">
+    Satrine Torrents uses WebTorrent in the browser process. Torrents work only while the Tor shield is off because
+    BitTorrent peer traffic is not routed through Tor or the Free VPN in this build. Seeding stops when a download completes.
+  </footer>
+  <script src="torrents.js"></script>
+</body>
+</html>

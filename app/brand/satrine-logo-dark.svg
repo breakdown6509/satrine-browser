@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" role="img" aria-label="Satrine Browser logo">
+  <g transform="translate(14 4) scale(0.62)">
+  <defs>
+    <radialGradient id="sp-planet" cx="38%" cy="30%" r="78%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="28%" stop-color="#C9E7FA"/>
+      <stop offset="58%" stop-color="#6BB8E8"/>
+      <stop offset="84%" stop-color="#318BCB"/>
+      <stop offset="100%" stop-color="#102A43"/>
+    </radialGradient>
+    <linearGradient id="sp-ring-back" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#102A43"/>
+      <stop offset="30%" stop-color="#318BCB"/>
+      <stop offset="55%" stop-color="#6BB8E8"/>
+      <stop offset="80%" stop-color="#318BCB"/>
+      <stop offset="100%" stop-color="#102A43"/>
+    </linearGradient>
+    <linearGradient id="sp-ring-front" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="26%" stop-color="#6BB8E8"/>
+      <stop offset="62%" stop-color="#318BCB"/>
+      <stop offset="86%" stop-color="#6BB8E8"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <radialGradient id="sp-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#55B6EE" stop-opacity=".42"/>
+      <stop offset="100%" stop-color="#55B6EE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="252" r="236" fill="url(#sp-glow)"/>
+  <!-- back half of the main ring, behind the planet -->
+  <g transform="rotate(-24 256 252)">
+    <ellipse cx="256" cy="252" rx="228" ry="64" fill="none" stroke="url(#sp-ring-back)" stroke-width="24"/>
+    <ellipse cx="256" cy="252" rx="188" ry="48" fill="none" stroke="#6BB8E8" stroke-opacity=".55" stroke-width="6"/>
+  </g>
+  <!-- planet -->
+  <circle cx="256" cy="252" r="126" fill="url(#sp-planet)"/>
+  <ellipse cx="214" cy="202" rx="66" ry="40" fill="#F8FAFC" fill-opacity=".42" transform="rotate(-28 214 202)"/>
+  <ellipse cx="206" cy="196" rx="34" ry="19" fill="#F8FAFC" fill-opacity=".55" transform="rotate(-28 206 196)"/>
+  <!-- front half of the main ring, across the planet -->
+  <g transform="rotate(-24 256 252)">
+    <ellipse cx="256" cy="252" rx="228" ry="64" fill="none" stroke="url(#sp-ring-front)" stroke-width="24" pathLength="100" stroke-dasharray="50 50" stroke-dashoffset="-50" stroke-linecap="round"/>
+    <ellipse cx="256" cy="252" rx="228" ry="64" fill="none" stroke="#F8FAFC" stroke-opacity=".8" stroke-width="5" pathLength="100" stroke-dasharray="18 82" stroke-dashoffset="-64" stroke-linecap="round"/>
+  </g>
+</g>
+  <text x="352" y="182" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="122" font-weight="800" letter-spacing="9" fill="#F4F7FA">SATRINE</text>
+  <text x="358" y="252" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="40" font-weight="600" letter-spacing="17" fill="#AAB8C5">BROWSER</text>
+</svg>

@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to Satrine</title>
+  <link rel="icon" type="image/png" href="brand/satrine-mark.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg0: #111820;
+      --bg1: #16212c;
+      --bg2: #1B2733;
+      --panel: rgba(13, 22, 41, .86);
+      --panel2: rgba(17, 28, 51, .72);
+      --line: #2c3a49;
+      --line2: #3a4a5b;
+      --text: #f4f7fa;
+      --muted: #aab8c5;
+      --dim: #7d8fa0;
+      --amber: #55b6ee;
+      --amber2: #8fd0f5;
+      --amber-ink: #0b1b2b;
+      --accent-rgb: 85, 182, 238;
+      --accent-soft: #8fd0f5;
+      --accent-strong: #3aa0e0;
+      --green: #3ddc97;
+      --red: #ff8585;
+      --blue: #66aaff;
+      --purple: #93a0ff;
+      --card: var(--panel);
+      --card-hover: rgba(22, 40, 60, .92);
+      --ghost-bg: rgba(18, 29, 52, .82);
+      --ghost-hover: #243342;
+      --chip-bg: rgba(16, 27, 49, .72);
+      --toc-bg: rgba(13, 22, 41, .72);
+      --tag-bg: rgba(7, 13, 26, .55);
+      --head-bg: #1b2632;
+      --head-text: #d4dce3;
+      --sat-head-bg: #24303c;
+      --kbd-bg: #162029;
+      --kbd-text: #e7d2ab;
+      --limit-bg: rgba(13, 22, 41, .68);
+      --closing-bg: var(--closing-bg);
+      --row-line: rgba(38, 55, 86, .72);
+      --card-shadow: 0 12px 30px rgba(0, 0, 0, .2);
+      --table-shadow: 0 12px 34px rgba(0, 0, 0, .24);
+      --strong-text: #d9e5f9;
+      --ok-text: #7fbba6;
+      --part-text: #b5a48a;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      background:
+        radial-gradient(1100px 620px at 50% -10%, rgba(var(--accent-rgb), .16), transparent 64%),
+        radial-gradient(900px 560px at 98% 12%, rgba(107, 184, 232, .10), transparent 62%),
+        radial-gradient(840px 600px at -4% 42%, rgba(49, 139, 203, .10), transparent 62%),
+        linear-gradient(180deg, var(--bg0), #10171e 58%, #0c131b);
+      -webkit-font-smoothing: antialiased;
+    }
+    .stars {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .6;
+      background-image:
+        radial-gradient(1.4px 1.4px at 18% 22%, #fff, transparent),
+        radial-gradient(1.2px 1.2px at 72% 12%, #d9e6ff, transparent),
+        radial-gradient(1.6px 1.6px at 88% 64%, #fff, transparent),
+        radial-gradient(1.2px 1.2px at 34% 78%, #d6ebfa, transparent),
+        radial-gradient(1.4px 1.4px at 8% 56%, #d9e6ff, transparent),
+        radial-gradient(1.3px 1.3px at 56% 38%, #fff, transparent),
+        radial-gradient(1.2px 1.2px at 44% 8%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 92% 32%, #d6ebfa, transparent);
+      background-size: 420px 360px;
+    }
+    a { color: #8fc0ff; }
+    button { font-family: inherit; font-size: inherit; }
+    button:disabled { cursor: default; }
+    ::selection { background: rgba(var(--accent-rgb), .35); }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #323f4d; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background: #435364; }
+    :focus-visible { outline: 2px solid var(--amber2); outline-offset: 2px; border-radius: 6px; }
+
+    .wrap { position: relative; z-index: 1; width: min(1120px, 100%); margin: 0 auto; padding: 30px 24px 44px; }
+
+    .static-note {
+      display: flex; gap: 11px; align-items: flex-start;
+      padding: 12px 15px; margin-bottom: 18px; border-radius: 12px;
+      background: rgba(var(--accent-rgb), .09); border: 1px solid rgba(var(--accent-rgb), .32);
+      color: #ecdcbd; font-size: 12.5px;
+    }
+    .static-note strong { color: var(--amber2); }
+
+    .hero { text-align: center; padding: 14px 10px 24px; }
+    .logo { width: 204px; height: auto; margin: 0 auto 14px; display: block; filter: url(#satrine-logo-tint) drop-shadow(0 10px 22px rgba(2, 6, 16, .5)); }
+    html.high-contrast .logo { filter: url(#satrine-logo-tint) drop-shadow(0 0 2px rgba(255, 255, 255, .6)); }
+    /* Default Satrine Dark theme with no custom accent: the original purple, blue and orange artwork shows (no tint filter). */
+    html.logo-original .logo { filter: drop-shadow(0 10px 22px rgba(2, 6, 16, .5)); }
+    .eyebrow {
+      display: inline-block; color: var(--amber2); font-size: 11.5px; font-weight: 700;
+      letter-spacing: 1.6px; text-transform: uppercase; margin: 0 0 6px;
+    }
+    h1 {
+      margin: 0 0 10px; font-size: clamp(36px, 6vw, 56px); line-height: 1.06; letter-spacing: .2px; font-weight: 750;
+      background: linear-gradient(120deg, #fff 18%, var(--amber2) 58%, var(--amber) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .tagline { margin: 0 auto 8px; color: var(--amber2); font-size: 18px; font-weight: 650; letter-spacing: .2px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin: 22px 0 18px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-height: 42px; padding: 0 19px; border-radius: 11px; border: 1px solid transparent;
+      font-weight: 650; font-size: 13.5px; cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .08s ease, filter .15s ease;
+    }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn.primary {
+      color: var(--amber-ink);
+      background: linear-gradient(180deg, var(--accent-soft, #8fd0f5), var(--accent-strong, #3aa0e0));
+      box-shadow: 0 10px 28px rgba(var(--accent-rgb), .22);
+    }
+    .btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
+    .btn.ghost { color: var(--text); background: var(--ghost-bg); border-color: var(--line2); }
+    .btn.ghost:hover:not(:disabled) { background: var(--ghost-hover); border-color: var(--line2); }
+    .btn:disabled { opacity: .5; }
+    .hero-facts {
+      display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: center; margin: 0; padding: 0; list-style: none;
+    }
+    .hero-facts li {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+      background: var(--chip-bg); border: 1px solid var(--line); color: var(--text); font-size: 12px;
+    }
+    .hero-facts li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px rgba(var(--accent-rgb), .65); }
+
+    /* ---------- Bring your data (first-run import step) ---------- */
+    .bring { margin-bottom: 34px; }
+    .bring-card {
+      max-width: 880px; margin: 0 auto; padding: 20px 22px; border-radius: 16px;
+      border: 1px solid rgba(var(--accent-rgb), .34);
+      background: radial-gradient(620px 260px at 50% 0%, rgba(var(--accent-rgb), .10), transparent 72%), var(--panel);
+      box-shadow: var(--card-shadow);
+    }
+    .bring-status { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .bring-list { display: grid; gap: 8px; margin: 0 0 14px; }
+    .bring-source {
+      display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 11px;
+      border: 1px solid var(--line); background: var(--ghost-bg); cursor: pointer;
+    }
+    .bring-source:hover { border-color: rgba(var(--accent-rgb), .5); }
+    .bring-source input[type="checkbox"], .bring-consent input[type="checkbox"] { width: 16px; height: 16px; flex: none; accent-color: var(--amber); cursor: pointer; }
+    .bring-src-icon {
+      width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 9px;
+      font-size: 12px; font-weight: 800; color: var(--amber2);
+      background: rgba(var(--accent-rgb), .11); border: 1px solid rgba(var(--accent-rgb), .24);
+    }
+    .bring-src-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .bring-src-name { color: var(--text); font-size: 13.5px; font-weight: 650; }
+    .bring-src-sub { color: var(--dim); font-size: 11.8px; line-height: 1.45; }
+    .bring-src-count { color: var(--muted); font-size: 12px; text-align: right; }
+    .bring-src-count.err { color: var(--red); }
+    .bring-consent {
+      display: flex; gap: 11px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--line2); background: rgba(var(--accent-rgb), .06); cursor: pointer;
+    }
+    .bring-consent span { color: var(--muted); font-size: 12.8px; line-height: 1.58; }
+    .bring-consent strong { color: var(--text); font-weight: 650; }
+    .bring-consent input[type="checkbox"] { margin-top: 2px; }
+    .bring-consent:has(input:checked) { border-color: rgba(var(--accent-rgb), .6); background: rgba(var(--accent-rgb), .11); }
+    .bring-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .bring-result { margin: 12px 0 0; padding: 10px 13px; border-radius: 11px; font-size: 12.8px; line-height: 1.55; }
+    .bring-result.ok { color: var(--text); background: rgba(61, 220, 151, .1); border: 1px solid rgba(61, 220, 151, .32); }
+    .bring-result.error { color: var(--red); background: rgba(255, 133, 133, .08); border: 1px solid rgba(255, 133, 133, .32); }
+    .bring-note { margin: 12px 0 0; color: var(--dim); font-size: 11.8px; line-height: 1.55; }
+
+    .toc {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 30px;
+    }
+    .toc a {
+      padding: 7px 13px; border-radius: 999px; text-decoration: none; color: var(--text); font-size: 12.5px;
+      background: var(--toc-bg); border: 1px solid var(--line);
+    }
+    .toc a:hover { color: var(--amber2); border-color: rgba(var(--accent-rgb), .55); }
+
+    section { scroll-margin-top: 18px; margin-bottom: 42px; }
+    .section-head { max-width: 820px; margin: 0 auto 20px; text-align: center; }
+    .section-head h2 { margin: 0 0 8px; font-size: clamp(25px, 3.4vw, 34px); line-height: 1.15; letter-spacing: -.2px; font-weight: 720; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 13.8px; line-height: 1.6; }
+
+    /* ---------- Feature cards ---------- */
+    .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+    .feature-card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 15px; padding: 17px 17px 16px;
+      box-shadow: var(--card-shadow); transition: border-color .15s ease, transform .12s ease, background .15s ease;
+    }
+    .feature-card:hover { border-color: rgba(var(--accent-rgb), .42); background: var(--card-hover); transform: translateY(-1px); }
+    .feature-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .f-icon {
+      width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 11px;
+      font-size: 13px; font-weight: 800; color: var(--amber2);
+      background: rgba(var(--accent-rgb), .11); border: 1px solid rgba(var(--accent-rgb), .24);
+    }
+    .f-icon.wide { font-size: 9.5px; letter-spacing: .3px; }
+    .f-tag {
+      font-size: 10px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase; color: var(--dim);
+      padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--tag-bg);
+    }
+    .feature-card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 660; color: var(--text); letter-spacing: .1px; }
+    .feature-card p { margin: 0; color: var(--muted); font-size: 12.7px; line-height: 1.58; }
+    .feature-card p strong { color: var(--strong-text); font-weight: 600; }
+
+    /* ---------- Why choose ---------- */
+    .why-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .why-card {
+      display: flex; gap: 14px; align-items: flex-start;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 15px; padding: 17px 18px;
+    }
+    .why-num {
+      width: 31px; height: 31px; flex: none; display: grid; place-items: center; border-radius: 50%;
+      background: linear-gradient(180deg, var(--accent-soft, #8fd0f5), var(--accent-strong, #3aa0e0));
+      color: var(--amber-ink); font-weight: 800; font-size: 13px;
+    }
+    .why-card h3 { margin: 1px 0 5px; font-size: 15px; font-weight: 660; }
+    .why-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .why-note {
+      margin: 14px 0 0; padding: 13px 16px; border-radius: 13px; font-size: 12.8px; line-height: 1.6;
+      color: var(--muted); background: rgba(var(--accent-rgb), .07); border: 1px solid rgba(var(--accent-rgb), .24);
+    }
+    .why-note strong { color: var(--amber2); }
+
+    /* ---------- Comparison table ---------- */
+    .table-wrap {
+      overflow-x: auto; border-radius: 15px; border: 1px solid var(--line); background: var(--panel);
+      box-shadow: var(--table-shadow);
+    }
+    table.compare-table { width: 100%; min-width: 880px; border-collapse: collapse; font-size: 12.6px; }
+    .compare-table caption { caption-side: top; text-align: left; padding: 12px 16px; color: var(--dim); font-size: 11.5px; border-bottom: 1px solid var(--line); }
+    .compare-table th, .compare-table td { padding: 10px 12px; border-bottom: 1px solid var(--row-line); vertical-align: top; }
+    .compare-table tbody tr:last-child th, .compare-table tbody tr:last-child td { border-bottom: 0; }
+    .compare-table thead th {
+      position: sticky; top: 0; z-index: 1; background: var(--head-bg); color: var(--head-text); font-size: 11.5px;
+      text-transform: uppercase; letter-spacing: .7px; text-align: center; font-weight: 700; white-space: nowrap;
+    }
+    .compare-table thead th:first-child, .compare-table tbody th { text-align: left; }
+    .compare-table thead th.sat { color: var(--amber2); background: var(--sat-head-bg); }
+    .compare-table thead th:first-child { left: 0; z-index: 2; }
+    .compare-table tbody th {
+      min-width: 255px; font-weight: 600; color: var(--text); font-size: 12.8px; line-height: 1.45;
+    }
+    .compare-table td { text-align: center; color: var(--muted); min-width: 92px; line-height: 1.35; }
+    .compare-table td.sat { background: rgba(var(--accent-rgb), .055); border-left: 1px solid rgba(var(--accent-rgb), .16); border-right: 1px solid rgba(var(--accent-rgb), .16); }
+    .compare-table td small { display: block; margin-top: 3px; color: var(--dim); font-size: 10.7px; line-height: 1.35; font-weight: 400; }
+    .compare-table .yes { color: var(--green); font-weight: 700; }
+    .compare-table .partial { color: var(--amber2); font-weight: 650; }
+    .compare-table .no { color: var(--dim); font-weight: 600; }
+    .compare-table .yes small { color: var(--ok-text); }
+    .compare-table .partial small { color: var(--part-text); }
+    .compare-table .no small { color: var(--dim); }
+    .table-hint { margin: 8px 2px 0; color: var(--dim); font-size: 11.5px; text-align: right; }
+
+    .unique {
+      margin-top: 18px; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.45fr); gap: 22px;
+      padding: 20px 22px; border-radius: 16px; border: 1px solid rgba(var(--accent-rgb), .3);
+      background:
+        radial-gradient(620px 260px at 0% 0%, rgba(var(--accent-rgb), .10), transparent 70%),
+        var(--panel);
+    }
+    .unique h3 { margin: 2px 0 8px; font-size: 19px; line-height: 1.25; font-weight: 700; color: var(--text); }
+    .unique .sub { margin: 0; color: var(--muted); font-size: 12.8px; line-height: 1.6; }
+    .unique-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+    .unique-list li {
+      position: relative; padding-left: 24px; color: var(--muted); font-size: 12.8px; line-height: 1.52;
+    }
+    .unique-list li::before {
+      content: "✓"; position: absolute; left: 0; top: 0; width: 16px; height: 16px; display: grid; place-items: center;
+      border-radius: 50%; background: rgba(61, 220, 151, .12); color: var(--green); font-size: 10px; font-weight: 800; margin-top: 2px;
+    }
+    .unique-list strong { color: var(--strong-text); font-weight: 650; }
+    .fine { margin: 14px 0 0; color: var(--dim); font-size: 11.4px; line-height: 1.55; }
+
+    /* ---------- Limits ---------- */
+    .limits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+    .limit-card {
+      display: flex; gap: 11px; align-items: flex-start; padding: 13px 15px; border-radius: 13px;
+      background: var(--limit-bg); border: 1px solid var(--line);
+    }
+    .limit-mark {
+      flex: none; width: 22px; height: 22px; margin-top: 1px; display: grid; place-items: center; border-radius: 50%;
+      background: rgba(var(--accent-rgb), .10); border: 1px solid rgba(var(--accent-rgb), .32); color: var(--amber2);
+      font-size: 11px; font-weight: 800;
+    }
+    .limit-card p { margin: 0; color: var(--muted); font-size: 12.7px; line-height: 1.55; }
+    .limit-card strong { color: var(--strong-text); font-weight: 650; }
+
+    /* ---------- Closing ---------- */
+    .closing {
+      text-align: center; padding: 30px 22px; border-radius: 18px; border: 1px solid rgba(var(--accent-rgb), .3);
+      background:
+        radial-gradient(640px 260px at 50% 0%, rgba(var(--accent-rgb), .14), transparent 72%),
+        var(--closing-bg);
+      margin-bottom: 16px;
+    }
+    .closing h2 { margin: 0 0 8px; font-size: clamp(23px, 3vw, 30px); font-weight: 720; }
+    .closing p { max-width: 760px; margin: 0 auto 18px; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+    .closing p.closing-lead { margin-bottom: 8px; color: var(--text); font-size: 15px; font-weight: 600; }
+    .closing p.closing-note { font-size: 12.8px; }
+    .closing .hero-actions { margin: 0 0 16px; }
+    .shortcuts {
+      margin: 0 auto; padding-top: 15px; border-top: 1px solid var(--line); color: var(--muted);
+      font-size: 12px; line-height: 1.7; max-width: 900px;
+    }
+    .shortcuts kbd {
+      display: inline-block; padding: 1px 6px; margin: 0 1px; border-radius: 5px;
+      border: 1px solid var(--line2); background: var(--kbd-bg); color: var(--kbd-text); font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px;
+    }
+
+    footer {
+      text-align: center; color: var(--dim); font-size: 11.8px; line-height: 1.7; padding-top: 6px;
+    }
+    footer strong { color: var(--strong-text); font-weight: 600; }
+    footer .dot { display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: var(--dim); margin: 0 7px 2px; }
+
+    @media (max-width: 940px) {
+      .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .unique { grid-template-columns: 1fr; gap: 14px; }
+    }
+    @media (max-width: 660px) {
+      .wrap { padding: 22px 15px 34px; }
+      .feature-grid, .why-grid, .limits-grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 4px; }
+      .logo { width: 172px; }
+      .hero-actions .btn { flex: 1 1 160px; }
+      .unique { padding: 17px 16px; }
+      .bring-card { padding: 16px 14px; }
+      .bring-source { flex-wrap: wrap; }
+      .bring-src-count { width: 100%; text-align: left; padding-left: 43px; }
+      .table-hint { text-align: left; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  
+    /* ---------- Satrine Light (html.theme-light) ---------- */
+    html.theme-light {
+      color-scheme: light;
+      --bg0: #F8FAFC; --bg1: #F1F6FA; --bg2: #E9EFF4; --panel: #FFFFFF; --panel2: #F1F6FA;
+      --line: #D5DFE8; --line2: #C3D2DE; --text: #102A43; --muted: #526579; --dim: #6B7D8F;
+      --amber: #318BCB; --amber2: #2679B3; --amber-ink: #FFFFFF; --accent-rgb: 49, 139, 203;
+      --accent-soft: #6BB8E8; --accent-strong: #2679B3; --green: #157A52; --red: #B42323;
+      --blue: #318BCB; --purple: #526579;
+      --card: #FFFFFF; --card-hover: #F1F6FA; --ghost-bg: #FFFFFF; --ghost-hover: #E9EFF4;
+      --chip-bg: #FFFFFF; --toc-bg: #FFFFFF; --tag-bg: #EEF3F7; --head-bg: #E9EFF4;
+      --head-text: #102A43; --sat-head-bg: #DCEBF6; --kbd-bg: #EEF3F7; --kbd-text: #102A43;
+      --limit-bg: #FFFFFF; --closing-bg: #FFFFFF; --row-line: #D5DFE8;
+      --card-shadow: 0 10px 26px rgba(16, 42, 67, .07); --table-shadow: 0 10px 26px rgba(16, 42, 67, .08);
+      --strong-text: #102A43; --ok-text: #157A52; --part-text: #8A5A00;
+    }
+    html.theme-light body { background: #F8FAFC; color: #102A43; }
+    html.theme-light .stars { display: none; }
+    html.theme-light .hero .eyebrow { color: #318BCB; }
+    html.theme-light .hero h1 { background: none; -webkit-text-fill-color: #102A43; color: #102A43; }
+    html.theme-light .hero .tagline { color: #2679B3; }
+    html.theme-light .logo { filter: url(#satrine-logo-tint) drop-shadow(0 8px 18px rgba(16, 42, 67, .22)); }
+    html.theme-light .table-wrap, html.theme-light .why-card, html.theme-light .feature-card { box-shadow: var(--card-shadow); }
+    html.theme-light footer .dot { background: #C3D2DE; }
+  </style>
+</head>
+<body>
+  <!-- Welcome emblem tint: the Satrine mark takes the colors of the active theme or custom accent.
+       The browser updates these table values when the theme or accent changes; the values below are
+       the Satrine Dark defaults.
+       -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute; width: 0; height: 0; overflow: hidden">
+    <defs>
+      <filter id="satrine-logo-tint" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0"/>
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.0549 0.0549 0.0549 0.0897 0.1864 0.2831 0.3891 0.5053 0.6059 0.6733 0.7388 0.8014 1.0000"/>
+          <feFuncG type="table" tableValues="0.3569 0.3569 0.3569 0.4015 0.5254 0.6493 0.7381 0.7890 0.8327 0.8613 0.8893 0.9166 1.0000"/>
+          <feFuncB type="table" tableValues="0.5333 0.5333 0.5333 0.5833 0.7222 0.8611 0.9403 0.9548 0.9667 0.9728 0.9786 0.9841 1.0000"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+  <div class="stars" aria-hidden="true"></div>
+  <main class="wrap">
+    <div class="static-note" id="static-note" hidden>
+      <span aria-hidden="true">i</span>
+      <div><strong>Static preview.</strong> You are viewing this page outside Satrine Browser. Open Satrine to use the buttons. The real Welcome page opens once on first launch.</div>
+    </div>
+
+    <header class="hero">
+      <img class="logo" src="brand/satrine-mark.png" alt="" aria-hidden="true" draggable="false">
+      <span class="eyebrow">Welcome to Satrine</span>
+      <h1>Designed for the Way You Browse.</h1>
+      <p class="tagline">Meet Satrine. Your browser. Your way.</p>
+      <div class="hero-actions">
+        <button type="button" class="btn primary" data-welcome-action="start">Start browsing</button>
+        <button type="button" class="btn ghost" data-welcome-action="settings">Open Settings</button>
+        <button type="button" class="btn ghost" data-welcome-action="torrents">Open Torrents</button>
+      </div>
+      <ul class="hero-facts" aria-label="Highlights">
+        <li>Tor shield + Free VPN built in</li>
+        <li>No account for Tor, VPN, search or AI</li>
+        <li>Windows 10 / 11 · 64-bit</li>
+        <li>Version 1.0.0</li>
+      </ul>
+    </header>
+
+    <section id="bring" class="bring" aria-labelledby="bring-title">
+      <div class="section-head">
+        <span class="eyebrow">Step 1 · Bring your data</span>
+        <h2 id="bring-title">Bring your bookmarks and history</h2>
+        <p>Move your bookmarks and history from the browsers you already use. Your old browsers are never changed. Saved passwords are optional: Satrine imports them only after you tick the consent box.</p>
+      </div>
+      <div class="bring-card" id="welcome-import" data-welcome-import>
+        <p class="bring-status" id="welcome-import-status" role="status" aria-live="polite">Checking this computer for other browsers...</p>
+        <div class="bring-list" id="welcome-import-list" role="group" aria-label="Browser profiles found on this computer" hidden></div>
+        <label class="bring-consent" for="welcome-import-passwords">
+          <input type="checkbox" id="welcome-import-passwords" data-welcome-import-passwords>
+          <span><strong>Also import saved passwords.</strong> Tick this box to give Satrine consent to read the saved passwords stored by the selected browsers on this computer and add them to your Password Vault. They are encrypted on this computer and never sent to Satrine or anyone else. Leave this box empty to import only bookmarks and history.</span>
+        </label>
+        <div class="bring-actions">
+          <button type="button" class="btn primary" id="welcome-import-run" data-welcome-import-run disabled>Import bookmarks and history</button>
+          <button type="button" class="btn ghost" id="welcome-import-rescan" data-welcome-import-rescan>Scan again</button>
+        </div>
+        <p class="bring-result" id="welcome-import-result" role="status" aria-live="polite" hidden></p>
+        <p class="bring-note">Satrine adds the imported items to its own bookmarks and history on this computer. You can also import again later in Bookmarks → Import bookmarks.</p>
+      </div>
+    </section>
+
+    <nav class="toc" aria-label="On this page">
+      <a href="#bring">Bring your data</a>
+      <a href="#features">All features</a>
+      <a href="#why">Why choose Satrine</a>
+      <a href="#compare">Browser comparison</a>
+      <a href="#limits">Limits in plain words</a>
+      <a href="#start">Get started</a>
+    </nav>
+
+    <section id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <span class="eyebrow">What is inside</span>
+        <h2 id="features-title">Every feature, in one orbit</h2>
+        <p>Satrine brings privacy, search, AI, security and everyday tools together. Here is everything it offers.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">T</span><span class="f-tag">Privacy</span></div>
+          <h3>Tor shield</h3>
+          <p>Free Tor routing built in with the official Tor Expert Bundle. Tor has priority and a kill switch holds pages and blocks external HTTP(S) and WebSocket requests until Tor connects. It covers browser traffic only.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">V</span><span class="f-tag">Privacy</span></div>
+          <h3>Free VPN</h3>
+          <p>Free Cloudflare WARP VPN through the bundled open-source usque engine. No account, email or payment; paid WARP+ is not used. It is not related to Tor and connects automatically when Tor is off. Browser traffic only.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">S</span><span class="f-tag">Search</span></div>
+          <h3>Satine search</h3>
+          <p>Satrine's own search engine. It searches a built-in site index plus your local bookmarks and history, with its own ranking. It never sends queries to Google, Bing, DuckDuckGo or another public engine. It is a small index, not a full-web search engine. You can pick another search engine in Settings when you want results from the wider web.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">AI</span><span class="f-tag">Assistant</span></div>
+          <h3>Satrine AI</h3>
+          <p>A free assistant in the side panel. Summarize the current page, list key points, or ask about selected text. In Easy Mode, highlight words on a webpage or right-click a word for Explain it: a plain-language answer in simple words, with its own on/off toggle in Settings. It uses free keyless services (Kilo Gateway first, with fallbacks) and shows a local, non-AI fallback if they fail. Do not share secrets.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">P</span><span class="f-tag">Privacy</span></div>
+          <h3>Private tabs</h3>
+          <p>Private tabs use a separate in-memory session. Cookies and storage are destroyed when the last private tab closes. Private visits and searches never enter history, and private tabs never autofill or save passwords or receive custom theme backgrounds.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">✓</span><span class="f-tag">Privacy</span></div>
+          <h3>Tracker and HTTPS protection</h3>
+          <p>Blocks common tracker and ad-network domains, upgrades HTTP to HTTPS, strips utm_* and click IDs from page addresses, disables WebRTC, QUIC, DNS prefetch and Chromium background networking, trims cross-site referrers, and sends Do Not Track and Global Privacy Control.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">FP</span><span class="f-tag">Privacy</span></div>
+          <h3>Fingerprint shielding</h3>
+          <p>Reduces common leaks: hides Electron, matches desktop Chrome user agent and Client Hints, reports a UTC timezone, normalizes language, platform, hardware and WebGL values, and blocks WebRTC. Google sign-in pages keep the real browser values so you can sign in. This protection is partial, not a guarantee.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">NO</span><span class="f-tag">Privacy</span></div>
+          <h3>Sensitive permissions blocked</h3>
+          <p>Web pages cannot use your camera, microphone, location, notifications, MIDI or screen capture. These requests are denied by default; fullscreen is allowed. You do not need to click a permission prompt for them.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">CLR</span><span class="f-tag">Privacy</span></div>
+          <h3>Clear browsing data</h3>
+          <p>Clear history, cookies and cache, or all browsing data from Settings. Bookmarks, settings and downloaded files stay. Private tabs also clear their cookies and storage when the last private tab closes.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">PW</span><span class="f-tag">Security</span></div>
+          <h3>Password Vault</h3>
+          <p>A local password vault encrypted with Windows DPAPI. Protect it with a master password and an optional 6-digit authenticator code. Autofill works on normal tabs and sign-in popups, save offers and password-change updates work, and you can import logins from Chromium and Firefox profiles. The lock is a local privacy lock, not a second Windows account.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">⇄</span><span class="f-tag">Migration</span></div>
+          <h3>Import from other browsers</h3>
+          <p>Import bookmarks and history from Chrome, Edge, Brave, Chromium, Vivaldi, Yandex, DuckDuckGo, Opera, Firefox, Waterfox, LibreWolf and Floorp profiles. Tick Profile settings or Saved passwords in the import dialog to add supported settings and saved logins. Duplicate bookmarks are removed. Cookies are never imported. HTML, JSON and places.sqlite files also work.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">★</span><span class="f-tag">Everyday</span></div>
+          <h3>Bookmarks and history</h3>
+          <p>Star a page from the address bar or press Ctrl+D. Use the bookmarks bar, folders, manual add form and manager. Browse and search history, open pages in new tabs and keep your library local on this computer.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">BT</span><span class="f-tag">Tools</span></div>
+          <h3>Torrents tab</h3>
+          <p>A built-in WebTorrent downloader for legal content. Add magnet links, .torrent links or .torrent files, use curated legal sources and featured verified torrents, pick a default or per-torrent save folder, and pause, resume, remove or open the folder. Torrent traffic is direct and works only while Tor is off; it is not routed through Tor or the Free VPN.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon wide" aria-hidden="true">PDF</span><span class="f-tag">Everyday</span></div>
+          <h3>PDF viewer and downloads</h3>
+          <p>Open local PDF files inside a normal Satrine tab from File → Open PDF..., Ctrl+O, the toolbar or the Downloads panel. The download manager lists files, keeps PDFs in the browser and lets you change the download folder or ask where to save each file.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon wide" aria-hidden="true">THEME</span><span class="f-tag">Personalize</span></div>
+          <h3>Themes studio</h3>
+          <p>Choose from 11 built-in and open-source themes. Pick any accent color with the color wheel, or upload a PNG, JPEG, WebP, GIF or BMP background up to 20 MB. Browser bars, dialogs and built-in pages follow your accent, and the Satrine icon on the New Tab page takes the colors of your theme; web pages keep their own colors, and private tabs never receive your background.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">EX</span><span class="f-tag">Power</span></div>
+          <h3>Extensions</h3>
+          <p>Load unpacked extension folders that contain a manifest.json file. They persist across restarts and run in normal tabs only, never in private tabs. Chrome Web Store installs are not supported.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon wide" aria-hidden="true">TABS</span><span class="f-tag">Everyday</span></div>
+          <h3>Tabs and window essentials</h3>
+          <p>Pin tabs, group tabs by name and color, reopen a closed tab with Ctrl+Shift+T, duplicate a tab, close other tabs or tabs to the right; use tab context menus, bookmarks bar, history, downloads, find-in-page, zoom, fullscreen, page context menu, a custom homepage and keyboard shortcuts. Links from other apps open in Satrine.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon" aria-hidden="true">⌂</span><span class="f-tag">Windows</span></div>
+          <h3>Default browser option</h3>
+          <p>When Satrine is not the default browser, a banner offers Set as default and Not now; Settings has the same option. Registration is per-user and needs no administrator rights. Windows asks you to confirm in Default apps settings.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="f-icon wide" aria-hidden="true">BOX</span><span class="f-tag">Portable</span></div>
+          <h3>Portable and standalone builds</h3>
+          <p>Portable builds keep all data in a SatrineData folder and downloads in a Downloads folder next to the app. A single-file standalone exe needs no install. The installer is per-user and needs no administrator rights. Move the exe with its data folders to take them along.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="why" aria-labelledby="why-title">
+      <div class="section-head">
+        <span class="eyebrow">Why choose Satrine</span>
+        <h2 id="why-title">Privacy tools and everyday tools, without extra accounts</h2>
+        <p>Chrome, Edge, Firefox and Opera are strong browsers. Here is where Satrine takes a different path.</p>
+      </div>
+      <div class="why-grid">
+        <article class="why-card">
+          <div class="why-num" aria-hidden="true">1</div>
+          <div><h3>Privacy is included, not sold as extras</h3><p>Tor, a free WARP VPN, tracker blocking, HTTPS-Only, link cleaning and leak reduction come in the browser. There is no VPN subscription, no account wall, and no API key for Satrine AI.</p></div>
+        </article>
+        <article class="why-card">
+          <div class="why-num" aria-hidden="true">2</div>
+          <div><h3>One window, fewer add-ons</h3><p>Satine search, Satrine AI, a torrent tab, a password vault, a PDF viewer, a download manager and a theme studio are built in. You do not need separate apps for those jobs.</p></div>
+        </article>
+        <article class="why-card">
+          <div class="why-num" aria-hidden="true">3</div>
+          <div><h3>Switch without losing your library</h3><p>One scan finds profiles from major browsers and imports bookmarks and history by default. Tick Profile settings or Saved passwords to add supported settings and saved logins too, and duplicate bookmarks are removed. HTML, JSON and database files are supported.</p></div>
+        </article>
+        <article class="why-card">
+          <div class="why-num" aria-hidden="true">4</div>
+          <div><h3>Clear controls and plain words</h3><p>You choose Tor, Free VPN or direct traffic. Tor has priority when both are on. The limits are stated in plain words on this page, so you know what each mode protects and what it does not.</p></div>
+        </article>
+      </div>
+      <p class="why-note"><strong>Choose another browser if you need something else.</strong> If you need a mobile app, account sync across devices, a huge extension store or Tor Browser-grade anonymity, Chrome, Edge, Firefox, Opera or Tor Browser may fit you better. Satrine is a focused Windows desktop browser for strong, convenient privacy and everyday tools in one place.</p>
+    </section>
+
+    <section id="compare" aria-labelledby="compare-title">
+      <div class="section-head">
+        <span class="eyebrow">At a glance</span>
+        <h2 id="compare-title">Satrine vs Chrome, Edge, Firefox and Opera</h2>
+        <p>Built-in features on desktop. Other browsers change often; this table reflects their usual desktop behavior when this page was written, not every add-on or regional feature.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="compare-table">
+          <caption>Feature comparison of desktop browsers. “Partial” means some of the feature exists, but not the full combination shown for Satrine.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col" class="sat">Satrine</th>
+              <th scope="col">Chrome</th>
+              <th scope="col">Edge</th>
+              <th scope="col">Firefox</th>
+              <th scope="col">Opera</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Free built-in Tor routing with kill switch</th>
+              <td class="sat"><span class="yes">Yes</span><small>Tor shield</small></td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="no">No<small>Tor Browser is separate</small></td>
+              <td class="no">No</td>
+            </tr>
+            <tr>
+              <th scope="row">Free built-in VPN with no account</th>
+              <td class="sat"><span class="yes">Yes</span><small>Cloudflare WARP</small></td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="yes">Yes<small>Opera VPN</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Tor and VPN together, Tor has priority</th>
+              <td class="sat"><span class="yes">Yes</span><small>one browser; Tor priority; kill switch</small></td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+            </tr>
+            <tr>
+              <th scope="row">Own search index that does not send queries to a public search provider</th>
+              <td class="sat"><span class="yes">Yes</span><small>Satine index + local data</small></td>
+              <td class="no">No<small>public provider</small></td>
+              <td class="no">No<small>public provider</small></td>
+              <td class="no">No<small>public providers</small></td>
+              <td class="no">No<small>public provider</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Free AI assistant built in</th>
+              <td class="sat"><span class="yes">Yes</span><small>Satrine AI, no account or API key</small></td>
+              <td class="partial">Partial<small>Gemini varies by region and sign-in</small></td>
+              <td class="partial">Partial<small>Copilot; some features need sign-in</small></td>
+              <td class="partial">Partial<small>optional AI sidebar; provider varies</small></td>
+              <td class="partial">Partial<small>Aria; account for full use</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Tracker blocking, HTTPS upgrade and WebRTC blocking together by default</th>
+              <td class="sat"><span class="yes">Yes</span><small>all included</small></td>
+              <td class="no">No</td>
+              <td class="partial">Partial<small>tracking prevention; other parts vary</small></td>
+              <td class="partial">Partial<small>tracking protection; HTTPS-Only optional</small></td>
+              <td class="partial">Partial<small>ad blocker and VPN; other parts vary</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Local password vault with optional authenticator-app 2FA</th>
+              <td class="sat"><span class="yes">Yes</span><small>master password + 6-digit code</small></td>
+              <td class="no">No<small>account or device lock</small></td>
+              <td class="no">No<small>account lock</small></td>
+              <td class="no">No<small>primary password</small></td>
+              <td class="no">No<small>account or sync lock</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Import bookmarks, history and optional settings and passwords</th>
+              <td class="sat"><span class="yes">Yes</span><small>one scan; settings/passwords optional</small></td>
+              <td class="partial">Partial<small>import wizard; passwords limited</small></td>
+              <td class="partial">Partial<small>import wizard; passwords limited</small></td>
+              <td class="partial">Partial<small>import wizard; source limits</small></td>
+              <td class="partial">Partial<small>bookmarks and settings import</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Built-in torrent downloader</th>
+              <td class="sat"><span class="yes">Yes</span><small>legal sources, per-torrent folder</small></td>
+              <td class="no">No<small>separate app</small></td>
+              <td class="no">No<small>separate app</small></td>
+              <td class="no">No<small>separate app</small></td>
+              <td class="no">No<small>separate app</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Built-in theme gallery, custom accent color and uploaded background</th>
+              <td class="sat"><span class="yes">Yes</span><small>11 themes + color wheel + image</small></td>
+              <td class="partial">Partial<small>store themes, profile color</small></td>
+              <td class="partial">Partial<small>store themes</small></td>
+              <td class="partial">Partial<small>add-on themes, colorways</small></td>
+              <td class="partial">Partial<small>themes, start page backgrounds</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Official portable folder / single-file standalone build</th>
+              <td class="sat"><span class="yes">Yes</span><small>data stays next to the app</small></td>
+              <td class="no">No<small>installer builds</small></td>
+              <td class="no">No<small>installer builds</small></td>
+              <td class="no">No<small>installer builds</small></td>
+              <td class="no">No<small>installer builds</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Built-in PDF viewer</th>
+              <td class="sat"><span class="yes">Yes</span></td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+            </tr>
+            <tr>
+              <th scope="row">Mobile app and account sync across devices</th>
+              <td class="sat"><span class="no">No</span><small>Windows desktop only</small></td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-hint">Scroll the table sideways on a narrow window.</p>
+
+      <div class="unique">
+        <div>
+          <h3>What Satrine offers that the other browsers in this comparison do not</h3>
+          <p class="sub">These are the differences you cannot get from Chrome, Edge, Firefox or Opera without extra apps, add-ons or a different browser.</p>
+        </div>
+        <ul class="unique-list">
+          <li><strong>Tor and a free VPN in one browser.</strong> The Tor shield has a toolbar button and the free Cloudflare WARP VPN has a switch in Settings, with Tor priority and a fail-closed kill switch. Opera has a free VPN but no Tor. Tor Browser has Tor, but not WARP, Satrine AI or the torrent tab.</li>
+          <li><strong>Satine, its own search index.</strong> Queries stay local and search a built-in index plus your bookmarks and history, instead of going to a public search engine. Satine is the default; you can choose another search engine in Settings.</li>
+          <li><strong>Satrine AI with no account or API key.</strong> Page summaries, key points and selection help are built in, with a clearly labeled local fallback if free services fail.</li>
+          <li><strong>A built-in legal-only torrent tab.</strong> Magnet links, .torrent links and files work inside a tab, with curated legal sources and per-torrent folders.</li>
+          <li><strong>A local Password Vault with authenticator-app 2FA.</strong> Master password plus optional 6-digit code, Windows encryption, autofill on normal tabs, and password import from other browsers.</li>
+          <li><strong>Browser migration in one place.</strong> Bookmarks and history import by default from 12 browser families; tick Profile settings or Saved passwords to add them, with duplicate bookmarks removed before import.</li>
+          <li><strong>Official portable freedom.</strong> A portable folder or zip and a single-file standalone exe keep data and downloads next to the app, with no install and no AppData writes.</li>
+        </ul>
+      </div>
+      <p class="fine">“No” means not built in; an add-on, separate app or different browser can add some of these. “Partial” means part of the feature exists, but not the full combination shown for Satrine. Other browsers and their features change often. Check their current documentation before you decide.</p>
+    </section>
+
+    <section id="limits" aria-labelledby="limits-title">
+      <div class="section-head">
+        <span class="eyebrow">Plain words</span>
+        <h2 id="limits-title">What Satrine does not do</h2>
+        <p>Trust comes from clear limits, not big promises. Keep these points in mind.</p>
+      </div>
+      <div class="limits-grid">
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>Browser traffic only.</strong> The Tor shield and Free VPN do not route other apps on your computer. Torrents are never routed through Tor or the Free VPN.</p></div>
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>Tor is not a VPN.</strong> The Free VPN uses Cloudflare WARP, and Cloudflare can see connection metadata. Neither route makes you anonymous.</p></div>
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>Not a hardened Tor Browser fork.</strong> Fingerprint shielding is partial. Use Tor Browser when you need Tor Browser-grade protections.</p></div>
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>Satine is a small built-in index.</strong> It is not a full-web search engine and covers fewer pages than public search providers. Pick another search engine in Settings, such as DuckDuckGo or Google, when you need more results.</p></div>
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>Satrine AI is not a local model.</strong> Prompts go to third-party free AI services through the active route. Explain it (Easy Mode only) does the same; its offline word list covers common words only. Do not share secrets or private data with it.</p></div>
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>The vault lock is a local privacy lock.</strong> It is not a second Windows account. Anyone who can use your Windows account can reset the lock; keep Windows locked when you step away.</p></div>
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>No Chrome Web Store installer.</strong> Unpacked extension folders only. There is no account sync, vertical tabs, reader mode, PWA install, separate browser profiles or mobile app.</p></div>
+        <div class="limit-card"><span class="limit-mark" aria-hidden="true">!</span><p><strong>Windows desktop only.</strong> Satrine runs on 64-bit Windows. For phones, tablets or sync across devices, use a browser that offers those features.</p></div>
+      </div>
+    </section>
+
+    <section id="start" class="closing" aria-labelledby="start-title">
+      <h2 id="start-title">Designed for the Way You Browse.</h2>
+      <p class="closing-lead">Meet Satrine. Your browser. Your way.</p>
+      <p class="closing-note">Start with the New Tab page. Turn Tor off in the toolbar to use the Free VPN or torrents. Open Settings to choose a theme, set Satrine as your default browser, or turn on the Free VPN. Import data from another browser in the Bring your data step at the top of this page, or later in Bookmarks → Import bookmarks. You can reopen this page from Help → Welcome to Satrine or Settings → Welcome page.</p>
+      <div class="hero-actions">
+        <button type="button" class="btn primary" data-welcome-action="start">Start browsing</button>
+        <button type="button" class="btn ghost" data-welcome-action="settings">Open Settings</button>
+      </div>
+      <p class="shortcuts">Useful keys: <kbd>Ctrl</kbd>+<kbd>T</kbd> new tab · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> private tab · <kbd>Ctrl</kbd>+<kbd>L</kbd> address bar · <kbd>Alt</kbd>+<kbd>S</kbd> Settings · <kbd>Alt</kbd>+<kbd>A</kbd> Satrine AI · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> Torrents · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> Password Vault</p>
+    </section>
+
+    <footer>
+      <strong>Satrine Browser 1.0.0</strong><span class="dot"></span>Created by Chris Kelley and Craig Norris<span class="dot"></span>Electron + Tor + Cloudflare WARP
+    </footer>
+  </main>
+  <script src="welcome.js" defer></script>
+</body>
+</html>

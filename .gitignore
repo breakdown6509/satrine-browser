@@ -1,0 +1,12 @@
+node_modules/
+vendor/
+dist/
+# build/ holds the generated app icons (icon.ico, icon.png). Keep them tracked: package.json and the
+# packaging scripts use them. `npm run dist` regenerates them first with `npm run icon`.
+.test-data/
+*.log
+.DS_Store
+keys/
+releases/
+.freebuff/
+update-manifest.json
