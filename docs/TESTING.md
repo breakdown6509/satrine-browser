@@ -2944,7 +2944,7 @@ make sure to update all github information and files to the latest".
   verified the uploaded manifest (signed, version 1.6.2) and the installer address, and committed
   the signed manifest to `breakdown6509/satrine-updates@main`. Manifest: version 1.6.2, size
   140,930,899, SHA-256 `49a12558…`, publishedAt 2026-12-24T08:58:33.392Z, notes from
-  `--notes-file` (695 characters). The script then exited 1: its immediate read-back of the
+  `--notes-file` (694 characters). The script then exited 1: its immediate read-back of the
   committed legacy file got the previous manifest from GitHub's contents API (the commit itself
   succeeded). A direct check right after showed the contents API and the raw feed
   `https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`
@@ -2988,30 +2988,62 @@ make sure to update all github information and files to the latest".
     `github`; the automatic check downloaded nothing. (The planned "installed 1.6.1 sees 1.6.2"
     variant was overtaken by the real update above, whose 08:58:55 log line is the same result.)
 - **`npm run test:update`:** 26 of 26, exit 0.
-- **`npm run test:installer`:** not run this time, because the check refuses while Satrine is
-  running and the user's Satrine 1.6.2 window stayed open. The 1.6.1 desktop install had passed
-  it in 1av; the 1.6.1 → 1.6.2 in-place update above replaced the same folder and its checks
-  passed.
+- **`npm run test:installer`:** ran after the user's Satrine window closed, exit 0,
+  `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`, "INSTALLER DEFAULT FOLDER CHECK PASSED":
+  silent default-folder install of 1.6.2; files, app.asar hash, exe version, Desktop and Start
+  Menu shortcuts, uninstall entry, launch through the Start Menu shortcut with a temporary data
+  folder ("Starting Satrine Browser 1.6.2") and clean close all passed.
+- **Real installer with the updater's new arguments (exit 0, 21 of 21 PASS):** a one-off check
+  ran the real `dist/Install Satrine.exe` through the same cmd chain as `main.js` (`cmd.exe /c`
+  with `start "" "<installer>" /S <args>`, `/D` last and unquoted):
+  - `/S /currentuser /D=C:\Users\Twist\AppData\Local\Temp\satrine-dcheck\Satrine Browser`
+    while the registry still pointed at the Desktop folder installed 1.6.2 into the pinned temp
+    folder (asar hash, FileVersion 1.6.2, DisplayVersion 1.6.2, InstallLocation = temp folder,
+    KeepShortcuts, both shortcuts target the temp exe). `/D` therefore wins over the registry
+    folder.
+  - Silent uninstall of that temp copy (`Uninstall Satrine Browser.exe /S /currentuser`) removed
+    the registry entry, the temp exe, both shortcuts and the temp folder.
+  - `/S /currentuser /D=C:\Users\Twist\AppData\Local\Programs\Satrine Browser` (the
+    updater's exact target for the desktop copy) restored 1.6.2 in the desktop install folder:
+    asar hash equals the build, FileVersion 1.6.2, DisplayVersion 1.6.2, InstallLocation =
+    desktop folder, KeepShortcuts true, Desktop and Start Menu shortcuts target the desktop exe.
+  - Launch check after the restore (temporary data folder, no mock API): the desktop copy starts
+    as 1.6.2, update status `uptodate` (latest 1.6.2, source `github`), startup log line
+    "Starting Satrine Browser 1.6.2", no error line, clean close.
+- **Non-ASCII install folders:** `updateInstallerArgs` allows only ASCII letters, digits, spaces
+  and `._-\()` in the folder. A folder like `C:\Users\José\...` gets `/currentuser` only, so
+  Setup uses the registry folder (`InstallLocation`) or the default per-user folder, which is
+  the same desktop copy; only the "registry entry missing" pin is skipped.
 - **GitHub Pages live check:** https://breakdown6509.github.io/satrine-browser/ shows "Download
   Satrine 1.6.2", "What's new in 1.6.2", "Version 1.6.2", the 1.6.2 download links and
   "Updates always apply to the Desktop version"; the 7 remaining "1.6.1" mentions are the
   historical feature labels and the 1.6.1 change log entry.
-- **CI flake fixed:** the first GitHub Actions "Unit tests" run for `cbd29b5` failed test 68
-  "Satine saves an interrupted crawl queue and continues it after a restart" in
-  `test/search-engine.test.mjs` (`the page that was not fetched yet stays in the saved queue`,
-  0 !== 1). The test used `defaultDelayMs: 120`, so on a loaded CI machine the first local fetch
+- **CI flake fixed:** the GitHub Actions "Unit tests" runs for `68f076f` (run 51550611700) and
+  `cbd29b5` (run 51552224332) failed test 68 "Satine saves an interrupted crawl queue and
+  continues it after a restart" in `test/search-engine.test.mjs` (`the page that was not fetched
+  yet stays in the saved queue`, 0 !== 1). The test used `defaultDelayMs: 120`, so on a loaded
+  CI machine the first local fetch
   took longer than the host delay and the second queued page started at once, before the
   test's 10 ms poll called `stop()`; nothing was lost (the second page was indexed). The test
   now uses `defaultDelayMs: 1500` with a comment, so the stop always lands while the second
   page waits for the host delay and stays in the saved queue. The search-engine file passed 3
   runs in a row (21 of 21 each) and `npm run test:unit` passed 149 of 149 in the follow-up
-  commit; CI was re-run for it.
+  commit; CI passed for `a4c59e5` (run 51552867785).
+- **Audit follow-up:** one audit pass confirmed the desktop copy is 1.6.2 with the
+  update-target hardening and named these gaps, fixed in the follow-up commit: the `/D`
+  installer path was not yet run (now covered above by the real installer check, 21 checks),
+  `test:installer` was skipped while the user's window was open (now run, 38 of 38), the notes
+  character count (694, not 695), the second failing CI run (`68f076f`, run 51550611700) added
+  to the CI flake note, the `scripts/check-update.mjs` example version (1.6.2), and this
+  non-ASCII folder note. The audit's optional refactor (merging `installedDesktopDir` and
+  `updateInstallerArgs`) and widening the regex to non-ASCII folders were not taken: they would
+  change the shipped 1.6.2 code and need another release.
 - **Not checked:** clicking Install update in the installed 1.6.2 copy (there is no newer
-  version yet); a full Setup run with `/currentuser /D=<installed folder>` (the arguments come
-  from the unit-tested helper and are present in the installed 1.6.2 copy; the real update that
-  ran was started by 1.6.1, which passes no `/D` and uses the registered default folder, the
-  same desktop folder); the portable folder and clean zip on a clean PC; code signing (still
-  not configured, SmartScreen may warn).
+  version yet); clicking through the graphical assisted Setup wizard with `/currentuser
+  /D=<folder>` (the real installer was run with those exact arguments through the same cmd
+  `start` chain in silent mode, and the electron-builder 26.18.0 templates show how the assisted
+  pages read the same switches); the portable folder and clean zip on a clean PC; code signing
+  (still not configured, SmartScreen may warn).
 
 ## 2. End-to-end coverage (47 checks)
 

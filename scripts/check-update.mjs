@@ -5,7 +5,7 @@
 //
 // Usage:
 //   node scripts/check-update.mjs                 # checks the version in package.json
-//   node scripts/check-update.mjs --version 1.6.1
+//   node scripts/check-update.mjs --version 1.6.2
 //
 // Local files in dist/ (when present) are compared with the GitHub digests. The script only
 // reads; it changes nothing and exits 1 if a check fails.

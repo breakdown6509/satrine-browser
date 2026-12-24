@@ -1527,14 +1527,26 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   the four files, published GitHub release v1.6.2 with all five assets and the signed manifest,
   and updated the public legacy feed. Follow-up commit retries the legacy feed read-back in
   `scripts/publish-update.mjs` and updates TESTING 1aw.
-- **Checks:** unit 149 of 149; `npm run test:update` 26 of 26; live no-token checks 29 of 29;
-  the real installed 1.6.1 copy found 1.6.2 live and installed it (log lines in 1aw); installed
-  copy now 1.6.2 with app.asar hash equal to the build, exe FileVersion 1.6.2, registry
-  DisplayVersion 1.6.2, both shortcuts targeting the installed exe; installed-asar check 9 of 9
-  (returns `/currentuser /D=C:\Users\Twist\AppData\Local\Programs\Satrine Browser`);
-  installed-copy live check reports `uptodate` 1.6.2; GitHub Pages live page shows 1.6.2;
-  GitHub Actions Unit tests for the pushed commits.
-- **Not checked:** clicking Install update in 1.6.2 (no newer release), a full Setup run with
-  `/currentuser /D=<folder>` (the installed folder is unit-tested and present in the installed
-  copy), `test:installer` (refused while the user's Satrine window is open), portable and clean
-  zip on a clean PC, code signing.
+- **Checks:** unit 149 of 149 (the search-engine resume test now uses a 1500 ms host delay after
+  it flaked twice on CI, runs 51550611700 and 51552224332); `npm run test:update` 26 of 26; live
+  no-token checks 29 of 29; the real installed 1.6.1 copy found 1.6.2 live and installed it (log
+  lines in 1aw); `npm run test:installer` 38 of 38 after the user's window closed; the real
+  installer with the updater's exact switches through the cmd `start` chain 21 of 21 (silent
+  `/currentuser /D=<temp folder>` installed into the pinned temp folder over the registry value;
+  silent uninstall cleaned it; `/currentuser /D=<desktop folder>` restored the desktop copy);
+  installed copy now 1.6.2 with app.asar hash equal to the build, exe FileVersion 1.6.2,
+  registry DisplayVersion 1.6.2, both shortcuts targeting the installed exe; the restored copy
+  starts as 1.6.2 and reports `uptodate`; installed-asar check 9 of 9 (returns `/currentuser
+  /D=C:\Users\Twist\AppData\Local\Programs\Satrine Browser`); GitHub Pages live page shows
+  1.6.2; GitHub Actions "Unit tests" passed for `a4c59e5` (run 51552867785).
+- **Audit:** one audit pass confirmed the desktop copy is 1.6.2 with the update-target hardening
+  and found the `/D` installer path was not yet run on the real installer (closed with the
+  21-check run above), `test:installer` was skipped (now 38 of 38), the notes character count
+  (694, not 695), the second failing CI run in the flake note, the `check-update.mjs` example
+  version and the non-ASCII folder fallback note. All fixed in the follow-up commit; the
+  optional helper merge and non-ASCII regex widening were left out because they would change the
+  shipped 1.6.2 code and need another release.
+- **Not checked:** clicking Install update in 1.6.2 (no newer release), clicking through the
+  graphical assisted Setup wizard with `/currentuser /D=<folder>` (the switches were run on the
+  real installer in silent mode and come from the electron-builder templates), portable and
+  clean zip on a clean PC, code signing.
