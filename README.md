@@ -13,14 +13,14 @@ account is needed for Tor, the Free VPN or Satrine AI.
 - **All downloads:** https://github.com/breakdown6509/satrine-browser/releases
 - **Change log:** [CHANGELOG.md](CHANGELOG.md) · **Release notes:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
 
-Satrine 1.5.0 files:
+Satrine 1.5.1 files:
 
 | File | What it is |
 | --- | --- |
-| [Install-Satrine-1.5.0.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Install-Satrine-1.5.0.exe) | Windows installer (current user, no admin rights) |
-| [Satrine-Portable-1.5.0-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Satrine-Portable-1.5.0-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
-| [Satrine-Standalone-1.5.0-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Satrine-Standalone-1.5.0-win-x64.exe) | Single-file app, no install |
-| [Satrine-Browser-1.5.0.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.0/Satrine-Browser-1.5.0.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
+| [Install-Satrine-1.5.1.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Install-Satrine-1.5.1.exe) | Windows installer (current user, no admin rights) |
+| [Satrine-Portable-1.5.1-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Portable-1.5.1-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
+| [Satrine-Standalone-1.5.1-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Standalone-1.5.1-win-x64.exe) | Single-file app, no install |
+| [Satrine-Browser-1.5.1.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Browser-1.5.1.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
 
 - Use the **installer** or the **portable folder** for daily use. Both open in about 0.5 seconds
   (warm) or about 2 seconds on a cold start.
@@ -180,7 +180,7 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
 - [docs/ADVANCED_DEVELOPMENT_TRACKER.md](docs/ADVANCED_DEVELOPMENT_TRACKER.md) — development
   tracker: status, files, tests and limits.
 - [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) — project audit, gaps, build notes and limits.
-- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.5.0 release notes.
+- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.5.1 release notes.
 - [docs/TESTING.md](docs/TESTING.md) — test report, build hashes and manual-check list.
 
 ## License and credits

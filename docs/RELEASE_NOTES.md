@@ -1,3 +1,24 @@
+# Satrine 1.5.1 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.5.1 adds the **Google sign-in bar** to the download files and has all the 1.5.0 features
+below. Installed Satrine 1.5.0 copies see the update bar and can update to 1.5.1.
+
+## Highlights
+
+- **Google sign-in bar:** on a Google OAuth sign-in page ("Continue with Google" for another
+  website) a bar above the page says "Google sign-in does not work in this browser." and "Open the
+  sign-in page in Chrome or Edge to continue." It has **Open in Chrome** and **Open in Edge**
+  buttons that open the page where sign-in began (for example GitHub's login page) in that
+  browser. Plain Google sign-in pages (Gmail, Google account login) show no bar and work as usual.
+- **Docs:** the README is shorter and easier to read, and `docs/PROJECT_AUDIT.md` no longer shows
+  a local folder path or old version numbers.
+- **All 1.5.0 features:** everything in 1.5.0 is in 1.5.1 too. The 1.5.0 notes follow below.
+
+---
+
 # Satrine 1.5.0 — Release Notes
 
 Release date: December 23, 2026

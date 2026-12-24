@@ -4,6 +4,16 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.5.1 — December 24, 2026
+
+- **Google sign-in bar:** on Google OAuth sign-in pages ("Continue with Google" for another
+  website) a bar above the page says Google sign-in does not work in this browser and offers
+  **Open in Chrome** and **Open in Edge** buttons. A button opens the page where sign-in began
+  (for example GitHub's login page) in that browser. Plain Google sign-in pages show no bar and
+  keep working. The 1.5.0 download files were built before this bar; 1.5.1 is the first download
+  with it, and installed 1.5.0 copies show the update bar.
+- **Docs:** shorter README, and public docs without local folder paths or old version numbers.
+
 ## 1.5.0 — December 23, 2026
 
 - **Back up my Satrine:** Settings → About Satrine (also the Help menu) saves one JSON file with

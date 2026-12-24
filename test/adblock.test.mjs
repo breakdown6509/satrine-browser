@@ -254,7 +254,7 @@ test('Satrine wires free ad blocking into settings, request protection, tab sess
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const renderer = fs.readFileSync(path.join(ROOT, 'app', 'renderer.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.5.0');
+  assert.equal(pkg.version, '1.5.1');
   assert.ok(main.includes('getAdblockerLib().createAdblocker('));
   assert.ok(main.includes('adblocker.matchDetails(details)'));
   assert.ok(main.includes('stats.adsBlocked += 1'));
