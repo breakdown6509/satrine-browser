@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -27,13 +28,75 @@ function check(ok, label) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`);
 }
 
+// A tiny official-looking 16 px website icon (blue tile with a white square) served by the first
+// local website at /official-icon.png and declared with <link rel="icon"> in its pages.
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k += 1) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const name = Buffer.from(type, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([name, data])), 0);
+  return Buffer.concat([len, name, data, crc]);
+}
+function makeIconPng(size = 16) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const raw = Buffer.alloc((size * 3 + 1) * size);
+  for (let y = 0; y < size; y += 1) {
+    const row = y * (size * 3 + 1);
+    raw[row] = 0;
+    for (let x = 0; x < size; x += 1) {
+      const inside = x >= 5 && x <= 10 && y >= 5 && y <= 10;
+      raw[row + 1 + x * 3] = inside ? 0xff : 0x2f;
+      raw[row + 2 + x * 3] = inside ? 0xff : 0x7b;
+      raw[row + 3 + x * 3] = inside ? 0xff : 0xd6;
+    }
+  }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', header), pngChunk('IDAT', zlib.deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
+}
+const ICON_PNG = makeIconPng(16);
+
 const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname === '/official-icon.png') {
+    res.writeHead(200, { 'content-type': 'image/png', 'content-length': ICON_PNG.length, 'cache-control': 'no-store' });
+    res.end(ICON_PNG);
+    return;
+  }
+  if (url.pathname === '/favicon.ico') {
+    res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    res.end('no icon file');
+    return;
+  }
   const name = `Page ${req.url.replace('/', '')}`;
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  res.end(`<!doctype html><title>${name}</title><h1>${name}</h1>`);
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(`<!doctype html><html><head><meta charset="utf-8"><title>${name}</title><link rel="icon" type="image/png" href="/official-icon.png"></head><body><h1>${name}</h1></body></html>`);
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const BASE = `http://127.0.0.1:${server.address().port}`;
+// A second local website on its own port (own origin) that has no icon at all.
+const serverNoIcon = http.createServer((req, res) => {
+  if (req.url === '/favicon.ico' || req.url === '/') {
+    res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    res.end('no icon file');
+    return;
+  }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end('<!doctype html><html><head><meta charset="utf-8"><title>No Icon Website</title></head><body><h1>No icon website</h1></body></html>');
+});
+await new Promise((resolve) => serverNoIcon.listen(0, '127.0.0.1', resolve));
+const BASE2 = `http://127.0.0.1:${serverNoIcon.address().port}`;
 
 async function getState(app) {
   return app.evaluate(async ({ BrowserWindow }) => {
@@ -53,6 +116,19 @@ async function waitForState(app, predicate, label, timeout = 12000) {
   }
   check(false, `${label} (timeout)`);
   return last;
+}
+
+async function newTabInfo(app, script) {
+  return app.evaluate(async ({ webContents }, code) => {
+    for (const wc of webContents.getAllWebContents()) {
+      try {
+        if (!wc.getURL().includes('newtab.html')) continue;
+        const res = await wc.executeJavaScript(code);
+        if (res) return res;
+      } catch (_) { /* ignore loading views */ }
+    }
+    return null;
+  }, script);
 }
 
 async function barInfo(page) {
@@ -85,6 +161,9 @@ async function barInfo(page) {
       hidden: hidden.length,
       hiddenTitles: hidden.map((chip) => chip.querySelector('.bm-title').textContent),
       hiddenUrls: hidden.map((chip) => chip.dataset.url),
+      favicons: chips.filter((chip) => Boolean(chip.querySelector('.bm-letter.has-favicon img'))).length,
+      letters: chips.filter((chip) => { const el = chip.querySelector('.bm-letter'); return Boolean(el && !el.classList.contains('has-favicon')); }).length,
+      iconBox: (() => { const el = chips[0] && chips[0].querySelector('.bm-letter'); if (!el) return null; const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(),
       contiguous: visible.every((chip, i) => Number(chip.dataset.bmIndex) === i),
       lastVisibleRight: lastVisible ? lastVisible.right : 0,
       lastVisibleLeft: lastVisible ? lastVisible.left : 0,
@@ -125,7 +204,17 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#bookmarks-bar .bm-chip').length === 12, null, { timeout: 8000 });
   await sleep(700);
 
+  // 1a. The first local website declares an icon: it is fetched and shown instead of letters.
+  const withIcons = await waitForState(app, (s) => Boolean(s.bookmarkIcons && String(s.bookmarkIcons[BASE] || '').startsWith('data:image/png;base64,')), 'the website icon is loaded from the local test website');
+  const iconUrl = withIcons && withIcons.bookmarkIcons ? withIcons.bookmarkIcons[BASE] : '';
+  check(iconUrl.startsWith('data:image/png;base64,'), 'the website icon is a PNG data URL from the declared link');
+  await page.waitForFunction(() => document.querySelectorAll('#bookmarks-bar .bm-letter.has-favicon img').length === 12, null, { timeout: 8000 });
+
   let info = await barInfo(page);
+  check(Boolean(info && info.favicons === 12 && info.letters === 0), `the bookmarks bar shows the website icon on every bookmark instead of a letter (${info && info.favicons} icons, ${info && info.letters} letters)`);
+  check(Boolean(info && info.iconBox && info.iconBox.w === 17 && info.iconBox.h === 17), `the website icon keeps the 17x17 px badge size (${info && info.iconBox ? `${info.iconBox.w}x${info.iconBox.h}` : '?'})`);
+  const barIconSrc = await page.evaluate(() => { const img = document.querySelector('#bookmarks-bar .bm-letter.has-favicon img'); return img ? { src: img.src, complete: img.complete, naturalWidth: img.naturalWidth } : null; });
+  check(Boolean(barIconSrc && barIconSrc.src === iconUrl && barIconSrc.complete && barIconSrc.naturalWidth > 0), 'the bookmark website icon image is loaded in the bar');
   check(Boolean(info && info.hiddenAttr === false && info.track && info.more && info.manageVisible), 'the bookmarks bar shows its track, the More button and the manage button');
   check(Boolean(info && info.moreHidden === false && info.moreRect && info.moreRect.w > 0 && info.moreRect.h > 0), `the » More bookmarks arrow shows when the bar is full (${info && info.moreRect ? `${info.moreRect.w}x${info.moreRect.h} px` : 'missing'})`);
   check(Boolean(info && info.moreHasPopup === 'menu' && /More bookmarks/.test(info.moreLabel) && /More bookmarks/.test(info.moreTitle)), `the arrow says More bookmarks (${info && info.moreLabel})`);
@@ -152,6 +241,7 @@ try {
       labels: (globalThis.__bmMenuTemplate || []).map((x) => x.label),
       hasClick: (globalThis.__bmMenuTemplate || []).length > 0 && (globalThis.__bmMenuTemplate || []).every((x) => typeof x.click === 'function'),
       icons: (globalThis.__bmMenuTemplate || []).map((x) => Boolean(x.icon && typeof x.icon.isEmpty === 'function' && !x.icon.isEmpty())),
+      iconsPng: (globalThis.__bmMenuTemplate || []).every((x) => { try { const size = x.icon && typeof x.icon.getSize === 'function' ? x.icon.getSize() : null; const png = x.icon && typeof x.icon.toPNG === 'function' ? x.icon.toPNG() : null; return Boolean(png && png.length > 0 && size && size.width === 32 && size.height === 32); } catch (_) { return false; } }),
       popupWindow: Boolean(globalThis.__bmPopup && globalThis.__bmPopup.window),
       popupX: globalThis.__bmPopup ? globalThis.__bmPopup.x : null,
       popupY: globalThis.__bmPopup ? globalThis.__bmPopup.y : null,
@@ -163,7 +253,8 @@ try {
   check(Boolean(menu && menu.labels.length === info.hidden && info.hidden >= 1), `the More menu lists exactly the hidden bookmarks (${menu ? menu.labels.length : 0} of ${info ? info.hidden : '?'})`);
   check(Boolean(menu && JSON.stringify(menu.labels) === JSON.stringify(info.hiddenTitles)), `the menu labels match the hidden bookmarks in bar order (${menu ? menu.labels.join(', ') : ''})`);
   check(Boolean(menu && menu.hasClick === true), 'every menu item can open its bookmark');
-  check(Boolean(menu && menu.icons.length > 0 && menu.icons.every(Boolean)), 'every menu item has a letter icon');
+  check(Boolean(menu && menu.icons.length > 0 && menu.icons.every(Boolean)), 'every menu item has an icon');
+  check(Boolean(menu && menu.iconsPng === true), 'every menu item uses a 32 px PNG icon (the website icon when the website has one)');
   check(Boolean(menu && menu.popupWindow === true && Number.isFinite(menu.popupX) && Number.isFinite(menu.popupY)), `the menu opens under the arrow (${menu && menu.popupX}, ${menu && menu.popupY})`);
   check(Boolean(menu && menu.labels.length <= 160), 'the menu is never longer than 160 items');
   info = await barInfo(page);
@@ -248,6 +339,128 @@ try {
   }
   check(Boolean(wide && wide.barScrollWidth <= wide.barClientWidth + 1), 'the wide bar has no horizontal scroll');
 
+  // 6. A website without an icon keeps the letter badge; the website with an icon keeps its icon.
+  const noIconBookmarks = [{ url: `${BASE2}/page-1`, title: 'No Icon One' }, { url: `${BASE2}/page-2`, title: 'No Icon Two' }];
+  for (const b of noIconBookmarks) await page.evaluate(({ url, title }) => window.satrine.addBookmark(url, title), b);
+  await waitForState(app, (s) => (s.bookmarks || []).length === 14, '14 bookmarks are saved (2 on a website without an icon)');
+  await page.waitForFunction(() => document.querySelectorAll('#bookmarks-bar .bm-chip').length === 14, null, { timeout: 8000 });
+  await sleep(900);
+  const stateFallback = await getState(app);
+  check(Boolean(stateFallback && stateFallback.bookmarkIcons && stateFallback.bookmarkIcons[BASE] === iconUrl && !stateFallback.bookmarkIcons[BASE2]), 'icons exist for the website that has one and not for the website without one');
+  let cacheFile = null;
+  for (let i = 0; i < 40; i += 1) {
+    try { cacheFile = JSON.parse(fs.readFileSync(path.join(USER_DATA, 'bookmark-icons.json'), 'utf8')); } catch (_) { cacheFile = null; }
+    if (cacheFile && cacheFile.icons && cacheFile.icons[BASE] && cacheFile.icons[BASE].dataUrl === iconUrl && cacheFile.misses && cacheFile.misses[BASE2]) break;
+    await sleep(250);
+  }
+  check(Boolean(cacheFile && cacheFile.icons && cacheFile.icons[BASE] && cacheFile.icons[BASE].dataUrl === iconUrl), 'the website icon is saved in bookmark-icons.json for the next start');
+  check(Boolean(cacheFile && cacheFile.misses && Number(cacheFile.misses[BASE2]) > 0), 'a website without an icon is remembered so it is not asked again at once');
+  const mixed = await page.evaluate((base2) => {
+    const chips = [...document.querySelectorAll('#bookmarks-bar .bm-chip')];
+    const left = chips.filter((chip) => String(chip.dataset.url || '').startsWith(base2));
+    const right = chips.filter((chip) => !String(chip.dataset.url || '').startsWith(base2));
+    return {
+      leftCount: left.length,
+      leftLetters: left.map((chip) => { const el = chip.querySelector('.bm-letter'); return el && !el.classList.contains('has-favicon') ? el.textContent : ''; }),
+      leftHasImg: left.some((chip) => Boolean(chip.querySelector('.bm-letter.has-favicon img'))),
+      rightCount: right.length,
+      rightWithImg: right.filter((chip) => Boolean(chip.querySelector('.bm-letter.has-favicon img'))).length,
+    };
+  }, BASE2);
+  check(Boolean(mixed && mixed.leftCount === 2 && mixed.leftLetters.join('') === 'NN' && !mixed.leftHasImg && mixed.rightCount === 12 && mixed.rightWithImg === 12), 'a website without an icon keeps the letter badge while the other bookmarks show the website icon');
+
+  // 7. The More menu still lists the hidden bookmarks with 32 px PNG icons when the bar is full.
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed());
+    if (w) w.setSize(980, 820);
+  });
+  await sleep(700);
+  await app.evaluate(({ Menu }) => {
+    globalThis.__bmMenuTemplate = null;
+    globalThis.__bmPopup = null;
+    Menu.buildFromTemplate = (template) => {
+      globalThis.__bmMenuTemplate = template;
+      return { popup: (options) => { globalThis.__bmPopup = options || {}; } };
+    };
+  });
+  let mixedBar = await barInfo(page);
+  for (let i = 0; i < 12 && !(mixedBar && mixedBar.moreHidden === false); i += 1) { await sleep(250); mixedBar = await barInfo(page); }
+  await page.click('#bookmarks-bar .bm-more');
+  let mixedMenu = null;
+  for (let i = 0; i < 30; i += 1) {
+    mixedMenu = await app.evaluate(() => ({
+      labels: (globalThis.__bmMenuTemplate || []).map((x) => x.label),
+      iconsPng: (globalThis.__bmMenuTemplate || []).every((x) => { try { const size = x.icon && typeof x.icon.getSize === 'function' ? x.icon.getSize() : null; const png = x.icon && typeof x.icon.toPNG === 'function' ? x.icon.toPNG() : null; return Boolean(png && png.length > 0 && size && size.width === 32 && size.height === 32); } catch (_) { return false; } }),
+    }));
+    if (mixedMenu.labels.length) break;
+    await sleep(200);
+  }
+  check(Boolean(mixedMenu && mixedBar && mixedBar.hidden >= 1 && mixedMenu.labels.length === mixedBar.hidden && mixedMenu.iconsPng === true), `the More menu lists the hidden bookmarks with PNG icons after mixed icons arrive (${mixedMenu ? mixedMenu.labels.length : 0} of ${mixedBar ? mixedBar.hidden : '?'})`);
+  await app.evaluate(() => { if (globalThis.__bmPopup && typeof globalThis.__bmPopup.callback === 'function') globalThis.__bmPopup.callback(); });
+  await sleep(200);
+
+  // 8. The Bookmarks dialog shows the website icon, or the letter when the website has none.
+  await page.click('#bookmarks-bar .bm-manage');
+  await page.waitForSelector('#modal-root .list-row', { timeout: 8000 });
+  await sleep(200);
+  const modalIcons = await page.evaluate((base2) => {
+    const rows = [...document.querySelectorAll('#modal-root .list-row')];
+    const rowSub = (row) => (row.querySelector('.row-sub') || {}).textContent || '';
+    const withImg = rows.filter((row) => Boolean(row.querySelector('.row-favicon.has-favicon img')));
+    const noIcon = rows.filter((row) => rowSub(row).startsWith(base2));
+    const box = rows[0] && rows[0].querySelector('.row-favicon');
+    const rect = box ? box.getBoundingClientRect() : null;
+    const firstImg = withImg[0] ? withImg[0].querySelector('.row-favicon.has-favicon img') : null;
+    return {
+      rows: rows.length,
+      withImg: withImg.length,
+      noIconCount: noIcon.length,
+      noIconLetters: noIcon.map((row) => { const el = row.querySelector('.row-favicon'); return el && !el.classList.contains('has-favicon') ? el.textContent : ''; }),
+      imgSrc: firstImg ? firstImg.src : '',
+      imgLoaded: Boolean(firstImg && firstImg.complete && firstImg.naturalWidth > 0),
+      box: rect ? { w: Math.round(rect.width), h: Math.round(rect.height) } : null,
+    };
+  }, BASE2);
+  check(Boolean(modalIcons && modalIcons.rows === 14 && modalIcons.withImg === 12 && modalIcons.imgSrc === iconUrl && modalIcons.imgLoaded), `the Bookmarks dialog shows the website icon on the 12 bookmarks that have one (${modalIcons && modalIcons.withImg} of ${modalIcons && modalIcons.rows})`);
+  check(Boolean(modalIcons && modalIcons.noIconCount === 2 && modalIcons.noIconLetters.join('') === 'NN'), 'the Bookmarks dialog keeps the letter badge for the 2 bookmarks without a website icon');
+  check(Boolean(modalIcons && modalIcons.box && modalIcons.box.w === 28 && modalIcons.box.h === 28), `the website icon keeps the 28x28 px dialog badge size (${modalIcons && modalIcons.box ? `${modalIcons.box.w}x${modalIcons.box.h}` : '?'})`);
+  await page.keyboard.press('Escape');
+  await sleep(300);
+
+  // 9. Homepage favorites: the website icon when available, the letter otherwise.
+  const allBookmarks = (await getState(app)).bookmarks || [];
+  const iconFavorite = allBookmarks.find((b) => b.title === 'Overflow Bookmark 12') || allBookmarks.find((b) => String(b.url).startsWith(BASE));
+  const plainFavorite = allBookmarks.find((b) => b.title === 'No Icon One');
+  if (iconFavorite) await page.evaluate((id) => window.satrine.updateBookmark({ id, onHome: true }), iconFavorite.id);
+  if (plainFavorite) await page.evaluate((id) => window.satrine.updateBookmark({ id, onHome: true }), plainFavorite.id);
+  await waitForState(app, (s) => (s.bookmarks || []).filter((b) => b.onHome).length >= 2, 'an icon favorite and a plain favorite are on the homepage');
+  await page.click('#new-tab-button');
+  let favInfo = null;
+  for (let i = 0; i < 50; i += 1) {
+    favInfo = await newTabInfo(app, `(() => {
+      const card = document.getElementById('dash-favorites-card');
+      if (!card) return null;
+      const items = [...card.querySelectorAll('.dash-fav')].map((a) => {
+        const img = a.querySelector('.dash-fav-icon.has-icon img');
+        const letter = a.querySelector('.dash-fav-icon:not(.has-icon)');
+        return {
+          name: (a.querySelector('.dash-fav-name') || {}).textContent || '',
+          hasImg: Boolean(img), src: img ? img.src : '', loaded: Boolean(img && img.complete && img.naturalWidth > 0),
+          letter: letter ? letter.textContent : '',
+        };
+      });
+      return items.length ? { items } : null;
+    })()`);
+    const withIcon = favInfo && favInfo.items.find((x) => x.name === (iconFavorite && iconFavorite.title));
+    const plain = favInfo && favInfo.items.find((x) => x.name === 'No Icon One');
+    if (withIcon && withIcon.hasImg && withIcon.loaded && withIcon.src === iconUrl && plain && !plain.hasImg && plain.letter === 'N') break;
+    await sleep(250);
+  }
+  const favWithIcon = favInfo && favInfo.items.find((x) => x.name === (iconFavorite && iconFavorite.title));
+  const favPlain = favInfo && favInfo.items.find((x) => x.name === 'No Icon One');
+  check(Boolean(favWithIcon && favWithIcon.hasImg && favWithIcon.loaded && favWithIcon.src === iconUrl), 'a homepage favorite with a website icon shows the icon instead of a letter');
+  check(Boolean(favPlain && !favPlain.hasImg && favPlain.letter === 'N'), 'a homepage favorite without a website icon keeps its letter');
+
   console.log(`\n${fails ? 'FAILED' : 'ALL'} ${fails ? `${fails} CHECK(S) FAILED` : 'BOOKMARK OVERFLOW CHECKS PASSED'}`);
 } catch (err) {
   fails += 1;
@@ -260,6 +473,7 @@ try {
 } finally {
   try { await app.close(); } catch (_) { /* ignore */ }
   try { server.close(); } catch (_) { /* ignore */ }
+  try { serverNoIcon.close(); } catch (_) { /* ignore */ }
   if (!fails) {
     try { fs.rmSync(TEST_ROOT, { recursive: true, force: true }); } catch (_) { /* ignore */ }
   } else {

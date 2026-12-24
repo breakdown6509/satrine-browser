@@ -13,22 +13,22 @@ account is needed for Tor, the Free VPN or Satrine AI.
 - **All downloads:** https://github.com/breakdown6509/satrine-browser/releases
 - **Change log:** [CHANGELOG.md](CHANGELOG.md) · **Release notes:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
 
-Satrine 1.6.2 update: [Install-Satrine-1.6.2.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.2/Install-Satrine-1.6.2.exe).
-Installed copies (1.5.x, 1.6.0, 1.6.1 and newer) find this update with Check for updates. The
-1.6.1 files stay on their release page.
+Satrine 1.6.3 update: [Install-Satrine-1.6.3.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.3/Install-Satrine-1.6.3.exe).
+Installed copies (1.5.x and newer) find this update with Check for updates. Earlier files stay on
+their release pages.
 
 | File | What it is |
 | --- | --- |
-| [Install-Satrine-1.6.2.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.2/Install-Satrine-1.6.2.exe) | Windows installer (current user, no admin rights) |
-| [Satrine-Portable-1.6.2-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.2/Satrine-Portable-1.6.2-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
-| [Satrine-Standalone-1.6.2-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.2/Satrine-Standalone-1.6.2-win-x64.exe) | Single-file app, no install |
-| [Satrine-Browser-1.6.2.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.2/Satrine-Browser-1.6.2.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
+| [Install-Satrine-1.6.3.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.3/Install-Satrine-1.6.3.exe) | Windows installer (current user, no admin rights) |
+| [Satrine-Portable-1.6.3-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.3/Satrine-Portable-1.6.3-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
+| [Satrine-Standalone-1.6.3-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.3/Satrine-Standalone-1.6.3-win-x64.exe) | Single-file app, no install |
+| [Satrine-Browser-1.6.3.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.3/Satrine-Browser-1.6.3.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
 
 - Use the **installer** or the **portable folder** for daily use. Both open in about 0.5 seconds
   (warm) or about 2 seconds on a cold start.
 - The **standalone exe** unpacks itself on every launch. It needs about 11 to 13 seconds before the
   app starts.
-- The 1.6.2 files above are not code-signed. Windows SmartScreen may warn you. Choose **More info
+- The 1.6.3 files above are not code-signed. Windows SmartScreen may warn you. Choose **More info
   → Run anyway** if you trust the file and got it from the links above. Satrine's build scripts
   can sign the installer: see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 - Portable mode keeps data in `SatrineData` and downloads in `Downloads` next to the exe. Nothing
@@ -39,7 +39,7 @@ Installed copies (1.5.x, 1.6.0, 1.6.1 and newer) find this update with Check for
 ```bash
 npm install    # installs Electron and downloads + checks Tor and the Free VPN engine
 npm start      # opens Satrine from source
-npm test       # 149 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
+npm test       # 151 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
 npm run dist       # builds dist/Install Satrine.exe
 npm run dist:signed    # same, with code signing (needs CSC_LINK and CSC_KEY_PASSWORD)
 npm run verify:signature # checks the Authenticode signatures of the built files
@@ -47,7 +47,7 @@ npm run portable   # builds the portable folder and zip in dist/
 npm run standalone # builds the single-file app in dist/
 npm run test:google-signin # Google sign-in bar check on the real GitHub and Google pages
 npm run test:phase1       # tab search, vertical tabs and restore-last-session check (22 checks, dev app)
-npm run test:bookmark-overflow # bookmarks bar » overflow menu check (26 checks, dev app)
+npm run test:bookmark-overflow # bookmarks bar overflow and website icon check (41 checks, dev app)
 npm run test:update       # GitHub releases update check with a local mock GitHub API (26 checks, dev app)
 node scripts/check-update.mjs # live check of the published release, signed manifest and 1.5.x feed (no token)
 ```
@@ -97,6 +97,13 @@ missing at start, the app runs the same checked setup again.
   bookmarks that are not shown; pick one to open it in the current tab, or Ctrl+click it to open
   a new tab. The arrow hides again when every bookmark fits, and the bar recalculates when the
   window changes size.
+- **Bookmark website icons (1.6.3):** bookmarks show the website's own icon (favicon) instead of
+  a colored letter when the site has one: in the bookmarks bar, the Bookmarks dialog, the »
+  More bookmarks menu and the My Favorite Websites card on the homepage. Satrine fetches the icon
+  from the bookmarked website itself (the page's icon link, then `/favicon.ico`) through the same
+  Tor, Free VPN or direct route as the tabs, with no cookies and no third-party icon service;
+  icons are cached in `bookmark-icons.json` for 30 days. A website without an icon keeps its
+  letter badge.
 - **Quick shortcuts:** the New Tab dashboard shows clock, weather, favorites, recent pages,
   downloads and shortcuts. **My Email** and **My Bank** show an **Add** button that opens a list of
   email provider or bank choices, and you can add your own shortcuts in **Settings → Appearance →
@@ -128,8 +135,10 @@ missing at start, the app runs the same checked setup again.
 
 - Web pages run sandboxed with Node.js disabled. Web pages get no IPC API, and the browser UI has
   a strict Content-Security-Policy and cannot navigate.
-- Camera, microphone, geolocation, notifications, MIDI and screen capture are denied. Page
-  favicons are not loaded in the browser chrome; letter icons are used instead.
+- Camera, microphone, geolocation, notifications, MIDI and screen capture are denied. Tabs and
+  history use letter badges, not page favicons. Bookmark icons are fetched directly from the
+  bookmarked website itself (no cookies, no third-party icon service); only clean image files
+  are accepted and shown.
 - **Sign in to Google and YouTube:** other sites see desktop Chrome values. On
   `accounts.google.com` and `accounts.youtube.com` the page uses Electron's own user agent and
   native Chromium values, and ad blocking is off, because Google rejects a browser that claims to
@@ -165,19 +174,20 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
 
 ## Data, build and test
 
-- **Data folder:** `%APPDATA%\Satrine` (`settings.json`, `bookmarks.json`, history, passwords,
-  logs, Tor and VPN data). Portable builds use `SatrineData` next to the exe.
+- **Data folder:** `%APPDATA%\Satrine` (`settings.json`, `bookmarks.json`, `bookmark-icons.json`,
+  history, passwords, logs, Tor and VPN data). Portable builds use `SatrineData` next to the exe.
 - **Build output:** `dist/` (installer, portable folder and zip, standalone exe, `win-unpacked`,
   clean zip). Run `npm run pack` for only `dist/win-unpacked`, and `npm run icon` to rebuild the
   app icon. **Code signing:** `npm run dist:signed` signs the build with `CSC_LINK` and
   `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and then checks the signatures. How to get a
   certificate and where to put it: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
-- **Tests:** `npm test` runs 149 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
+- **Tests:** `npm test` runs 151 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
   Quick Shortcuts steps. `npm run test:satine` runs 9 steps of the Satine dashboard, crawl,
   index health panel, synonyms, search and restart. `npm run test:google-signin` runs 21 checks
   of the Google sign-in bar, `npm run test:phase1` runs 22 checks of tab search, vertical tabs and
-  the restore bar, `npm run test:bookmark-overflow` runs 26 checks of the bookmarks bar arrow and
-  menu, and `npm run test:update` runs 26 checks of the GitHub releases update check.
+  the restore bar, `npm run test:bookmark-overflow` runs 41 checks of the bookmarks bar arrow,
+  menu and website icons (with the letter fallback), and `npm run test:update` runs 26 checks of
+  the GitHub releases update check.
 - **Updates:** Satrine 1.6.0 and newer read the public GitHub releases of
   `breakdown6509/satrine-browser`. Check for updates in Settings downloads and starts the
   installer at once when a newer release is uploaded. Install update always installs over the
@@ -219,7 +229,7 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
 - [docs/ADVANCED_DEVELOPMENT_TRACKER.md](docs/ADVANCED_DEVELOPMENT_TRACKER.md) — development
   tracker: status, files, tests and limits.
 - [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) — project audit, gaps, build notes and limits.
-- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.6.2 release notes.
+- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.6.3 release notes.
 - [docs/TESTING.md](docs/TESTING.md) — test report, build hashes and manual-check list.
 
 ## License and credits

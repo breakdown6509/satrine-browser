@@ -296,6 +296,8 @@
     .dash-fav { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 14px; background: rgba(10, 18, 36, .65); border: 1px solid rgba(42, 60, 96, .7); color: #f4f7fa; text-decoration: none; font-size: 13.5px; font-weight: 600; text-align: center; }
     .dash-fav:hover { border-color: rgba(var(--accent-rgb), .65); background: rgba(22, 34, 62, .85); }
     .dash-fav-icon { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; font-size: 19px; font-weight: 800; color: var(--amber-ink); background: linear-gradient(135deg, var(--amber2), var(--amber)); }
+    .dash-fav-icon.has-icon { padding: 8px; background: #fff; color: transparent; box-shadow: inset 0 0 0 1px rgba(8, 16, 28, .16); }
+    .dash-fav-icon.has-icon img { width: 100%; height: 100%; display: block; object-fit: contain; border-radius: 7px; pointer-events: none; }
     .dash-fav-name { overflow-wrap: anywhere; }
     /* Lists stay inside their card: the track can shrink to zero, so a long no-wrap name ends with "..." at the card edge. */
     .dash-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
@@ -323,6 +325,7 @@
     html.mode-easy .dash-title { font-size: 16px; }
     html.mode-easy .dash-fav { min-height: 112px; font-size: 16px; padding: 16px 10px; }
     html.mode-easy .dash-fav-icon { width: 54px; height: 54px; font-size: 22px; border-radius: 15px; }
+    html.mode-easy .dash-fav-icon.has-icon { padding: 9px; }
     html.mode-easy .dash-quick { padding: 20px 18px; }
     html.mode-easy .dash-quick-label { font-size: 18px; }
     html.mode-easy .dash-quick-icon { width: 46px; height: 46px; font-size: 20px; }

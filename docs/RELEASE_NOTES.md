@@ -1,3 +1,42 @@
+# Satrine 1.6.3 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.3 shows the website's own icon (favicon) on bookmarks instead of a colored letter
+when the website has one. The icon comes from the bookmarked website itself, with no third-party
+icon service. This installer is not code-signed (same as 1.6.2).
+
+## Highlights
+
+- **Bookmark website icons:** bookmarks in the bar, the Bookmarks dialog, the » More bookmarks
+  menu and the My Favorite Websites card on the homepage show the website icon when the site has
+  one. Satrine reads the icon links in the website's page (icon, shortcut icon and
+  apple-touch-icon, including inline images) and tries `/favicon.ico` when the page names no
+  icon. A website without an icon keeps the colored letter badge; a custom bookmark letter shows
+  too when there is no icon. History and tab badges stay letters.
+- **Private by design:** Satrine asks the bookmarked website itself for the icon. It uses no
+  third-party icon service, sends no cookies, and fetches icons through the same Tor, Free VPN or
+  direct route as the tabs, only after Tor is ready. Only clean image files are accepted (PNG,
+  JPEG, GIF, ICO, WebP, BMP and static SVG without scripts or external links, up to 64 KB).
+- **Saved icons:** icons are kept in `bookmark-icons.json` in the Satrine data folder for 30 days;
+  a website without an icon is asked again at most once a day. Old icons for removed bookmarks are
+  cleaned out.
+- **All 1.6.2 features are included:** updates install over the installed desktop copy (the
+  Desktop version) with `/currentuser /D=<folder>`, the bookmarks bar overflow arrow », Satine
+  search in a SQLite database with the Index health panel, and the 1.6.0 tab tools.
+- **Downloads:** the GitHub release `v1.6.3` holds the installer (`Install-Satrine-1.6.3.exe`),
+  the portable zip, the standalone exe, the clean zip and the signed `update-manifest.json`.
+  Installed 1.5.x copies find 1.6.3 on the public legacy feed; 1.6.0 and newer copies find it on
+  the GitHub releases check. The installer is not code-signed.
+- **Tests:** 151 unit tests (new tests cover the icon helpers and the app wiring),
+  `npm run test:bookmark-overflow` 41 checks (website icons in the bar, menu, dialog and homepage,
+  plus the letter fallback for a site without an icon), `npm run test:update` 26 checks, and the
+  installer default-folder check (updates the installed desktop copy in place and leaves 1.6.3
+  installed).
+
+---
+
 # Satrine 1.6.2 — Release Notes
 
 Release date: December 24, 2026

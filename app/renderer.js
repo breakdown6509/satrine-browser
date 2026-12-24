@@ -150,6 +150,7 @@
   // Bookmarks that do not fit in the bookmarks bar; the "More bookmarks" arrow lists them.
   let bookmarkOverflowItems = [];
   const bookmarkLetterIconCache = new Map();
+  const bookmarkFaviconPngCache = new Map();
   let scamState = { input: '', result: null, error: '', busy: false, aiConfirm: false, aiPrompt: '' };
   let whereState = { query: '', when: 'all', result: null, busy: false, error: '' };
   let readerState = { title: '', url: '', blocks: [], scale: 1, error: '' };
@@ -414,6 +415,25 @@
   }
   function hostOf(url) {
     try { return new URL(url).hostname.replace(/^www\./, ''); } catch (_) { return ''; }
+  }
+  function bookmarkIconForUrl(url) {
+    try {
+      if (!state || !state.bookmarkIcons || !url) return '';
+      const value = state.bookmarkIcons[new URL(url).origin];
+      return typeof value === 'string' && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(value) ? value : '';
+    } catch (_) { return ''; }
+  }
+  // Bookmark badge: the website's own icon when it was found, else the custom letters or the
+  // colored site letter. The outer class keeps the same size for both kinds.
+  function bookmarkBadgeHtml(title, url, customIcon, cls) {
+    const hue = hueFor(hostOf(url) || title);
+    const favicon = bookmarkIconForUrl(url);
+    if (favicon) {
+      return `<span class="${cls} has-favicon" style="--h:${hue}" aria-hidden="true"><img src="${esc(favicon)}" alt="" draggable="false"></span>`;
+    }
+    const custom = String(customIcon || '').trim().slice(0, 2);
+    const letter = custom ? custom.toUpperCase() : siteLetter(title, url);
+    return `<span class="${cls}${custom ? ' custom-icon' : ''}" style="--h:${hue}" aria-hidden="true">${esc(letter)}</span>`;
   }
   function activeTab() {
     if (!state) return null;
@@ -916,7 +936,7 @@
     const chips = state.bookmarks.slice(0, 160).map((b, i) => {
       const title = b.title || hostOf(b.url) || b.url;
       return `<button type="button" class="bm-chip" data-url="${esc(b.url)}" data-bm-index="${i}" title="${esc(`${title} — ${b.url}`)}">
-        <span class="bm-letter" style="--h:${hueFor(hostOf(b.url) || title)}">${esc(siteLetter(title, b.url))}</span>
+        ${bookmarkBadgeHtml(title, b.url, '', 'bm-letter')}
         <span class="bm-title">${esc(title)}</span></button>`;
     }).join('');
     els.bookmarksBar.innerHTML = `<div class="bm-track">${chips}</div>
@@ -1000,13 +1020,55 @@
     return dataUrl;
   }
 
+  // Website icon as a 32 px PNG for the native overflow menu (the menu needs PNG data URLs).
+  function bookmarkFaviconPng(dataUrl) {
+    if (bookmarkFaviconPngCache.has(dataUrl)) return bookmarkFaviconPngCache.get(dataUrl);
+    const job = new Promise((resolve) => {
+      try {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) { resolve(''); return; }
+            const w = img.naturalWidth || 1;
+            const h = img.naturalHeight || 1;
+            const scale = Math.min(30 / w, 30 / h);
+            const dw = Math.max(1, Math.round(w * scale));
+            const dh = Math.max(1, Math.round(h * scale));
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, (32 - dw) / 2, (32 - dh) / 2, dw, dh);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (_) { resolve(''); }
+        };
+        img.onerror = () => resolve('');
+        img.src = dataUrl;
+      } catch (_) { resolve(''); }
+    });
+    if (bookmarkFaviconPngCache.size > 300) bookmarkFaviconPngCache.clear();
+    bookmarkFaviconPngCache.set(dataUrl, job);
+    return job;
+  }
+
+  async function bookmarkMenuIcon(title, url) {
+    const favicon = bookmarkIconForUrl(url);
+    if (favicon) {
+      const png = await bookmarkFaviconPng(favicon);
+      if (png) return png;
+    }
+    return bookmarkLetterIcon(title, url);
+  }
+
   async function openBookmarkOverflowMenu(button) {
     if (!bookmarkOverflowItems.length) layoutBookmarkOverflow();
     if (!bookmarkOverflowItems.length) return;
-    const items = bookmarkOverflowItems.map((b) => {
+    const items = await Promise.all(bookmarkOverflowItems.map(async (b) => {
       const title = b.title || hostOf(b.url) || b.url;
-      return { title, url: b.url, icon: bookmarkLetterIcon(title, b.url) };
-    });
+      return { title, url: b.url, icon: await bookmarkMenuIcon(title, b.url) };
+    }));
     const rect = button.getBoundingClientRect();
     button.setAttribute('aria-expanded', 'true');
     let res = null;
@@ -1491,7 +1553,6 @@
     const rows = items.map((b) => {
       const title = b.title || hostOf(b.url) || b.url;
       const index = state.bookmarks.findIndex((x) => x.id === b.id);
-      const badge = b.icon ? String(b.icon).toUpperCase().slice(0, 2) : siteLetter(title, b.url);
       const editing = bookmarkEditId === b.id;
       // A background state update can rebuild this dialog while a favorite is being edited.
       // Read the values already in the form first so unsaved words are never replaced by old data.
@@ -1530,7 +1591,7 @@
             <button type="button" class="row-x" data-remove-bookmark="${esc(b.id)}" title="Delete bookmark" aria-label="Delete bookmark">${icon('trash')}</button>
           </div>`;
       return `<div class="list-row${editing ? ' editing' : ''}" data-bookmark-row="${esc(b.id)}">
-        <span class="row-favicon${b.icon ? ' custom-icon' : ''}" style="--h:${hueFor(hostOf(b.url) || title)}">${esc(badge)}</span>
+        ${bookmarkBadgeHtml(title, b.url, b.icon, 'row-favicon')}
         ${main}
       </div>`;
     }).join('');

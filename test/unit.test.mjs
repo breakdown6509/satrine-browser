@@ -3786,7 +3786,7 @@ test('bookmarks bar overflow: hidden bookmarks become a clean native menu with l
   assert.ok(indexHtml.includes('<symbol id="i-chevrons-right"') && css.includes('.bm-more') && css.includes('.bm-chip-hidden') && css.includes('.bm-track'), 'styles and icon exist for the overflow arrow');
   assert.ok(main.includes('event.ctrlKey || event.metaKey') && main.includes("sendCommand('open-bookmark-url', { url: item.url, newTab })"), 'Ctrl+click on a menu item asks for a new tab');
   assert.ok(renderer.includes('fire(api.go(payload.url, { newTab: Boolean(payload.newTab) }))'), 'the browser UI opens a Ctrl+clicked menu bookmark in a new tab');
-  assert.ok(!renderer.includes('bookmarkOverflowItems.slice(0, 80)') && renderer.includes('bookmarkOverflowItems.map((b) => {'), 'the browser UI sends every hidden bookmark; the menu size lives in the helper');
+  assert.ok(!renderer.includes('bookmarkOverflowItems.slice(0, 80)') && renderer.includes('bookmarkOverflowItems.map(async (b) => {'), 'the browser UI sends every hidden bookmark; the menu size lives in the helper');
   assert.ok(main.includes('callback: () => resolve({ ok: true, count: template.length })'), 'the menu result resolves when the native menu closes (aria-expanded stays true)');
   assert.ok(renderer.includes("getComputedStyle(track).columnGap") && !renderer.includes('const GAP = 3;'), 'the fit rule reads the real chip gap from the styles');
   assert.ok(css.includes('body[data-mode="easy"] .bm-manage, body[data-mode="easy"] .bm-more') && css.includes('body[data-theme="light"]:not(.high-contrast) .bm-manage, body[data-theme="light"]:not(.high-contrast) .bm-more'), 'Easy Mode sizes and the light theme color cover the arrow too');
@@ -3818,4 +3818,138 @@ test('Satrine update installer arguments pin the update to the installed desktop
   assert.ok(renderer.includes('always installs over the installed desktop copy (the Desktop version) in the same folder'), 'Settings explains that updates install over the installed desktop copy');
   const publishScript = fs.readFileSync(path.join(appRoot, 'scripts', 'publish-update.mjs'), 'utf8');
   assert.ok(publishScript.includes('for (let attempt = 1; attempt <= 6; attempt += 1)') && publishScript.includes('read-back is retried a few times'), 'the publish tool retries the legacy feed read-back');
+});
+
+test('bookmark website icons: origins, declared icon links, image checks and clean cache', () => {
+  const icons = require('../lib/bookmark-icons.js');
+  const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3J0QAAAABJRU5ErkJggg==';
+  const PNG = Buffer.from(PNG_B64, 'base64');
+
+  // Origin key: the icon belongs to the website origin, not the full page address.
+  assert.equal(icons.iconOrigin('https://Example.com:443/watch?v=1#x'), 'https://example.com');
+  assert.equal(icons.iconOrigin('http://127.0.0.1:8080/page'), 'http://127.0.0.1:8080');
+  assert.equal(icons.iconOrigin('https://example.com:8443/a'), 'https://example.com:8443');
+  for (const bad of ['javascript:alert(1)', 'file:///C:/secret.txt', 'data:image/png;base64,AAAA', 'ftp://example.com/', 'not a url', '', null]) {
+    assert.equal(icons.iconOrigin(bad), '', `no icon origin for ${bad}`);
+  }
+
+  // Declared icon links: plain icon links come first, apple-touch icons after; other links are ignored.
+  const html = `<!doctype html><html><head>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="mask-icon" href="/mask.svg" color="#000">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="shortcut icon" href="icons/fav.ico?v=2">
+    <link rel="icon" type="image/png" href="/fav.png&amp;x=1">
+    <link rel="icon" href="javascript:alert(1)">
+    <link rel="icon" href="data:image/png;base64,${PNG_B64}">
+    <link rel='icon' href='//cdn.example.com/icon.svg'>
+  </head></html>`;
+  assert.deepEqual(icons.parseIconLinks(html, 'https://example.com/page/one'), [
+    'https://example.com/page/icons/fav.ico?v=2',
+    'https://example.com/fav.png&x=1',
+    `data:image/png;base64,${PNG_B64}`,
+    'https://cdn.example.com/icon.svg',
+  ], 'icon links resolve against the page address, inline data icons are checked and mask/style links are ignored');
+  assert.deepEqual(icons.parseIconLinks('<link rel="apple-touch-icon" href="/touch.png"><link rel="icon" href="/fav.ico">', 'https://example.com/'),
+    ['https://example.com/fav.ico', 'https://example.com/touch.png'], 'plain icon links come before apple-touch icons');
+  assert.deepEqual(icons.parseIconLinks('<link rel="icon" href="relative.png"><link rel="icon" href="http://[bad">', 'https://example.com/dir/page'), ['https://example.com/dir/relative.png'], 'bad links are skipped');
+  assert.deepEqual(icons.parseIconLinks('<link rel="preload" href="/fav.ico"><link rel="icon" href="data:text/html;base64,AAAA">', 'https://example.com/'), [], 'non-icon links and unsafe data URLs give no icon');
+  assert.deepEqual(icons.parseIconLinks('', 'https://example.com/'), []);
+  const many = Array.from({ length: 10 }, (_, i) => `<link rel="icon" href="/i${i}.png">`).join('');
+  assert.equal(icons.parseIconLinks(many, 'https://example.com/').length, icons.MAX_ICON_LINKS, 'the number of icon candidates is capped');
+
+  // Image bytes: real raster signatures are accepted; HTML, text and oversized files are not.
+  assert.equal(icons.dataUrlForIcon(PNG).ok, true);
+  assert.equal(icons.dataUrlForIcon(PNG).dataUrl, `data:image/png;base64,${PNG_B64}`);
+  assert.equal(icons.dataUrlForIcon(PNG).mime, 'image/png');
+  assert.equal(icons.dataUrlForIcon(Buffer.from([0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0])).mime, 'image/x-icon');
+  assert.equal(icons.dataUrlForIcon(Buffer.from('GIF89a' + 'x'.repeat(12))).mime, 'image/gif');
+  assert.equal(icons.dataUrlForIcon(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0, 0])).mime, 'image/jpeg');
+  assert.equal(icons.dataUrlForIcon(Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(8)])).mime, 'image/webp');
+  assert.equal(icons.dataUrlForIcon(Buffer.concat([Buffer.from('BM'), Buffer.alloc(32)])).mime, 'image/bmp');
+  for (const bad of [Buffer.from('<html><body>Not an icon</body></html>'), Buffer.from('not an image'), Buffer.alloc(0), null]) {
+    assert.equal(icons.dataUrlForIcon(bad).ok, false, 'text and empty data are not icons');
+  }
+  assert.equal(icons.dataUrlForIcon(Buffer.alloc(icons.MAX_ICON_BYTES + 1)).reason, 'too-big', 'oversized icons are rejected');
+  assert.equal(icons.dataUrlForIcon(Buffer.concat([PNG, Buffer.alloc(icons.MAX_ICON_BYTES)])).reason, 'too-big', 'a PNG with too much extra data is rejected');
+
+  // SVG icons are accepted only when they are clean, static vector art.
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><defs><linearGradient id="g"><stop offset="0" stop-color="#2f7bd6"/></linearGradient></defs><rect width="16" height="16" fill="url(#g)"/><use href="#g"/></svg>';
+  const svgCheck = icons.dataUrlForIcon(Buffer.from(svg, 'utf8'));
+  assert.equal(svgCheck.ok, true, 'a clean SVG icon is accepted');
+  assert.equal(svgCheck.mime, 'image/svg+xml');
+  assert.equal(svgCheck.dataUrl, 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64'));
+  for (const badSvg of [
+    '<svg onload="alert(1)"><rect width="1" height="1"/></svg>',
+    '<svg><script>alert(1)</script></svg>',
+    '<svg><foreignObject><body>x</body></foreignObject></svg>',
+    '<svg><image href="https://tracker.example/pixel.png"/></svg>',
+    '<svg><a href="javascript:alert(1)">x</a></svg>',
+    '<svg><use href="https://tracker.example/sprite.svg#x"/></svg>',
+    '<svg><rect style="fill:url(https://tracker.example/p.svg#g)"/></svg>',
+    '<svg><rect onclick="alert(1)"/></svg>',
+    '<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///C:/secret">]><svg>&xxe;</svg>',
+    '<svg><style>@import "https://tracker.example/x.css";</style></svg>',
+  ]) {
+    assert.equal(icons.dataUrlForIcon(Buffer.from(badSvg, 'utf8')).ok, false, `unsafe SVG is rejected: ${badSvg.slice(0, 42)}`);
+  }
+  assert.equal(icons.dataUrlForIcon(Buffer.from('<svg>' + ' '.repeat(icons.MAX_SVG_BYTES) + '</svg>')).ok, false, 'an oversized SVG is rejected');
+
+  // Data URL check: HTML data URLs and fake image data are rejected; real images become canonical.
+  assert.equal(icons.sanitizeIconDataUrl(`data:image/png;base64,${PNG_B64}`), `data:image/png;base64,${PNG_B64}`);
+  assert.equal(icons.sanitizeIconDataUrl(`data:image/jpeg;base64,${PNG_B64}`), `data:image/png;base64,${PNG_B64}`, 'the real image type replaces a wrong label');
+  for (const bad of ['data:text/html;base64,AAAA', 'data:image/png;base64,AAAA', `https://example.com/icon.png`, '', null, 'data:image/png;base64,' + 'A'.repeat(icons.MAX_ICON_DATA_CHARS)]) {
+    assert.equal(icons.sanitizeIconDataUrl(bad), '', `bad icon data URL rejected: ${String(bad).slice(0, 36)}`);
+  }
+
+  // Saved cache: bad origins and bad data are dropped, misses follow icons, the list is capped.
+  const clean = icons.cleanIconCache({
+    icons: {
+      'https://good.example': { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: 200 },
+      'https://older.example': { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: 100 },
+      'https://bad.example': { dataUrl: 'data:text/html;base64,AAAA', fetchedAt: 300 },
+      'javascript:alert(1)': { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: 300 },
+      'https://nodate.example': { dataUrl: `data:image/png;base64,${PNG_B64}` },
+      'https://good.example/path': { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: 300 },
+    },
+    misses: { 'https://miss.example': 500, 'https://good.example': 600, 'not-an-origin': 700 },
+  });
+  assert.deepEqual(Object.keys(clean.icons).sort(), ['https://good.example', 'https://older.example']);
+  assert.deepEqual(clean.misses, { 'https://miss.example': 500 }, 'a miss is dropped when an icon exists and bad keys are ignored');
+  const big = { icons: {}, misses: {} };
+  for (let i = 0; i < icons.MAX_CACHE_ENTRIES + 12; i += 1) {
+    big.icons[`https://site${i}.example`] = { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: i + 1 };
+  }
+  const capped = icons.cleanIconCache(big);
+  assert.equal(Object.keys(capped.icons).length, icons.MAX_CACHE_ENTRIES, 'the icon cache keeps at most MAX_CACHE_ENTRIES entries');
+  assert.equal(capped.icons['https://site0.example'], undefined, 'the oldest entries are dropped first');
+  assert.ok(capped.icons[`https://site${icons.MAX_CACHE_ENTRIES + 11}.example`], 'the newest entry is kept');
+  assert.deepEqual(icons.cleanIconCache(null), { icons: {}, misses: {} });
+});
+
+test('bookmark website icons: website fetch wiring, renderer badges, overflow PNG and homepage favorites', () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const main = readRel('main.js').replace(/\r\n/g, '\n');
+  const renderer = readRel('app/renderer.js').replace(/\r\n/g, '\n');
+  const css = readRel('app/styles.css');
+  const newtab = readRel('app/newtab.html');
+  const tabPreload = readRel('app/tab-preload.js');
+  assert.ok(main.includes("require('./lib/bookmark-icons')") && main.includes("const BOOKMARK_ICONS_FILE = path.join(USER_DATA_DIR, 'bookmark-icons.json');"), 'main uses the bookmark icon helper and its cache file');
+  assert.ok(main.includes("session.fromPartition('satrine-bookmark-icons', { cache: false })") && main.includes('bookmarkIconSession.setUserAgent(USER_AGENT') && main.includes('bookmarkIconSession.setPermissionRequestHandler'), 'bookmark icons use an in-memory session with the normal browser identity and no permissions');
+  assert.ok(main.includes('return [normalSession, aiSession, privateSession, bookmarkIconSession,') && main.includes('try { scheduleBookmarkIcons(600); }'), 'the icon session follows the same proxy route as tabs and waits for Tor or Free VPN');
+  const fetchBlock = main.slice(main.indexOf('async function fetchBookmarkIcon(origin)'), main.indexOf('async function runBookmarkIconBatch()'));
+  assert.ok(fetchBlock.includes("credentials: 'omit'") && fetchBlock.includes("cache: 'no-store'") && fetchBlock.includes("parseIconLinks(") && fetchBlock.includes('${origin}/favicon.ico'), 'icons are fetched from the bookmarked website itself without cookies: its declared link first, then /favicon.ico');
+  assert.ok(!main.includes('google.com/s2') && !main.includes('icons.duckduckgo.com') && !renderer.includes('google.com/s2') && !renderer.includes('icons.duckduckgo.com'), 'no third-party icon service is used');
+  assert.ok(main.includes('async function readLimitedResponse(res, maxBytes)') && main.includes('bookmarkIconsLib.MAX_PAGE_HTML_BYTES') && main.includes('bookmarkIconsLib.MAX_ICON_BYTES'), 'page and icon downloads have byte limits');
+  assert.ok(main.includes('let iconsRev = 0;') && main.includes('const lastSentCollections = { bookmarks: -1, history: -1, icons: -1 };') && main.includes('data.bookmarkIcons = bookmarkIconsPayload();') && main.includes('lastSentCollections.icons = iconsRev;'), 'the state carries the website icons only when they change');
+  assert.ok(main.includes('  saveBookmarks();\n') && main.includes('  lastSentCollections.icons = -1;\n') && main.includes('  scheduleBookmarkIcons(600);\n'), 'bookmark changes resend the icons and look for missing icons');
+  assert.ok(main.includes('iconImage: bookmarkIconFor(b.url)') && main.includes('loadBookmarkIconCache();'), 'homepage favorites carry the icon image and the cache loads at startup');
+  assert.ok(main.includes('if (loaded || missing) log(`Bookmark icons: ${loaded} website icon(s) loaded, ${missing} not available.`);') && !main.includes('Bookmark icons: ${loaded} website icon(s) loaded, ${missing} not available. error'), 'the icon summary log line stays clear of error words');
+  assert.ok(renderer.includes('function bookmarkIconForUrl(url)') && renderer.includes('function bookmarkBadgeHtml(title, url, customIcon, cls)') && renderer.includes('class="${cls} has-favicon"') && renderer.includes('<img src="${esc(favicon)}" alt="" draggable="false">'), 'the browser UI picks the website icon first');
+  assert.ok(renderer.includes("bookmarkBadgeHtml(title, b.url, '', 'bm-letter')") && renderer.includes("bookmarkBadgeHtml(title, b.url, b.icon, 'row-favicon')"), 'the bar and the Bookmarks dialog both use the shared badge');
+  assert.ok(renderer.includes('function bookmarkFaviconPng(dataUrl)') && renderer.includes('function bookmarkMenuIcon(title, url)') && renderer.includes('icon: await bookmarkMenuIcon(title, b.url)'), 'the overflow menu turns the website icon into a 32 px PNG and falls back to the letter');
+  assert.ok(css.includes('.bm-letter.has-favicon, .row-favicon.has-favicon') && css.includes('.bm-letter.has-favicon img, .row-favicon.has-favicon img') && css.includes('.row-favicon.has-favicon { padding: 3px; }'), 'the website icon keeps the badge size in the bar and the dialog');
+  assert.ok(newtab.includes('.dash-fav-icon.has-icon') && newtab.includes('.dash-fav-icon.has-icon img') && tabPreload.includes('fav.iconImage') && tabPreload.includes("badge.classList.add('has-icon')") && tabPreload.includes("el('img', 'dash-fav-img')"), 'homepage favorites show the icon image and keep the letter fallback');
+  assert.ok(readRel('app/newtab.html').includes("img-src 'self' data:") && readRel('app/index.html').includes("img-src 'self' data:"), 'the page CSP allows data: images');
 });

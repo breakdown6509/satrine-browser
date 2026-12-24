@@ -4,6 +4,23 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.6.3 — December 24, 2026
+
+- **Bookmark website icons:** bookmarks now show the website's own icon (favicon) instead of the
+  colored letter when the site has one: in the bookmarks bar, the Bookmarks dialog, the » More
+  bookmarks menu and the My Favorite Websites card on the homepage. Satrine asks the bookmarked
+  website itself for its icon (the icon link in the page, then `/favicon.ico`); it uses no
+  third-party icon service, sends no cookies and follows the same Tor, Free VPN or direct route
+  as your tabs. Only clean PNG, JPEG, GIF, ICO, WebP, BMP and static SVG images up to 64 KB are
+  used. Icons are saved in `bookmark-icons.json` for 30 days; a website without an icon is asked
+  again at most once a day and keeps its letter badge. Custom bookmark letters still show when
+  the website has no icon. History and tab badges stay letters.
+- **Release files:** the GitHub release `v1.6.3` holds the installer, portable zip, standalone
+  exe and clean zip. Installed 1.5.x copies find 1.6.3 on the public legacy feed; installed 1.6.0
+  and newer copies find it with Check for updates. The installer is not code-signed.
+- Tests: 151 unit tests, `npm run test:bookmark-overflow` (41 checks), `npm run test:update`
+  (26 checks), installer default-folder check.
+
 ## 1.6.2 — December 24, 2026
 
 - **Updates always install over the desktop copy:** Install update now starts Satrine Setup with

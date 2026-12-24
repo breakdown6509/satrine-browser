@@ -28,6 +28,7 @@ const {
 } = require('./lib/google-signin-bar');
 const { sleepCandidates, lastSessionSummary } = require('./lib/tab-extras');
 const { bookmarkOverflowMenuItems } = require('./lib/bookmark-overflow');
+const bookmarkIconsLib = require('./lib/bookmark-icons');
 const {
   MAX_THEME_IMAGE_BYTES, THEME_IMAGE_TYPES, detectImageMime, isSupportedThemeImage,
 } = require('./lib/theme-image');
@@ -360,6 +361,11 @@ const SESSION_FILE = path.join(USER_DATA_DIR, 'session.json');
 const REMEMBER_SESSION_FILE = path.join(USER_DATA_DIR, 'remember-session.json');
 const ASSIST_FILE = path.join(USER_DATA_DIR, 'family-assist.json');
 const BOOKMARKS_BACKUP_FILE = path.join(USER_DATA_DIR, 'bookmarks-backup.json');
+const BOOKMARK_ICONS_FILE = path.join(USER_DATA_DIR, 'bookmark-icons.json');
+const BOOKMARK_ICON_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const BOOKMARK_ICON_MISS_TTL_MS = 24 * 60 * 60 * 1000;
+const BOOKMARK_ICON_MAX_PER_RUN = 250;
+const BOOKMARK_ICON_CONCURRENCY = 3;
 const HELLO_UNLOCK_FILE = path.join(USER_DATA_DIR, 'hello-unlock.json');
 const SETTINGS_HISTORY_FILE = path.join(USER_DATA_DIR, 'settings-history.json');
 const ACTIVITY_FILE = path.join(USER_DATA_DIR, 'activity.json');
@@ -410,7 +416,12 @@ let bookmarks = [];
 let history = [];
 let bookmarksRev = 0;
 let historyRev = 0;
-const lastSentCollections = { bookmarks: -1, history: -1 };
+let iconsRev = 0;
+const lastSentCollections = { bookmarks: -1, history: -1, icons: -1 };
+let bookmarkIconCache = { icons: {}, misses: {} };
+let bookmarkIconSession = null;
+let bookmarkIconTimer = null;
+let bookmarkIconRunning = false;
 let broadcastTimer = null;
 let lastBroadcastAt = 0;
 let broadcastQueued = false;
@@ -1631,7 +1642,7 @@ function proxyConfigForRoute() {
 }
 
 function proxySessions() {
-  return [normalSession, aiSession, privateSession, ...(advanced ? advanced.sessions() : [])].filter(Boolean);
+  return [normalSession, aiSession, privateSession, bookmarkIconSession, ...(advanced ? advanced.sessions() : [])].filter(Boolean);
 }
 
 // Serialize every proxy change. The target config is read when the job runs, so an older
@@ -1645,6 +1656,8 @@ function applyProxy() {
     // A switch to Direct, or a route that just became ready, releases tabs that were held waiting.
     // A navigation problem must never reject the proxy change itself.
     try { flushPendingNavigations(); } catch (err) { log(`pending navigation flush error: ${err.message}`); }
+    // Bookmark icons wait for the route (Tor or Free VPN) before they contact any website.
+    try { scheduleBookmarkIcons(600); } catch (_) { /* ignore */ }
   };
   proxyApplyChain = proxyApplyChain.then(job, job);
   return proxyApplyChain;
@@ -2339,8 +2352,10 @@ function snapshot({ lean = false } = {}) {
   };
   // Static Companion content (lessons, default Family & Friends links, permission names) travels once.
   if (!lean) data.companion = getCompanionLib().clientInfo();
-  // Bookmarks and history are large. Send them only when they changed (or on a full state request).
+  // Bookmarks, their website icons and history are large. Send them only when they changed
+  // (or on a full state request).
   if (!lean || lastSentCollections.bookmarks !== bookmarksRev) data.bookmarks = bookmarks;
+  if (!lean || lastSentCollections.icons !== iconsRev) data.bookmarkIcons = bookmarkIconsPayload();
   if (!lean || lastSentCollections.history !== historyRev) data.history = history;
   return data;
 }
@@ -2349,6 +2364,7 @@ function sendStateNow() {
   if (!win || win.isDestroyed()) return;
   const payload = snapshot({ lean: true });
   lastSentCollections.bookmarks = bookmarksRev;
+  lastSentCollections.icons = iconsRev;
   lastSentCollections.history = historyRev;
   win.webContents.send('state:changed', payload);
   try { syncTabMenu(); } catch (_) { /* ignore */ }
@@ -3263,7 +3279,9 @@ function saveHistory() {
 
 function saveBookmarks() {
   bookmarksRev += 1;
+  lastSentCollections.icons = -1;
   try { bookmarksStore.set(bookmarks); } catch (err) { log(`bookmarks save error: ${err.message}`); }
+  scheduleBookmarkIcons(600);
 }
 
 function writeBookmarksBackup(list = bookmarks) {
@@ -3283,6 +3301,219 @@ function readBookmarksBackup() {
     const list = raw && Array.isArray(raw.bookmarks) ? raw.bookmarks : [];
     return list.filter((item) => item && typeof item.url === 'string' && normalizeWebUrl(item.url));
   } catch (_) { return []; }
+}
+
+// ---------------------------------------------------------------------------
+// Bookmark website icons (favicons)
+// The icon is fetched from the bookmarked website itself (its declared icon link or
+// /favicon.ico) through the same proxy route as tabs, with no cookies and no referrer.
+// Results are cached in bookmark-icons.json; a letter badge stays as the fallback.
+// ---------------------------------------------------------------------------
+function bookmarkIconFor(url) {
+  const origin = bookmarkIconsLib.iconOrigin(url);
+  const entry = origin ? bookmarkIconCache.icons[origin] : null;
+  return entry && typeof entry.dataUrl === 'string' ? entry.dataUrl : '';
+}
+
+function bookmarkIconsPayload() {
+  const out = {};
+  const origins = new Set();
+  for (const b of bookmarks) {
+    const origin = bookmarkIconsLib.iconOrigin(b && b.url);
+    if (origin) origins.add(origin);
+  }
+  for (const origin of origins) {
+    const entry = bookmarkIconCache.icons[origin];
+    if (entry && typeof entry.dataUrl === 'string') out[origin] = entry.dataUrl;
+  }
+  return out;
+}
+
+function loadBookmarkIconCache() {
+  try {
+    const raw = fs.existsSync(BOOKMARK_ICONS_FILE) ? JSON.parse(fs.readFileSync(BOOKMARK_ICONS_FILE, 'utf8')) : null;
+    bookmarkIconCache = bookmarkIconsLib.cleanIconCache(raw);
+  } catch (_) {
+    bookmarkIconCache = { icons: {}, misses: {} };
+  }
+}
+
+function saveBookmarkIcons() {
+  try {
+    const origins = new Set();
+    for (const b of bookmarks) {
+      const origin = bookmarkIconsLib.iconOrigin(b && b.url);
+      if (origin) origins.add(origin);
+    }
+    const now = Date.now();
+    const next = { version: 1, icons: {}, misses: {} };
+    for (const origin of Object.keys(bookmarkIconCache.icons || {})) {
+      if (!origins.has(origin)) continue;
+      const entry = bookmarkIconCache.icons[origin];
+      if (!entry || typeof entry.dataUrl !== 'string') continue;
+      if (now - (Number(entry.fetchedAt) || 0) > BOOKMARK_ICON_TTL_MS) continue;
+      next.icons[origin] = { dataUrl: entry.dataUrl, fetchedAt: Number(entry.fetchedAt) || 0 };
+    }
+    for (const origin of Object.keys(bookmarkIconCache.misses || {})) {
+      if (!origins.has(origin) || next.icons[origin]) continue;
+      const missedAt = Number(bookmarkIconCache.misses[origin]) || 0;
+      if (missedAt && now - missedAt <= BOOKMARK_ICON_MISS_TTL_MS) next.misses[origin] = missedAt;
+    }
+    const tmp = `${BOOKMARK_ICONS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, BOOKMARK_ICONS_FILE);
+  } catch (err) {
+    log(`bookmark icons save: ${err.message}`);
+  }
+}
+
+function pendingBookmarkIconOrigins() {
+  const now = Date.now();
+  const out = [];
+  const seen = new Set();
+  for (const b of bookmarks) {
+    const origin = bookmarkIconsLib.iconOrigin(b && b.url);
+    if (!origin || seen.has(origin)) continue;
+    seen.add(origin);
+    const cached = bookmarkIconCache.icons[origin];
+    if (cached && typeof cached.dataUrl === 'string' && now - (Number(cached.fetchedAt) || 0) < BOOKMARK_ICON_TTL_MS) continue;
+    const missedAt = Number(bookmarkIconCache.misses[origin]) || 0;
+    if (missedAt && now - missedAt < BOOKMARK_ICON_MISS_TTL_MS) continue;
+    out.push(origin);
+    if (out.length >= BOOKMARK_ICON_MAX_PER_RUN) break;
+  }
+  return out;
+}
+
+function scheduleBookmarkIcons(delay = 600) {
+  if (!bookmarkIconSession || bookmarkIconTimer) return;
+  bookmarkIconTimer = setTimeout(() => {
+    bookmarkIconTimer = null;
+    runBookmarkIconBatch().catch((err) => log(`bookmark icons: ${err && err.message ? err.message : err}`));
+  }, Math.max(50, Number(delay) || 600));
+}
+
+async function readLimitedResponse(res, maxBytes) {
+  const length = Number(res.headers.get('content-length') || 0);
+  if (length && length > maxBytes) throw new Error('too large');
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const whole = Buffer.from(await res.arrayBuffer());
+    if (whole.length > maxBytes) throw new Error('too large');
+    return whole;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      if (!part.value || !part.value.byteLength) continue;
+      total += part.value.byteLength;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch (_) { /* ignore */ }
+        throw new Error('too large');
+      }
+      chunks.push(Buffer.from(part.value.buffer, part.value.byteOffset, part.value.byteLength));
+    }
+  } finally {
+    try { reader.releaseLock(); } catch (_) { /* ignore */ }
+  }
+  return Buffer.concat(chunks, total);
+}
+
+async function fetchIconBytes(url) {
+  if (!bookmarkIconSession) return '';
+  try {
+    const res = await bookmarkIconSession.fetch(url, {
+      method: 'GET',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'follow',
+      headers: { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res || !res.ok) return '';
+    const bytes = await readLimitedResponse(res, bookmarkIconsLib.MAX_ICON_BYTES);
+    const icon = bookmarkIconsLib.dataUrlForIcon(bytes);
+    return icon.ok ? icon.dataUrl : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+async function fetchBookmarkIcon(origin) {
+  if (!bookmarkIconSession) return '';
+  const base = `${origin}/`;
+  // 1. Read the home page and use the icon the website declares.
+  try {
+    const res = await bookmarkIconSession.fetch(base, {
+      method: 'GET',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'follow',
+      headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res && res.ok) {
+      const type = String(res.headers.get('content-type') || '').toLowerCase();
+      if (type.includes('html') || type.includes('xhtml')) {
+        const buffer = await readLimitedResponse(res, bookmarkIconsLib.MAX_PAGE_HTML_BYTES);
+        const links = bookmarkIconsLib.parseIconLinks(buffer.toString('utf8'), res.url || base);
+        for (const link of links) {
+          if (/^data:image\//i.test(link)) {
+            const direct = bookmarkIconsLib.sanitizeIconDataUrl(link);
+            if (direct) return direct;
+          } else {
+            const dataUrl = await fetchIconBytes(link);
+            if (dataUrl) return dataUrl;
+          }
+          if (!activeRouteReady()) return '';
+        }
+      }
+    }
+  } catch (_) { /* try the standard address below */ }
+  if (!activeRouteReady()) return '';
+  // 2. Standard address: /favicon.ico
+  return fetchIconBytes(`${origin}/favicon.ico`);
+}
+
+async function runBookmarkIconBatch() {
+  if (bookmarkIconRunning || !bookmarkIconSession || !activeRouteReady()) return;
+  const queue = pendingBookmarkIconOrigins();
+  if (!queue.length) return;
+  bookmarkIconRunning = true;
+  let loaded = 0;
+  let missing = 0;
+  let changed = false;
+  try {
+    const worker = async () => {
+      for (;;) {
+        const origin = queue.shift();
+        if (!origin || !activeRouteReady()) return;
+        const dataUrl = await fetchBookmarkIcon(origin);
+        if (dataUrl) {
+          bookmarkIconCache.icons[origin] = { dataUrl, fetchedAt: Date.now() };
+          delete bookmarkIconCache.misses[origin];
+          iconsRev += 1;
+          loaded += 1;
+          changed = true;
+          saveBookmarkIcons();
+          broadcast();
+        } else if (activeRouteReady()) {
+          bookmarkIconCache.misses[origin] = Date.now();
+          missing += 1;
+          changed = true;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(BOOKMARK_ICON_CONCURRENCY, queue.length) }, () => worker()));
+  } finally {
+    bookmarkIconRunning = false;
+    if (changed) saveBookmarkIcons();
+    if (loaded || missing) log(`Bookmark icons: ${loaded} website icon(s) loaded, ${missing} not available.`);
+    if (activeRouteReady() && pendingBookmarkIconOrigins().length) scheduleBookmarkIcons(1200);
+  }
 }
 
 function addHistoryFor(tab) {
@@ -5397,7 +5628,7 @@ function buildDashboardData() {
     quickCards: quickCardsForDashboard(),
     weather,
     weatherCity: city,
-    favorites: bookmarks.filter((b) => b.onHome).slice(0, 12).map((b) => ({ id: b.id, title: b.title || b.url, url: b.url, icon: lib.bookmarkIconFor(b) })),
+    favorites: bookmarks.filter((b) => b.onHome).slice(0, 12).map((b) => ({ id: b.id, title: b.title || b.url, url: b.url, icon: lib.bookmarkIconFor(b), iconImage: bookmarkIconFor(b.url) })),
     recent,
     downloads: downloads.filter((d) => !d.private).slice(0, 5).map((d) => ({
       id: d.id, filename: d.filename, state: d.state, category: d.category || lib.downloadCategory(d.filename),
@@ -8286,6 +8517,7 @@ if (gotLock) {
     }));
     history = Array.isArray(historyStore.data) ? historyStore.data : [];
     if (!fs.existsSync(BOOKMARKS_BACKUP_FILE)) writeBookmarksBackup(bookmarks);
+    loadBookmarkIconCache();
 
     try {
       adblocker = getAdblockerLib().createAdblocker({
@@ -8318,6 +8550,11 @@ if (gotLock) {
 
     normalSession = session.fromPartition('persist:satrine');
     aiSession = session.fromPartition('satrine-ai');
+    // Bookmark icons use their own in-memory session: no cookies, no disk cache, and the same
+    // proxy route (Tor, Free VPN or direct) as normal tabs.
+    bookmarkIconSession = session.fromPartition('satrine-bookmark-icons', { cache: false });
+    try { bookmarkIconSession.setUserAgent(USER_AGENT, 'en-US,en'); } catch (_) { /* ignore */ }
+    try { bookmarkIconSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false)); } catch (_) { /* ignore */ }
     setupPrivacySession(normalSession, 'normal');
     setupAiSession(aiSession);
     if (remindersTimer) clearInterval(remindersTimer);

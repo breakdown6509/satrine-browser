@@ -264,7 +264,7 @@ These numbers come from a controlled local test site and show that the ranking w
 
 | Measurement | Result |
 | --- | --- |
-| Unit test suite (`npm run test:unit`, includes a real crawl of a 13-page local site) | 149 tests, 149 passed |
+| Unit test suite (`npm run test:unit`, includes a real crawl of a 13-page local site) | 151 tests, 151 passed |
 | Search engine tests (`test/search-engine.test.mjs`) | 21 tests, 21 passed |
 | Local test crawl (13 indexed pages, robots.txt, sitemap, retry with backoff) | ~4.7 s (includes 2 retry waits of 0.5 s and 1.0 s) |
 | Synthetic index benchmark (500 pages × ~255 words, one SQLite write per page, temp folder, Node 24, Windows) | build 2.44 s (includes 500 committed SQLite transactions, about 5 ms per page), `index.sqlite` 2.07 MB (2,166,784 bytes: about 2.0 MB of page JSON plus table indexes), `.bak` 36 KB after the next write |
@@ -372,7 +372,7 @@ allow crawling.
 ```powershell
 # development
 npm start                      # run the app from source
-npm run test:unit              # 149 unit tests (includes search-engine.test.mjs)
+npm run test:unit              # 151 unit tests (includes search-engine.test.mjs)
 npm run test:satine            # 9-step Satine E2E against the dev app
 $env:SATRINE_E2E_EXE = "C:\path\to\win-unpacked\Satrine Browser.exe"; npm run test:satine   # packaged build
 npm run dist                   # NSIS installer
