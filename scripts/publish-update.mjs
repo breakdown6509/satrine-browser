@@ -12,8 +12,11 @@
 // Usage:
 //   npm run publish:update -- --notes "What is new in this version."
 //   node scripts/publish-update.mjs --file "dist/Install Satrine.exe" --version 1.6.0 ^
-//     --notes "What is new." [--repo breakdown6509/satrine-browser] [--tag v1.6.0] [--force] ^
+//     --notes-file dist/notes.txt [--repo breakdown6509/satrine-browser] [--tag v1.6.0] [--force] ^
 //     [--legacy-repo breakdown6509/satrine-updates] [--no-legacy]
+//
+// Use --notes-file for notes with several lines: `npm run` on Windows cuts a multi-line
+// --notes value after the first line. The release page and the signed manifest use the notes.
 //
 // Guards: --version must equal the version in package.json (the installer is built from that
 // version). The script refuses to publish a version whose GitHub release already exists;
@@ -48,7 +51,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const {
   signUpdateManifest, verifyUpdateManifest, sha256File, isValidVersion, isHttpsUrl, GITHUB_UPDATE_REPO,
-  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl,
+  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl, cleanReleaseNotes,
 } = require('../lib/updater.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -94,7 +97,9 @@ const file = path.resolve(ROOT, typeof args.file === 'string' ? args.file : 'dis
 const version = String(typeof args.version === 'string' ? args.version : pkg.version).trim();
 const repo = String(typeof args.repo === 'string' ? args.repo : GITHUB_UPDATE_REPO).trim();
 const tag = String(typeof args.tag === 'string' ? args.tag : `v${version}`).trim();
-const notes = (typeof args.notes === 'string' ? args.notes : '').trim().slice(0, 2000);
+const notesFile = typeof args['notes-file'] === 'string' ? path.resolve(ROOT, args['notes-file']) : '';
+if (notesFile && !fs.existsSync(notesFile)) fail(`notes file not found: ${notesFile}`);
+const notes = cleanReleaseNotes(notesFile ? fs.readFileSync(notesFile, 'utf8') : (typeof args.notes === 'string' ? args.notes : ''));
 const keyPath = path.resolve(ROOT, typeof args.key === 'string' ? args.key : 'keys/satrine-update-private.pem');
 const outPath = path.resolve(ROOT, typeof args.out === 'string' ? args.out : 'dist/update-manifest.json');
 const manifestAssetName = 'update-manifest.json';
@@ -174,6 +179,11 @@ if (existing.ok && existing.data && existing.data.id) {
     fail(`GitHub release ${tag} already exists in ${repo}. Raise the version in package.json and rebuild, or pass --force to replace its files.`);
   }
   release = existing.data;
+  const updated = await api('PATCH', `/repos/${owner}/${repoName}/releases/${release.id}`, {
+    json: { name: `Satrine ${version}`, body: notes || `Satrine ${version} installer for Windows 64-bit.`, make_latest: 'true' },
+  });
+  if (!updated.ok) fail(apiError('updating the GitHub release notes', updated));
+  release = updated.data;
   console.log(`[publish-update] Replacing the files of the existing release ${tag} (id ${release.id})`);
 } else if (existing.status === 404) {
   const created = await api('POST', `/repos/${owner}/${repoName}/releases`, {
@@ -255,12 +265,18 @@ for (let attempt = 1; attempt <= 10; attempt += 1) {
 if (!installerOk) fail(`the installer download address is not ready or has the wrong size: ${downloadUrl}`);
 console.log(`[publish-update] Verified the installer download address: ${installerLength ? `${installerLength.toLocaleString('en-US')} bytes` : 'size not reported by HEAD'}`);
 
-// 6. Keep the legacy public feed current for copies 1.5.x and older. They read
+// 6. Keep the legacy public feed current for copies 1.5.x and older (see publishLegacyFeed).
+let legacyRawUrl = '';
+if (useLegacyFeed) legacyRawUrl = await publishLegacyFeed();
+
+// Copies 1.5.x and older read
 // https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json
 // without a GitHub token. GitHub answers 404 for raw files in a private repository and for a
-// missing file, so the repository must be public and carry the newest signed manifest.
-let legacyRawUrl = '';
-if (useLegacyFeed) {
+// missing file. This commits the manifest first, checks the committed file with the contents
+// API, makes the repository public (if needed), then checks the raw address that older copies
+// read. The raw CDN can serve the previous manifest for up to 5 minutes after a re-publish,
+// so the raw check warns instead of failing: the committed file is already verified.
+async function publishLegacyFeed() {
   const [legacyOwner, legacyName] = legacyRepo.split('/');
   let legacyInfo = await api('GET', `/repos/${legacyOwner}/${legacyName}`);
   if (legacyInfo.status === 404) {
@@ -268,11 +284,13 @@ if (useLegacyFeed) {
     if (!me.ok || !me.data || String(me.data.login || '').toLowerCase() !== legacyOwner.toLowerCase()) {
       fail(`the legacy update feed repository ${legacyRepo} does not exist and cannot be created for ${legacyOwner}.`);
     }
+    // Start private and open it only after the manifest is committed, so the feed never opens
+    // without its manifest (the raw file would answer HTTP 404).
     const created = await api('POST', '/user/repos', {
       json: {
         name: legacyName,
         description: 'Signed update feed for Satrine Browser: update-manifest.json that installed copies of Satrine read to find new versions.',
-        private: false,
+        private: true,
         auto_init: true,
       },
     });
@@ -285,14 +303,8 @@ if (useLegacyFeed) {
     }
   }
   if (!legacyInfo.ok) fail(apiError('reading the legacy update feed repository', legacyInfo));
-  if (legacyInfo.data && legacyInfo.data.private) {
-    const opened = await api('PATCH', `/repos/${legacyOwner}/${legacyName}`, { json: { private: false } });
-    if (!opened.ok) fail(apiError(`making ${legacyRepo} public (1.5.x copies read its raw files without a GitHub token)`, opened));
-    console.log(`[publish-update] Made ${legacyRepo} public: 1.5.x copies read its raw files without a GitHub token.`);
-    await sleep(1500);
-  }
   const legacyBranch = String((legacyInfo.data && legacyInfo.data.default_branch) || LEGACY_UPDATE_FEED_BRANCH).trim();
-  legacyRawUrl = legacyFeedRawUrl(legacyRepo, legacyBranch);
+  const rawUrl = legacyFeedRawUrl(legacyRepo, legacyBranch);
   const legacyPath = `/repos/${legacyOwner}/${legacyName}/contents/update-manifest.json`;
   const existingLegacy = await api('GET', `${legacyPath}?ref=${encodeURIComponent(legacyBranch)}`);
   let legacySha = existingLegacy.ok && existingLegacy.data && existingLegacy.data.sha ? existingLegacy.data.sha : '';
@@ -315,25 +327,37 @@ if (useLegacyFeed) {
   }
   if (!legacyCommitted) fail('could not commit update-manifest.json to the legacy update feed.');
   console.log(`[publish-update] Committed update-manifest.json to ${legacyRepo}@${legacyBranch}`);
-  // Check the exact raw address that old copies read (no query string, no token).
-  let legacyOk = false;
-  let legacyText = '';
+  const stored = await api('GET', `${legacyPath}?ref=${encodeURIComponent(legacyBranch)}&t=${Date.now()}`);
+  let storedText = '';
+  if (stored.ok && stored.data && typeof stored.data.content === 'string') {
+    storedText = Buffer.from(stored.data.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+  }
+  const storedCheck = storedText ? verifyUpdateManifest(storedText) : { ok: false, error: 'the committed file could not be read back' };
+  if (!storedText || storedText.trim() !== manifestText.trim() || !storedCheck.ok || storedCheck.manifest.version !== version || storedCheck.manifest.sha256 !== manifest.sha256) {
+    fail(`the committed legacy update feed did not verify: ${storedCheck.error || 'different text, version or fingerprint'}`);
+  }
+  if (legacyInfo.data && legacyInfo.data.private) {
+    const opened = await api('PATCH', `/repos/${legacyOwner}/${legacyName}`, { json: { private: false } });
+    if (!opened.ok) fail(apiError(`making ${legacyRepo} public (older copies read its raw files without a GitHub token)`, opened));
+    console.log(`[publish-update] Made ${legacyRepo} public: older installed copies read its raw files without a GitHub token.`);
+    await sleep(1500);
+  }
   for (let attempt = 1; attempt <= 10; attempt += 1) {
     try {
-      const res = await fetch(legacyRawUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
+      const res = await fetch(rawUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
       if (res.ok) {
-        legacyText = await res.text();
-        if (legacyText.trim() === manifestText.trim()) { legacyOk = true; break; }
+        const text = await res.text();
+        const check = verifyUpdateManifest(text);
+        if (text.trim() === manifestText.trim() && check.ok && check.manifest.version === version && check.manifest.sha256 === manifest.sha256) {
+          console.log(`[publish-update] Verified the legacy 1.5.x update feed: ${rawUrl} (signed, version ${version})`);
+          return rawUrl;
+        }
       }
     } catch (_) { /* retry */ }
     if (attempt < 10) await sleep(6000);
   }
-  if (!legacyOk) fail(`the legacy update feed address did not return the new manifest yet: ${legacyRawUrl}`);
-  const legacyCheck = verifyUpdateManifest(legacyText);
-  if (!legacyCheck.ok || legacyCheck.manifest.version !== version || legacyCheck.manifest.sha256 !== manifest.sha256) {
-    fail(`the legacy update feed did not verify: ${legacyCheck.error || 'different version or fingerprint'}`);
-  }
-  console.log(`[publish-update] Verified the legacy 1.5.x update feed: ${legacyRawUrl} (signed, version ${version})`);
+  console.log(`[publish-update] WARNING: the legacy 1.5.x update feed ${rawUrl} still serves an older copy from the GitHub raw cache. The new manifest is committed and will show there within about 5 minutes.`);
+  return rawUrl;
 }
 
 console.log('');

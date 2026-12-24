@@ -17,7 +17,7 @@ const {
 const { chromeBrandList, chromeHintHeaders, serializeBrandList } = require('../lib/user-agent.js');
 const {
   UPDATE_PUBLIC_KEY_PEM, GITHUB_UPDATE_REPO, GITHUB_RELEASES_URL, GITHUB_RELEASE_DOWNLOAD_PREFIX, GITHUB_MANIFEST_ASSET,
-  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl,
+  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl, cleanReleaseNotes,
   isGithubAssetUrl, githubAssetSha256, parseGithubRelease, selectGithubUpdate, manifestFromGithubRelease,
   canonicalUpdatePayload, isHttpsUrl, isValidVersion, compareVersions,
   signUpdateManifest, verifyUpdateManifest, sha256File,
@@ -3732,4 +3732,11 @@ test('the publish tool keeps the legacy 1.5.x update feed public and current', (
   assert.ok(script.includes("args['no-legacy']") && script.includes('--no-legacy'), 'the legacy feed step can be skipped with --no-legacy');
   assert.ok(script.includes('Verified the legacy 1.5.x update feed'), 'the publish tool checks the raw legacy feed address after publishing');
   assert.ok(script.includes('manifestText.trim()'), 'the legacy feed must answer with the same signed manifest as the GitHub release');
+  assert.ok(script.includes('function publishLegacyFeed()') && script.includes('async function publishLegacyFeed()'), 'the legacy feed step is a separate helper');
+  assert.ok(script.includes('the committed legacy update feed did not verify') && script.includes('WARNING: the legacy 1.5.x update feed'), 'the committed file is checked hard and a stale raw cache warns');
+  assert.equal(cleanReleaseNotes('  Line one\r\nLine two  \r\n'), 'Line one\nLine two', 'notes files use LF line endings and are trimmed');
+  assert.equal(cleanReleaseNotes(null), '');
+  assert.equal(cleanReleaseNotes('x'.repeat(2500)).length, 2000, 'release notes are capped at 2000 characters');
+  assert.ok(script.includes("args['notes-file']") && script.includes('cleanReleaseNotes'), 'publish:update accepts multi-line notes from a notes file');
+  assert.ok(script.includes("api('PATCH', `/repos/${owner}/${repoName}/releases/${release.id}`"), 'replacing an existing release updates its name and notes');
 });
