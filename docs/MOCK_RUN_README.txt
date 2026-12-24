@@ -1,4 +1,4 @@
-Satrine Browser 1.5.0 - Mock Release
+Satrine Browser 1.6.1 - Mock Release
 ====================================
 
 Thank you for trying this mock release of Satrine Browser.
@@ -46,41 +46,45 @@ history and settings in %APPDATA%\Satrine stay on the computer.
 
 Notes
 -----
-- Satrine 1.5.0 checks for Satrine updates when it starts and every 6 hours. When a newer
-  version is ready, a bar at the top of the window shows the Update Satrine button.
-- Right-click a page and choose Side By Side to show two tabs next to each other in equal
-  halves of the page area, for example two videos playing at the same time. Put "<tab>" on
-  the Right picks another open tab, Open a New Tab on the Right opens an empty right half
-  with the cursor in the address bar, and Stop Side by Side returns to one page.
-- In full screen mode, press Esc to return the window to its standard size. If a video
-  player is in full screen, Esc leaves the video full screen and returns the window to its
-  standard size too.
-- Settings > About Satrine has Back up my Satrine and Restore my Satrine. Back up my
-  Satrine saves one file with your bookmarks and favorite websites, history, notes,
-  reminders and settings. Restore my Satrine brings missing items back and applies the
-  saved settings. Items already on the computer stay. Saved passwords are never in this
-  file.
-- The Password Vault has its own backup. In the unlocked vault choose Back up vault...,
-  type a backup password (at least 8 characters), and save the .vault file. Restore
-  vault backup... asks for that password and brings the saved logins back on this or
-  another computer. Without the backup password the file cannot be opened.
-- Satrine 1.5.0 has a free ad blocker. Settings > Privacy & Security has a Block ads on
-  websites switch, and it is on by default. It cancels ad and tracking requests and hides
-  ad spaces on websites such as Yahoo Mail. It uses free, open-source filter lists
-  (EasyList, EasyPrivacy and uBlock Origin), which are included with the browser, so ad
-  blocking works without a download. The lists update automatically.
-- Settings > Appearance has a Restore to default button. It puts the theme and all Satrine
-  settings back to their default values after you confirm. Bookmarks, history, saved
-  passwords, open tabs and downloads stay.
-- On the default Satrine Dark theme with no custom accent color, the Satrine logo shows
-  its original purple, blue and orange artwork.
-- In Advanced Mode only, the New Tab homepage has a Control Center button at the top right.
-  It opens the Advanced Control Center with all 15 tools. Easy Mode and Standard Mode do
-  not show the button.
-- This is a mock run for the final project. Some features use free external
-  services (Satrine AI, Free VPN) that can be slow or busy at times.
+- Satrine 1.6.1 checks the public GitHub releases when it starts and every 6
+  hours. When a newer version is ready, a bar at the top of the window shows
+  the Update Satrine button. Settings > Updates > Check for updates downloads,
+  checks and starts the installer at once.
+- Bookmarks bar overflow: when bookmarks do not fit in the bar, a » arrow
+  appears before the manage button, like Chrome. Click it for a menu of the
+  bookmarks that are not shown; pick one to open it in the current tab, or
+  Ctrl+click it to open a new tab.
+- Satine search keeps its page index in a SQLite database (index.sqlite). An
+  old pages.json index is imported once, and a backup copy index.sqlite.bak
+  protects the index. Search uses 32 built-in synonym groups and word forms
+  (for example buying → purchase), ranks pages higher when your words are
+  close together or in the title and headings, and explains these signals.
+  The Satine dashboard has a new Index health panel with 12 real checks.
+- Tab tools: Ctrl+Shift+K opens tab search. View > Vertical Tabs puts the tab
+  strip on the left. Settings > General has "Sleep tabs after 1 hour unused".
+  A bar at start offers Restore last session after a run with web tabs open.
+  The tab menu has New Tor circuit for this site when the Tor shield is on.
+- Right-click a page and choose Side By Side to show two tabs next to each
+  other in equal halves. Put "<tab>" on the Right picks another open tab,
+  Open a New Tab on the Right opens an empty right half, and Stop Side By
+  Side returns to one page. In full screen mode, press Esc to return the
+  window to its standard size.
+- Settings > About Satrine has Back up my Satrine and Restore my Satrine.
+  Back up my Satrine saves one file with your bookmarks and favorite
+  websites, history, notes, reminders and settings. Saved passwords are
+  never in this file. The unlocked Password Vault has its own backup with a
+  backup password (.vault file).
+- Satrine has a free ad blocker (Settings > Privacy & Security > Block ads on
+  websites, on by default), built-in Tor shield, free Cloudflare WARP VPN,
+  Password Vault, Satrine AI, and 14 themes. Settings > Appearance has
+  Restore to default.
+- In Advanced Mode only, the New Tab homepage has a Control Center button at
+  the bottom-left corner. It opens the Advanced Control Center with all 15
+  tools. Easy Mode and Standard Mode do not show the button.
+- Some features use free external services (Satrine AI, Free VPN) that can
+  be slow or busy at times.
 - The Password Vault, Tor and the Free VPN work only inside Satrine. They
   do not cover other apps on the computer.
 - File details for Install Satrine.exe:
-  Size:    140,908,538 bytes
-  SHA-256: 315b369b9e94bbe5193476851a94434b117fab0a970e0b44c74f8be6cab6dbe2
+  Size:    140,930,456 bytes
+  SHA-256: 1a9d1041f650479f5ecae58a9a03b7e9b9a0ab3a6421aa04242e64863a4e4e8b

@@ -1,3 +1,50 @@
+# Satrine 1.6.1 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.1 is the first download with the bookmarks bar overflow arrow and the new Satine
+search. Installed Satrine 1.6.0 copies find 1.6.1 on the GitHub releases update check; installed
+1.5.x copies find it on the public update feed. This installer is not code-signed (same as 1.6.0).
+
+## Highlights
+
+- **Bookmarks bar overflow arrow »:** when bookmarks do not fit in the bar, a **»** arrow appears
+  before the manage button, like Chrome. Click it for a menu of the bookmarks that are not shown;
+  pick one to open it in the current tab, or Ctrl+click it to open a new tab. The bar recalculates
+  when bookmarks change or the window resizes, and the arrow hides when every bookmark fits. The
+  bar no longer scrolls sideways.
+- **Satine search in a SQLite database:** the page index moved from `pages.json` to
+  `index.sqlite` (tables `pages` and `meta`, built on Node's own SQLite, no new dependency). An
+  old `pages.json` index is imported once (a damaged `pages.json` falls back to `pages.json.bak`)
+  and kept as `pages.json.migrated`; no new `pages.json` is written. A backup copy
+  (`index.sqlite.bak`) is made before the first change of a filled database, and a damaged
+  database is restored from it. If `node:sqlite` is missing, existing index files stay untouched
+  and the health panel shows the reason.
+- **Synonyms and better ranking:** search uses 32 built-in synonym groups with 84 words (for
+  example car → automobile, moon → satellite), also for word forms like buying → purchase. Pages
+  rank higher when your words are close together or in the title and headings, a page found
+  through a related word says "Found with related words: car → automobile", and a page that
+  already has the word you typed gets no such line. Word closeness, title matches and related
+  words are explained on each result.
+- **Index health panel:** the Satine dashboard has a new **Index health** panel with 12 real
+  checks: database file, database integrity, indexed pages, stored rows, search terms,
+  vocabulary, synonym groups, spam signals, pages due for a fresh crawl, backup copy, recovery
+  and crawler. Spam signals and pages due for a recrawl show a Check badge without changing the
+  Healthy headline.
+- **Also fixed:** metadata-only documents (PDF and Office files) no longer get the "very little
+  text" spam signal. Pages are saved one transaction at a time in `index.sqlite`.
+- **All 1.6.0 features are included:** tab search (`Ctrl+Shift+K`), vertical tabs, tab sleep,
+  restore last session bar, new Tor circuit for this site, and updates from GitHub releases.
+- **Downloads:** the GitHub release `v1.6.1` holds the installer (`Install-Satrine-1.6.1.exe`),
+  the portable zip, the standalone exe and the clean zip. Satrine 1.6.1 and newer read the public
+  GitHub releases of `breakdown6509/satrine-browser`; copies 1.5.x read the public feed
+  `breakdown6509/satrine-updates`.
+- **Tests:** 148 unit tests (21 in `test/search-engine.test.mjs`), `npm run test:satine` 9 steps,
+  `npm run test:bookmark-overflow` 26 checks, `npm run test:update` 26 checks.
+
+---
+
 # Satrine 1.6.0 — Release Notes
 
 Release date: December 24, 2026

@@ -13,23 +13,23 @@ account is needed for Tor, the Free VPN or Satrine AI.
 - **All downloads:** https://github.com/breakdown6509/satrine-browser/releases
 - **Change log:** [CHANGELOG.md](CHANGELOG.md) · **Release notes:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
 
-Satrine 1.6.0 update: [Install-Satrine-1.6.0.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.0/Install-Satrine-1.6.0.exe).
-Installed 1.5.x copies also get this update from the update bar. The 1.5.1 files are still
-available; portable, standalone and zip files for 1.6.0 are not built yet.
+Satrine 1.6.1 update: [Install-Satrine-1.6.1.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Install-Satrine-1.6.1.exe).
+Installed copies (1.5.x, 1.6.0 and newer) find this update with Check for updates. The 1.6.0
+files stay on their release page.
 
 | File | What it is |
 | --- | --- |
-| [Install-Satrine-1.5.1.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Install-Satrine-1.5.1.exe) | Windows installer (current user, no admin rights) |
-| [Satrine-Portable-1.5.1-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Portable-1.5.1-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
-| [Satrine-Standalone-1.5.1-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Standalone-1.5.1-win-x64.exe) | Single-file app, no install |
-| [Satrine-Browser-1.5.1.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Browser-1.5.1.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
+| [Install-Satrine-1.6.1.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Install-Satrine-1.6.1.exe) | Windows installer (current user, no admin rights) |
+| [Satrine-Portable-1.6.1-win-x64.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Satrine-Portable-1.6.1-win-x64.zip) | Portable build: unzip and run `Satrine Browser.exe` |
+| [Satrine-Standalone-1.6.1-win-x64.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Satrine-Standalone-1.6.1-win-x64.exe) | Single-file app, no install |
+| [Satrine-Browser-1.6.1.zip](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Satrine-Browser-1.6.1.zip) | Clean zip with `Install Satrine.exe` and `README.txt` |
 
 - Use the **installer** or the **portable folder** for daily use. Both open in about 0.5 seconds
   (warm) or about 2 seconds on a cold start.
 - The **standalone exe** unpacks itself on every launch. It needs about 11 to 13 seconds before the
   app starts.
-- The 1.5.1 files above are not code-signed. Windows SmartScreen may warn you. Choose **More info
-  → Run anyway** if you trust the file and got it from the links above. The 1.6.0 build scripts
+- The 1.6.1 files above are not code-signed. Windows SmartScreen may warn you. Choose **More info
+  → Run anyway** if you trust the file and got it from the links above. Satrine's build scripts
   can sign the installer: see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 - Portable mode keeps data in `SatrineData` and downloads in `Downloads` next to the exe. Nothing
   goes to `%APPDATA%`.
@@ -84,7 +84,7 @@ missing at start, the app runs the same checked setup again.
 - **Look and feel:** 14 themes, custom accent color, background image, light and high contrast
   styles; **Easy, Standard and Advanced Modes**; text size, interface scaling and reduced motion;
   a Welcome page and first-time setup card.
-- **Tab tools (1.6.0, Phase 1):** **Search Tabs…** (`Ctrl+Shift+K`) filters open tabs by name or
+- **Tab tools (1.6.0 and newer):** **Search Tabs…** (`Ctrl+Shift+K`) filters open tabs by name or
   address and switches to the picked one. **View → Vertical Tabs** (also a Settings switch) moves
   the tab strip to a 220 px side strip on the left. **Sleep tabs after 1 hour unused** (Settings →
   General, off by default) puts background tabs to sleep to free memory; they reload on click.
@@ -216,7 +216,7 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
 - [docs/ADVANCED_DEVELOPMENT_TRACKER.md](docs/ADVANCED_DEVELOPMENT_TRACKER.md) — development
   tracker: status, files, tests and limits.
 - [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) — project audit, gaps, build notes and limits.
-- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.5.1 release notes.
+- [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) — Satrine 1.6.1 release notes.
 - [docs/TESTING.md](docs/TESTING.md) — test report, build hashes and manual-check list.
 
 ## License and credits

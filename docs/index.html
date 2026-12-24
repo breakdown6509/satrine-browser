@@ -119,11 +119,11 @@
         <p class="slogan">Designed for the Way You Browse.</p>
         <p class="lead">Meet Satrine. Your browser. Your way. A free private desktop browser for Windows with built-in Tor, a free Cloudflare WARP VPN, a full ad blocker, its own Satine search engine, a password vault, a keyless AI assistant and a built-in torrent downloader. No account, no key, no payment.</p>
         <div class="buttons">
-          <a class="btn primary" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Install-Satrine-1.5.1.exe">Download Installer for Windows</a>
+          <a class="btn primary" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Install-Satrine-1.6.1.exe">Download Installer for Windows</a>
           <a class="btn" href="https://github.com/breakdown6509/satrine-browser/releases">All downloads</a>
           <a class="btn" href="https://github.com/breakdown6509/satrine-browser">Source code</a>
         </div>
-        <p class="note">Version 1.5.1 · Windows 10/11 (64-bit) · Installer for the current user, no admin rights needed. The installer is not code-signed, so Windows SmartScreen may show a warning. Choose More info → Run anyway if you trust the file and got it from this page.</p>
+        <p class="note">Version 1.6.1 · Windows 10/11 (64-bit) · Installer for the current user, no admin rights needed. The installer is not code-signed, so Windows SmartScreen may show a warning. Choose More info → Run anyway if you trust the file and got it from this page.</p>
       </div>
       <div class="hero-mark">
         <img src="assets/satrine-logo.png" alt="Satrine logo">
@@ -133,30 +133,30 @@
 
   <section id="download">
     <div class="wrap">
-      <h2>Download Satrine 1.5.1</h2>
+      <h2>Download Satrine 1.6.1</h2>
       <div class="downloads">
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Install-Satrine-1.5.1.exe">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Install-Satrine-1.6.1.exe">
           <strong>Windows installer</strong>
           <span>Installs Satrine for the current user, adds Desktop and Start Menu shortcuts and an uninstall entry. About 141 MB.</span>
-          <span class="file">Install-Satrine-1.5.1.exe</span>
+          <span class="file">Install-Satrine-1.6.1.exe</span>
         </a>
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Portable-1.5.1-win-x64.zip">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Satrine-Portable-1.6.1-win-x64.zip">
           <strong>Portable build</strong>
           <span>Unzip and run Satrine Browser.exe. Data and downloads stay in folders next to the exe. Opens at once. About 184 MB.</span>
-          <span class="file">Satrine-Portable-1.5.1-win-x64.zip</span>
+          <span class="file">Satrine-Portable-1.6.1-win-x64.zip</span>
         </a>
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Standalone-1.5.1-win-x64.exe">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Satrine-Standalone-1.6.1-win-x64.exe">
           <strong>Standalone app</strong>
           <span>One file, no install. Unpacks itself on each launch (about 11 to 13 seconds). About 123 MB.</span>
-          <span class="file">Satrine-Standalone-1.5.1-win-x64.exe</span>
+          <span class="file">Satrine-Standalone-1.6.1-win-x64.exe</span>
         </a>
-        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.5.1/Satrine-Browser-1.5.1.zip">
+        <a class="download" href="https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Satrine-Browser-1.6.1.zip">
           <strong>Clean zip</strong>
-          <span>Zip with Install Satrine.exe and README.txt only. About 140 MB.</span>
-          <span class="file">Satrine-Browser-1.5.1.zip</span>
+          <span>Zip with Install Satrine.exe and README.txt only. About 141 MB.</span>
+          <span class="file">Satrine-Browser-1.6.1.zip</span>
         </a>
       </div>
-      <p class="note">All files are on the <a href="https://github.com/breakdown6509/satrine-browser/releases">GitHub Releases page</a>. The source code is in the <a href="https://github.com/breakdown6509/satrine-browser">satrine-browser repository</a>. Installed copies of Satrine also check a signed update feed for new versions.</p>
+      <p class="note">All files are on the <a href="https://github.com/breakdown6509/satrine-browser/releases">GitHub Releases page</a>. The source code is in the <a href="https://github.com/breakdown6509/satrine-browser">satrine-browser repository</a>. Installed copies of Satrine check the GitHub releases of the repository for new versions and show an Update Satrine button when one is ready.</p>
     </div>
   </section>
 
@@ -178,7 +178,7 @@
         </div>
         <div class="card">
           <h3>Satine search engine</h3>
-          <p>Own crawler, own local full-text index and own ranking. Sends no query to a public engine. Other engines (DuckDuckGo, Google, Bing and more) can be picked in Settings.</p>
+          <p>Own crawler, own local SQLite index, synonyms, own ranking with explanations and an Index health panel. Sends no query to a public engine. Other engines (DuckDuckGo, Google, Bing and more) can be picked in Settings.</p>
         </div>
         <div class="card">
           <h3>Password Vault</h3>
@@ -218,17 +218,14 @@
 
   <section id="whats-new">
     <div class="wrap">
-      <h2>What's new in 1.5.1</h2>
+      <h2>What's new in 1.6.1</h2>
       <ul class="checks">
-        <li><strong>Back up my Satrine:</strong> Settings → About Satrine (also the Help menu) saves one JSON file with your bookmarks (each keeps its homepage favorite flag), history, notes, reminders and settings. Saved passwords are never in this file.</li>
-        <li><strong>Restore my Satrine:</strong> pick a backup file and confirm. Missing bookmarks, favorite flags, history visits, notes and reminders come back, the saved settings are applied, and items added after the backup stay. Restoring the same file twice adds nothing twice.</li>
-        <li><strong>Password Vault backup:</strong> the unlocked vault gets Back up vault... and Restore vault backup.... The .vault file is locked with a backup password you choose (AES-256-GCM with a scrypt key). A wrong password or a changed file is refused.</li>
-        <li><strong>Control Center on the homepage (Advanced Mode):</strong> a button at the bottom-left of the New Tab homepage opens the Advanced Control Center with all 15 tools. Easy and Standard Mode never show it.</li>
-        <li><strong>New Tab opens at the top:</strong> the homepage no longer jumps to the bottom while the dashboard cards load, and the search box takes keyboard focus.</li>
-        <li><strong>Leaving Advanced Mode:</strong> an open Advanced panel closes at once and a live MultiView layout stops. Saved layouts and advanced data stay.</li>
-        <li><strong>Google sign-in bar:</strong> on Google OAuth sign-in pages ("Continue with Google" for another site) a bar says Google sign-in does not work in this browser and offers <strong>Open in Chrome</strong> and <strong>Open in Edge</strong> buttons that open the page where sign-in began. Plain Google sign-in pages keep working.</li>
-        <li><strong>Google sign-in page left unmodified:</strong> on accounts.google.com and accounts.youtube.com the page preload no longer redefines navigator.userAgent, and those hosts are left out of ad blocking.</li>
-        <li><strong>Yahoo Mail messages display:</strong> ad blocking is left off on Yahoo Mail pages so the message view is not hidden. Other Yahoo sites still get ad blocking.</li>
+        <li><strong>Bookmarks bar overflow arrow »:</strong> when bookmarks do not fit in the bar, a <strong>»</strong> arrow appears before the manage button, like Chrome. Click it for a menu of the bookmarks that are not shown; pick one to open it in the current tab, or Ctrl+click it to open a new tab. The bar recalculates when bookmarks change or the window resizes, and the arrow hides when every bookmark fits. The bar no longer scrolls sideways.</li>
+        <li><strong>Satine search in a SQLite database:</strong> the page index moved from pages.json to <code>index.sqlite</code> (Node's built-in SQLite, no new dependency). An old pages.json is imported once (a damaged pages.json falls back to pages.json.bak); a backup copy <code>index.sqlite.bak</code> protects a filled index and restores it when it is damaged.</li>
+        <li><strong>Synonyms and better ranking:</strong> 32 built-in synonym groups (for example car → automobile), also for word forms like buying → purchase. Pages rank higher when your words are close together or in the title and headings, and each result explains these signals.</li>
+        <li><strong>Index health panel:</strong> the Satine dashboard shows 12 real checks: database file and integrity, indexed pages, stored rows, search terms, vocabulary, synonym groups, spam signals, pages due for a recrawl, backup copy, recovery and crawler state.</li>
+        <li><strong>Tab tools from 1.6.0:</strong> tab search (Ctrl+Shift+K), vertical tabs, tab sleep, restore last session bar and new Tor circuit for this site.</li>
+        <li><strong>Updates from GitHub releases:</strong> installed copies check the public GitHub releases of breakdown6509/satrine-browser and find 1.6.1; Click for updates downloads, checks and starts the installer. Copies 1.5.x also find it on the public update feed.</li>
       </ul>
     </div>
   </section>
@@ -237,6 +234,24 @@
     <div class="wrap">
       <h2>Change log</h2>
       <div class="log">
+        <article>
+          <h3>1.6.1</h3>
+          <span class="date">December 24, 2026</span>
+          <ul>
+            <li><strong>Bookmarks bar overflow arrow »:</strong> a menu of the bookmarks that do not fit in the bar, before the manage button, like Chrome. Ctrl+click opens a bookmark in a new tab. The bar no longer scrolls sideways.</li>
+            <li><strong>Satine search:</strong> SQLite page index (<code>index.sqlite</code>) with backup and recovery, one-time import of an old pages.json, 32 synonym groups and word forms, better ranking with explanations, and a new Index health panel with 12 checks in the dashboard.</li>
+            <li><strong>Update:</strong> the release has the installer, portable zip, standalone exe and clean zip. Installed 1.5.x and 1.6.0 copies find 1.6.1 with Check for updates.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>1.6.0</h3>
+          <span class="date">December 24, 2026</span>
+          <ul>
+            <li><strong>Tab tools:</strong> tab search (Ctrl+Shift+K), vertical tabs, tab sleep, restore last session bar and new Tor circuit for this site.</li>
+            <li><strong>Updates from GitHub releases:</strong> Check for updates downloads, checks and starts the installer in one click. The update 404 for installed 1.5.x copies was fixed with a public update feed.</li>
+            <li>Code signing build scripts (the installer is not code-signed).</li>
+          </ul>
+        </article>
         <article>
           <h3>1.5.1</h3>
           <span class="date">December 24, 2026</span>
