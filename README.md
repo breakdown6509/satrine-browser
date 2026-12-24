@@ -39,7 +39,7 @@ available; portable, standalone and zip files for 1.6.0 are not built yet.
 ```bash
 npm install    # installs Electron and downloads + checks Tor and the Free VPN engine
 npm start      # opens Satrine from source
-npm test       # 141 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
+npm test       # 142 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
 npm run dist       # builds dist/Install Satrine.exe
 npm run dist:signed    # same, with code signing (needs CSC_LINK and CSC_KEY_PASSWORD)
 npm run verify:signature # checks the Authenticode signatures of the built files
@@ -47,6 +47,7 @@ npm run portable   # builds the portable folder and zip in dist/
 npm run standalone # builds the single-file app in dist/
 npm run test:google-signin # Google sign-in bar check on the real GitHub and Google pages
 npm run test:phase1       # tab search, vertical tabs and restore-last-session check (22 checks, dev app)
+npm run test:bookmark-overflow # bookmarks bar » overflow menu check (26 checks, dev app)
 npm run test:update       # GitHub releases update check with a local mock GitHub API (26 checks, dev app)
 ```
 
@@ -87,6 +88,11 @@ missing at start, the app runs the same checked setup again.
   When the last run closed with web tabs open, a bar at start offers **Restore last session** or
   **Start fresh**. A tab's right-click menu has **New Tor circuit for this site** when the Tor
   shield is connected: it asks Tor for a fresh circuit and reloads the site.
+- **Bookmarks bar overflow:** when more bookmarks exist than fit in the bar, a **»** arrow appears
+  at the right end, left of the manage button, like Chrome. Click it to open a menu of the
+  bookmarks that are not shown; pick one to open it in the current tab, or Ctrl+click it to open
+  a new tab. The arrow hides again when every bookmark fits, and the bar recalculates when the
+  window changes size.
 - **Quick shortcuts:** the New Tab dashboard shows clock, weather, favorites, recent pages,
   downloads and shortcuts. **My Email** and **My Bank** show an **Add** button that opens a list of
   email provider or bank choices, and you can add your own shortcuts in **Settings → Appearance →
@@ -162,9 +168,10 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
   app icon. **Code signing:** `npm run dist:signed` signs the build with `CSC_LINK` and
   `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and then checks the signatures. How to get a
   certificate and where to put it: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
-- **Tests:** `npm test` runs 141 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
+- **Tests:** `npm test` runs 142 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
   Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar,
-  `npm run test:phase1` runs 22 checks of tab search, vertical tabs and the restore bar, and
+  `npm run test:phase1` runs 22 checks of tab search, vertical tabs and the restore bar,
+  `npm run test:bookmark-overflow` runs 26 checks of the bookmarks bar arrow and menu, and
   `npm run test:update` runs 26 checks of the GitHub releases update check.
 - **Updates:** Satrine 1.6.0 and newer read the public GitHub releases of
   `breakdown6509/satrine-browser`. Check for updates in Settings downloads and starts the

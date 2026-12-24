@@ -2617,6 +2617,61 @@ when the user clicked Check for updates.
   built; only the installer is on the v1.6.0 release. The 1.6.0 release contains Phase 1 and
   the updater work; Phase 2 (translator, reader, Satine dashboard) is not included yet.
 
+## 1at. Bookmarks bar overflow menu » (December 24, 2026)
+
+Start of 1.6.0 Phase 2 session. The user asked for a Chrome-style arrow at the right end of the
+bookmarks bar that shows the bookmarks that do not fit.
+
+- **Changes:** new `lib/bookmark-overflow.js` (`bookmarkOverflowMenuItems`: keeps only http and
+  https addresses, cleans titles, cuts labels at 90 characters, drops bad or oversized icons,
+  caps the menu at 160 items = the 160 chips the bar can show). `main.js` adds
+  `showBookmarkOverflowMenu()` and IPC `bookmarks:overflowMenu`: a native Electron menu
+  (`Menu.popup` under the arrow) with a 32 px PNG letter icon per bookmark; a click sends
+  `open-bookmark-url` with `newTab` when Ctrl (or Cmd) is held; the IPC promise resolves in the
+  popup `callback`, so the arrow keeps `aria-expanded="true"` until the menu closes.
+  `preload.js` exposes `bookmarkOverflowMenu`. `app/renderer.js`: `.bm-track` holds the chips,
+  `.bm-actions` holds the new `»` (`.bm-more`, icon `chevrons-right`) and the manage button;
+  `layoutBookmarkOverflow()` measures the chips and hides those that do not fit
+  (`.bm-chip-hidden`), reads the real chip gap from the track style, and runs on render, window
+  resize and a `ResizeObserver` on the bar; every hidden bookmark goes to the menu (no cut in
+  the renderer); the command `open-bookmark-url` opens the picked bookmark with `api.go` (same
+  rules as a normal chip click). `app/styles.css`: no horizontal scroll on the bar, arrow and
+  hidden-chip styles, 36x36 px arrow and manage button in Easy Mode, light theme color for both.
+  `app/index.html`: new `i-chevrons-right` symbol. `package.json`: `npm run
+  test:bookmark-overflow`. Unit test (142 total), E2E `test/bookmark-overflow-e2e.mjs`, README,
+  CHANGELOG, this section and PROJECT_AUDIT section 41.
+- **Audit note:** one audit pass found three measured gaps, all fixed: the arrow stayed 26x26 px
+  in Easy Mode next to the 36x36 px manage button; `aria-expanded` returned to false at once
+  because `Menu.popup` does not wait for the menu to close; and the 80-item cut in the renderer
+  plus the 80-item cap in the helper could drop hidden bookmarks while the label still counted
+  them. The audit also asked for a new-tab path from the menu (Ctrl+click added) and better
+  light-theme contrast (light color added).
+- **Unit:** `npm run test:unit` 142 of 142, exit 0 (new test: invalid addresses dropped, empty
+  title uses the address, label cut at 90, PNG-only icon and size cap, 160-item cap, explicit
+  limit, no renderer cut, Ctrl+click path, popup callback, style gap, Easy Mode and light theme
+  rules, wiring of main, preload, renderer, CSS and the icon).
+- **E2E (development app):** `npm run test:bookmark-overflow`, 26 of 26 checks, exit 0. At 980 px
+  with 12 long bookmarks: the `»` button is 26x26 px, left of the manage button, label
+  "More bookmarks (7 not shown)", 5 chips shown and 7 hidden in bar order, the last chip sits
+  inside the track, and the bar scrollWidth 980 equals clientWidth 980. A patched
+  `Menu.buildFromTemplate` in the test captures the native menu: 7 items with the hidden
+  bookmark labels in bar order, every item has a click handler and a non-empty letter icon, and
+  the popup is placed under the arrow at (916, 126). The arrow has `aria-expanded="true"` while
+  the menu is open and goes back to `"false"` after the popup callback (menu closed). Clicking
+  the first item opened `http://127.0.0.1:<port>/site-7` in the active tab; Ctrl+click on the
+  item opened a new tab (2 tabs). With 2 bookmarks the arrow hides and both chips show. Adding
+  10 short bookmarks: at 980 px 10 are shown and 2 hidden; in Easy Mode the arrow and manage
+  button are both 36x36 px and the chips still fit with no horizontal scroll; at 1380 px all 12
+  fit and the arrow hides.
+- **Visual check:** a screenshot of the bar at 980 px shows the `»` arrow between the last chip
+  and the sliders (manage) button; the bar is one row with no scrollbar.
+- **Not checked:** clicking the native OS menu with a real mouse (the E2E test replaces the
+  popup with a capture, then runs the captured item's click handler; the menu itself is the
+  standard Electron native menu used by the tab menu); a real screen reader reading the new
+  arrow label (the aria-label is set and checked in the DOM); themes other than light and the
+  default dark theme were not checked for the arrow; middle-click in the native menu (Windows
+  native menus only report Ctrl/Shift/Alt modifiers; chips still support middle-click).
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

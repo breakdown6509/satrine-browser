@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, WebContentsView, webContents, session, protocol, ipcMain, Menu, clipboard, dialog, shell, safeStorage, desktopCapturer, nativeTheme, net } = require('electron');
+const { app, BrowserWindow, WebContentsView, webContents, session, protocol, ipcMain, Menu, clipboard, dialog, shell, safeStorage, desktopCapturer, nativeImage, nativeTheme, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -27,6 +27,7 @@ const {
   googleSignInBar, isGoogleOAuthSignInUrl, installedBrowsers, openInInstalledBrowser,
 } = require('./lib/google-signin-bar');
 const { sleepCandidates, lastSessionSummary } = require('./lib/tab-extras');
+const { bookmarkOverflowMenuItems } = require('./lib/bookmark-overflow');
 const {
   MAX_THEME_IMAGE_BYTES, THEME_IMAGE_TYPES, detectImageMime, isSupportedThemeImage,
 } = require('./lib/theme-image');
@@ -3993,6 +3994,34 @@ async function confirmTabClose(message) {
   } catch (_) { return false; }
 }
 
+// The bookmarks bar's "More bookmarks" arrow opens this native menu with the bookmarks that do
+// not fit in the bar. A native menu sits above web pages, so the page view never hides it.
+function showBookmarkOverflowMenu(rawItems, pos = {}) {
+  const items = bookmarkOverflowMenuItems(rawItems);
+  if (!items.length) return { ok: false, error: 'No hidden bookmarks.' };
+  const template = items.map((item) => ({
+    label: item.title,
+    ...(item.icon ? { icon: nativeImage.createFromDataURL(item.icon) } : {}),
+    click: (_menuItem, _browserWindow, event) => {
+      const newTab = Boolean(event && (event.ctrlKey || event.metaKey));
+      sendCommand('open-bookmark-url', { url: item.url, newTab });
+      if (win && !win.isDestroyed()) win.webContents.focus();
+    },
+  }));
+  const menu = Menu.buildFromTemplate(template);
+  const opts = { window: win };
+  const x = Number(pos && pos.x);
+  const y = Number(pos && pos.y);
+  if (Number.isFinite(x) && Number.isFinite(y)) {
+    opts.x = Math.max(0, Math.round(x));
+    opts.y = Math.max(0, Math.round(y));
+  }
+  // Resolve when the menu closes, so the browser UI keeps aria-expanded="true" while it is open.
+  return new Promise((resolve) => {
+    menu.popup({ ...opts, callback: () => resolve({ ok: true, count: template.length }) });
+  });
+}
+
 function showTabMenu(tabId) {
   const tab = tabs.get(tabId);
   if (!tab) return;
@@ -6704,6 +6733,11 @@ function registerIpc() {
       broadcast();
     }
     return { ok: true, undoable: Boolean(removed) };
+  });
+
+  ipcMain.handle('bookmarks:overflowMenu', (event, { items, pos } = {}) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
+    return showBookmarkOverflowMenu(items, pos);
   });
 
   ipcMain.handle('bookmarks:add', (event, payload = {}) => {

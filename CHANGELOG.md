@@ -17,8 +17,14 @@ All versions of Satrine Browser for Windows. The full notes for each version are
   Restore last session or Start fresh.
 - **New Tor circuit for this site:** the tab menu asks Tor for a fresh circuit (SIGNAL NEWNYM) and
   reloads the site when the Tor shield is connected.
-- Tests: 141 unit tests and `npm run test:phase1` (22 checks); `npm run test:update` adds 26 checks
-  of the GitHub releases update check.
+- **Bookmarks bar overflow menu:** when bookmarks do not fit in the bar, a **»** arrow appears
+  before the manage button, like Chrome. Click it for a menu of the bookmarks that are not shown;
+  pick one to open it in the current tab, or Ctrl+click it to open a new tab. The bar recalculates
+  when bookmarks change or the window resizes, and the arrow hides when every bookmark fits. The
+  bar no longer scrolls sideways.
+- Tests: 142 unit tests and `npm run test:phase1` (22 checks); `npm run test:bookmark-overflow`
+  adds 26 checks of the bookmarks bar arrow and menu; `npm run test:update` adds 26 checks of the
+  GitHub releases update check.
 - **Updates now come from GitHub releases:** Settings → Updates → Check for updates reads the
   public releases of `breakdown6509/satrine-browser` on GitHub. When a newer release with
   `Install-Satrine-<version>.exe` is uploaded, Satrine downloads it, checks its size and

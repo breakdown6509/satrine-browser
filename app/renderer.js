@@ -147,6 +147,9 @@
   let downloadsFilter = 'All';
   let bookmarkEditId = null;
   let bookmarkNotice = '';
+  // Bookmarks that do not fit in the bookmarks bar; the "More bookmarks" arrow lists them.
+  let bookmarkOverflowItems = [];
+  const bookmarkLetterIconCache = new Map();
   let scamState = { input: '', result: null, error: '', busy: false, aiConfirm: false, aiPrompt: '' };
   let whereState = { query: '', when: 'all', result: null, busy: false, error: '' };
   let readerState = { title: '', url: '', blocks: [], scale: 1, error: '' };
@@ -899,23 +902,119 @@
   function renderBookmarksBar() {
     if (!state.settings.showBookmarksBar) {
       els.bookmarksBar.hidden = true;
+      bookmarkOverflowItems = [];
       return;
     }
     els.bookmarksBar.hidden = false;
     if (!state.bookmarks.length) {
+      bookmarkOverflowItems = [];
       els.bookmarksBar.innerHTML = `<span class="bm-empty">No bookmarks yet. Use the star on a page, add one, or import them.
         <button type="button" data-bm-action="open-bookmarks">Add bookmark</button>
         <button type="button" data-bm-action="open-import">Import bookmarks</button></span>`;
       return;
     }
-    const chips = state.bookmarks.slice(0, 160).map((b) => {
+    const chips = state.bookmarks.slice(0, 160).map((b, i) => {
       const title = b.title || hostOf(b.url) || b.url;
-      return `<button type="button" class="bm-chip" data-url="${esc(b.url)}" title="${esc(`${title} — ${b.url}`)}">
+      return `<button type="button" class="bm-chip" data-url="${esc(b.url)}" data-bm-index="${i}" title="${esc(`${title} — ${b.url}`)}">
         <span class="bm-letter" style="--h:${hueFor(hostOf(b.url) || title)}">${esc(siteLetter(title, b.url))}</span>
         <span class="bm-title">${esc(title)}</span></button>`;
     }).join('');
-    els.bookmarksBar.innerHTML = `${chips}
-      <button type="button" class="bm-manage" data-bm-action="open-bookmarks" title="Manage bookmarks">${icon('sliders')}</button>`;
+    els.bookmarksBar.innerHTML = `<div class="bm-track">${chips}</div>
+      <span class="bm-actions">
+        <button type="button" class="bm-more" data-bm-action="open-overflow" aria-haspopup="menu" aria-expanded="false" title="More bookmarks" aria-label="More bookmarks" hidden>${icon('chevrons-right')}</button>
+        <button type="button" class="bm-manage" data-bm-action="open-bookmarks" title="Manage bookmarks" aria-label="Manage bookmarks">${icon('sliders')}</button>
+      </span>`;
+    bookmarkOverflowItems = [];
+    layoutBookmarkOverflow();
+  }
+
+  // Hide the bookmark chips that do not fit in the bar and remember them for the More bookmarks
+  // menu. Runs after each render and when the bar changes size.
+  function layoutBookmarkOverflow() {
+    if (!els.bookmarksBar) return;
+    if (els.bookmarksBar.hidden) { bookmarkOverflowItems = []; return; }
+    const track = els.bookmarksBar.querySelector('.bm-track');
+    const more = els.bookmarksBar.querySelector('.bm-more');
+    if (!track || !more) { bookmarkOverflowItems = []; return; }
+    const chips = [...track.querySelectorAll('.bm-chip')];
+    more.hidden = true;
+    for (const chip of chips) chip.classList.remove('bm-chip-hidden');
+    if (!chips.length || track.clientWidth < 1) { bookmarkOverflowItems = []; return; }
+    const parsedGap = parseFloat(getComputedStyle(track).columnGap || '');
+    const GAP = Number.isFinite(parsedGap) ? parsedGap : 3;
+    const cutIndex = (available) => {
+      let used = 0;
+      for (let i = 0; i < chips.length; i += 1) {
+        const need = chips[i].offsetWidth + (i > 0 ? GAP : 0);
+        if (used + need > available + 1) return i;
+        used += need;
+      }
+      return chips.length;
+    };
+    let cut = cutIndex(track.clientWidth);
+    if (cut < chips.length) {
+      // Showing the arrow takes width from the track, so pick the cut again with it visible.
+      more.hidden = false;
+      cut = cutIndex(track.clientWidth);
+      for (let i = cut; i < chips.length; i += 1) chips[i].classList.add('bm-chip-hidden');
+      bookmarkOverflowItems = chips.slice(cut).map((chip) => state.bookmarks[Number(chip.dataset.bmIndex)]).filter(Boolean);
+    } else {
+      bookmarkOverflowItems = [];
+    }
+    const hiddenCount = bookmarkOverflowItems.length;
+    const label = hiddenCount ? `More bookmarks (${hiddenCount} not shown)` : 'More bookmarks';
+    more.title = label;
+    more.setAttribute('aria-label', label);
+  }
+
+  // Small PNG letter badge for a bookmark in the native overflow menu (same colors as the bar).
+  function bookmarkLetterIcon(title, url) {
+    const letter = siteLetter(title, url);
+    const hue = hueFor(hostOf(url) || title);
+    const key = `${letter}:${hue}`;
+    if (bookmarkLetterIconCache.has(key)) return bookmarkLetterIconCache.get(key);
+    let dataUrl = '';
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 32;
+      canvas.height = 32;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const grad = ctx.createLinearGradient(0, 0, 32, 32);
+        grad.addColorStop(0, `hsl(${hue} 68% 56%)`);
+        grad.addColorStop(1, `hsl(${hue} 62% 36%)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(1, 1, 30, 30, 9); else ctx.rect(1, 1, 30, 30);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 19px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(letter, 16, 17);
+        dataUrl = canvas.toDataURL('image/png');
+      }
+    } catch (_) { dataUrl = ''; }
+    if (bookmarkLetterIconCache.size > 300) bookmarkLetterIconCache.clear();
+    bookmarkLetterIconCache.set(key, dataUrl);
+    return dataUrl;
+  }
+
+  async function openBookmarkOverflowMenu(button) {
+    if (!bookmarkOverflowItems.length) layoutBookmarkOverflow();
+    if (!bookmarkOverflowItems.length) return;
+    const items = bookmarkOverflowItems.map((b) => {
+      const title = b.title || hostOf(b.url) || b.url;
+      return { title, url: b.url, icon: bookmarkLetterIcon(title, b.url) };
+    });
+    const rect = button.getBoundingClientRect();
+    button.setAttribute('aria-expanded', 'true');
+    let res = null;
+    try {
+      res = await api.bookmarkOverflowMenu(items, { x: Math.round(rect.left), y: Math.round(rect.bottom + 2) });
+    } catch (err) { res = { ok: false, error: err.message }; }
+    button.setAttribute('aria-expanded', 'false');
+    if (res && res.ok === false && res.error && res.error !== 'No hidden bookmarks.') showToast(res.error, 'error');
   }
 
   // -------------------------------------------------------------------------
@@ -6416,6 +6515,7 @@
       if (actionEl) {
         if (actionEl.dataset.bmAction === 'open-import') openModal('import');
         else if (actionEl.dataset.bmAction === 'open-bookmarks') openModal('bookmarks');
+        else if (actionEl.dataset.bmAction === 'open-overflow') openBookmarkOverflowMenu(actionEl);
         return;
       }
       const chip = e.target.closest('[data-url]');
@@ -7359,7 +7459,7 @@
       else if (find.open) { e.preventDefault(); closeFind(); }
     });
 
-    window.addEventListener('resize', syncLayout);
+    window.addEventListener('resize', () => { syncLayout(); layoutBookmarkOverflow(); });
     try {
       window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
         if (state && state.settings && state.settings.theme === 'system') applyThemeChrome();
@@ -7367,6 +7467,7 @@
     } catch (_) { /* matchMedia is always present in Electron */ }
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => syncLayout()).observe(els.pageSlot);
+      if (els.bookmarksBar) new ResizeObserver(() => layoutBookmarkOverflow()).observe(els.bookmarksBar);
     }
   }
 
@@ -7384,6 +7485,7 @@
     else if (command === 'find') openFind();
     else if (command === 'open-history') openModal('history');
     else if (command === 'open-bookmarks') openModal('bookmarks');
+    else if (command === 'open-bookmark-url') { if (payload.url) { if (modal) closeModal(); fire(api.go(payload.url, { newTab: Boolean(payload.newTab) })); } }
     else if (command === 'open-downloads') openModal('downloads');
     else if (command === 'open-pdf') openPdf();
     else if (command === 'open-torrents') openTorrents();

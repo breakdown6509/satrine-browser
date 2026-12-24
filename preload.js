@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('satrine', {
   updateBookmark: (payload = {}) => ipcRenderer.invoke('bookmarks:update', payload || {}),
   moveBookmark: (id, direction) => ipcRenderer.invoke('bookmarks:move', { id, direction }),
   removeBookmark: (id) => ipcRenderer.invoke('bookmarks:remove', { id }),
+  bookmarkOverflowMenu: (items, pos = {}) => ipcRenderer.invoke('bookmarks:overflowMenu', { items: Array.isArray(items) ? items : [], pos: pos || {} }),
   undoLast: () => ipcRenderer.invoke('undo:last'),
   experienceAccept: (id) => ipcRenderer.invoke('experience:accept', { id }),
   experienceDismiss: (id) => ipcRenderer.invoke('experience:dismiss', { id }),

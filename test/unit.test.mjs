@@ -27,6 +27,7 @@ const {
   VaultLock, base32Encode, base32Decode, generateTotp, verifyTotp, totpUri, normalizeTotpSecret, totpCodeState,
 } = require('../lib/vault-lock.js');
 const { SITE_INDEX, searchSatine, renderSatinePage } = require('../lib/satine.js');
+const { bookmarkOverflowMenuItems } = require('../lib/bookmark-overflow.js');
 const { LEGAL_SOURCES, FEATURED_TORRENTS, SOURCES_CHECKED_AT } = require('../lib/torrent-sources.js');
 const {
   TorrentManager, TOR_BLOCK_MESSAGE, parseAddInput, looksLikeTorrentFile,
@@ -3739,4 +3740,52 @@ test('the publish tool keeps the legacy 1.5.x update feed public and current', (
   assert.equal(cleanReleaseNotes('x'.repeat(2500)).length, 2000, 'release notes are capped at 2000 characters');
   assert.ok(script.includes("args['notes-file']") && script.includes('cleanReleaseNotes'), 'publish:update accepts multi-line notes from a notes file');
   assert.ok(script.includes("api('PATCH', `/repos/${owner}/${repoName}/releases/${release.id}`"), 'replacing an existing release updates its name and notes');
+});
+
+test('bookmarks bar overflow: hidden bookmarks become a clean native menu with letter icons', () => {
+  const items = bookmarkOverflowMenuItems([
+    { url: 'https://example.com/a', title: '  Example   A  ', icon: 'data:image/png;base64,AAAA' },
+    { url: 'http://example.org/b?x=1', title: '' },
+    { url: 'javascript:alert(1)', title: 'Bad script' },
+    { url: 'file:///C:/secret.txt', title: 'Bad file' },
+    { url: 'not a url', title: 'Bad text' },
+    null,
+    { url: 'https://example.net/' + 'x'.repeat(200), title: 'T'.repeat(150) },
+    { url: 'https://example.edu/', title: 'Icon is checked', icon: 'data:text/html;base64,AAAA' },
+    { url: 'https://example.edu/2', title: 'Icon is small', icon: 'data:image/png;base64,' + 'A'.repeat(30000) },
+  ]);
+  assert.equal(items.length, 5, 'only valid http and https bookmarks are kept');
+  assert.deepEqual(items[0], { url: 'https://example.com/a', title: 'Example A', icon: 'data:image/png;base64,AAAA' });
+  assert.equal(items[1].url, 'http://example.org/b?x=1');
+  assert.equal(items[1].title, 'http://example.org/b?x=1', 'a bookmark without a title uses its address');
+  assert.equal(items[1].icon, '');
+  assert.equal(items[2].title.length, 90, 'long titles are cut to 90 characters');
+  assert.ok(items[2].title.endsWith('…'));
+  assert.equal(items[3].icon, '', 'only PNG data URLs are accepted as icons');
+  assert.equal(items[4].icon, '', 'oversized icons are dropped');
+  assert.deepEqual(bookmarkOverflowMenuItems(null), []);
+  const many = Array.from({ length: 200 }, (_, i) => ({ url: `https://example.com/${i}`, title: `Site ${i}` }));
+  assert.equal(bookmarkOverflowMenuItems(many).length, 160, 'the menu can list every hidden bookmark chip (160)');
+  assert.equal(bookmarkOverflowMenuItems(many.slice(0, 10), 3).length, 3, 'an explicit limit works');
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const main = readRel('main.js').replace(/\r\n/g, '\n');
+  const renderer = readRel('app/renderer.js').replace(/\r\n/g, '\n');
+  const preload = readRel('preload.js');
+  const indexHtml = readRel('app/index.html');
+  const css = readRel('app/styles.css');
+  assert.ok(main.includes("ipcMain.handle('bookmarks:overflowMenu'") && main.includes('function showBookmarkOverflowMenu(') && main.includes('bookmarkOverflowMenuItems(rawItems)'), 'main builds the native overflow menu');
+  assert.ok(main.includes("sendCommand('open-bookmark-url', { url: item.url, newTab })"), 'a menu item asks the browser UI to open its bookmark');
+  assert.ok(preload.includes("bookmarkOverflowMenu: (items, pos = {}) => ipcRenderer.invoke('bookmarks:overflowMenu'"), 'preload exposes the overflow menu action');
+  assert.ok(renderer.includes('function layoutBookmarkOverflow()') && renderer.includes('class="bm-more" data-bm-action="open-overflow"') && renderer.includes('class="bm-track"'), 'the bar has a track and a More bookmarks arrow');
+  assert.ok(renderer.includes("actionEl.dataset.bmAction === 'open-overflow'") && renderer.includes('api.bookmarkOverflowMenu(items,'), 'the arrow opens the overflow menu');
+  assert.ok(renderer.includes("command === 'open-bookmark-url'") && renderer.includes('fire(api.go(payload.url, { newTab: Boolean(payload.newTab) }))'), 'menu clicks navigate through the normal address rules');
+  assert.ok(renderer.includes('new ResizeObserver(() => layoutBookmarkOverflow()).observe(els.bookmarksBar)'), 'the bar recalculates hidden bookmarks when it changes size');
+  assert.ok(indexHtml.includes('<symbol id="i-chevrons-right"') && css.includes('.bm-more') && css.includes('.bm-chip-hidden') && css.includes('.bm-track'), 'styles and icon exist for the overflow arrow');
+  assert.ok(main.includes('event.ctrlKey || event.metaKey') && main.includes("sendCommand('open-bookmark-url', { url: item.url, newTab })"), 'Ctrl+click on a menu item asks for a new tab');
+  assert.ok(renderer.includes('fire(api.go(payload.url, { newTab: Boolean(payload.newTab) }))'), 'the browser UI opens a Ctrl+clicked menu bookmark in a new tab');
+  assert.ok(!renderer.includes('bookmarkOverflowItems.slice(0, 80)') && renderer.includes('bookmarkOverflowItems.map((b) => {'), 'the browser UI sends every hidden bookmark; the menu size lives in the helper');
+  assert.ok(main.includes('callback: () => resolve({ ok: true, count: template.length })'), 'the menu result resolves when the native menu closes (aria-expanded stays true)');
+  assert.ok(renderer.includes("getComputedStyle(track).columnGap") && !renderer.includes('const GAP = 3;'), 'the fit rule reads the real chip gap from the styles');
+  assert.ok(css.includes('body[data-mode="easy"] .bm-manage, body[data-mode="easy"] .bm-more') && css.includes('body[data-theme="light"]:not(.high-contrast) .bm-manage, body[data-theme="light"]:not(.high-contrast) .bm-more'), 'Easy Mode sizes and the light theme color cover the arrow too');
 });

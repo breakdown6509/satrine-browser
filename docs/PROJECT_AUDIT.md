@@ -1424,3 +1424,26 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   GitHub Actions Unit tests run for the final pushed commit.
 - **Not checked:** clicking the installer from the installed 1.5.0 copy (would replace the
   installed app); code signing; Phase 2 features (not part of this release).
+
+## 41. Bookmarks bar overflow arrow » (December 24, 2026)
+
+- **Request:** add an extend arrow to the bookmarks bar, like Chrome, that shows the bookmarks
+  that are not listed in the bar.
+- **Implementation:** `lib/bookmark-overflow.js` (menu item cleaning and 160-item limit);
+  `main.js` native overflow menu (`bookmarks:overflowMenu`, letter icons, popup under the arrow,
+  Ctrl+click new-tab flag, result resolved on menu close, `open-bookmark-url` command);
+  `preload.js` bridge; `app/renderer.js` fit measuring (`layoutBookmarkOverflow`, ResizeObserver,
+  hidden chips, letter icon canvas, style gap); `app/styles.css` and `app/index.html` (arrow
+  icon, no horizontal scroll, Easy Mode size, light theme color); tests (unit 142 total, new
+  `test/bookmark-overflow-e2e.mjs`, `npm run test:bookmark-overflow`, 26 checks); README,
+  CHANGELOG, docs.
+- **Audit:** one audit pass; fixed Easy Mode arrow size, `aria-expanded` held until the native
+  menu closes, single 160-item cap with every hidden bookmark sent, Ctrl+click new tab, light
+  theme arrow color.
+- **Checks:** unit 142 of 142; bookmark overflow E2E 26 of 26; `npm run test:phase1` 22 of 22
+  (regression); screenshot of the bar at 980 px; `node --check` on changed JS; GitHub Actions
+  Unit tests for the pushed commit.
+- **Not checked:** clicking the native OS menu with a real mouse (captured template and click
+  handler used instead; the menu is the standard Electron native menu used by the tab menu);
+  themes other than light and the default dark theme were not checked for the arrow; middle-click
+  in the native menu.

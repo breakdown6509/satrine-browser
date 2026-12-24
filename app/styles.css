@@ -201,10 +201,12 @@ body.private-active #address-form:focus-within { border-color: rgba(160, 154, 25
 .bookmarks-bar {
   height: 34px; flex: 0 0 34px; display: flex; align-items: center; gap: 3px;
   padding: 0 10px; background: #141c25; border-bottom: 1px solid #202b36;
-  overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none;
+  overflow: hidden; white-space: nowrap;
 }
-.bookmarks-bar::-webkit-scrollbar { display: none; }
 .bookmarks-bar[hidden] { display: none; }
+.bm-track { display: flex; align-items: center; gap: 3px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.bm-chip-hidden { display: none !important; }
+.bm-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
 .bm-chip {
   display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 5px; flex: none;
   border: 0; border-radius: 7px; background: transparent; color: #cbd5dd; font-size: 12px; max-width: 220px;
@@ -222,12 +224,15 @@ body.private-active #address-form:focus-within { border-color: rgba(160, 154, 25
   color: #dde4e9; font-size: 11.5px; font-weight: 600;
 }
 .bm-empty button:hover { border-color: rgba(var(--accent-rgb), .55); color: var(--amber2); }
-.bm-manage {
-  display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0; margin-left: auto;
-  border: 0; border-radius: 7px; background: transparent; color: #8493a1; position: sticky; right: 0;
+.bm-manage, .bm-more {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0;
+  border: 0; border-radius: 7px; background: transparent; color: #8493a1;
 }
-.bm-manage:hover { background: rgba(255, 255, 255, .07); color: #fff; }
-.bm-manage .icon { width: 15px; height: 15px; }
+.bm-manage:hover, .bm-more:hover, .bm-more[aria-expanded="true"] { background: rgba(255, 255, 255, .07); color: #fff; }
+.bm-manage .icon, .bm-more .icon { width: 15px; height: 15px; }
+.bm-more { color: #a9b6c2; }
+.bm-more .icon { stroke-width: 2.2; }
+.bm-more[hidden] { display: none; }
 
 /* ---------- Find bar ---------- */
 .find-bar {
@@ -1052,7 +1057,8 @@ body[data-mode="easy"] .tab-close { width: 26px; height: 26px; }
 body[data-mode="easy"] .bookmarks-bar { height: 46px; flex-basis: 46px; gap: 6px; }
 body[data-mode="easy"] .bm-chip { height: 36px; padding: 0 12px 0 7px; font-size: 14px; border-radius: 10px; max-width: 260px; }
 body[data-mode="easy"] .bm-letter { width: 24px; height: 24px; font-size: 12px; border-radius: 7px; }
-body[data-mode="easy"] .bm-manage { width: 36px; height: 36px; }
+body[data-mode="easy"] .bm-track { gap: 6px; }
+body[data-mode="easy"] .bm-manage, body[data-mode="easy"] .bm-more { width: 36px; height: 36px; }
 body[data-mode="easy"] .modal-titles h2 { font-size: 20px; }
 body[data-mode="easy"] .modal-titles p { font-size: 13.5px; }
 body[data-mode="easy"] .btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; }
@@ -1441,6 +1447,8 @@ body[data-theme="light"]:not(.high-contrast) .tab.active { background: #ffffff; 
 body[data-theme="light"]:not(.high-contrast) #toolbar { background: linear-gradient(180deg, #ffffff, #eff4f8); border-bottom-color: #d7dfe6; }
 body[data-theme="light"]:not(.high-contrast) .icon-btn { color: #3f5c7a; }
 body[data-theme="light"]:not(.high-contrast) .icon-btn:hover:not(:disabled) { background: rgba(49, 139, 203, .14); color: #102a43; }
+body[data-theme="light"]:not(.high-contrast) .bm-manage, body[data-theme="light"]:not(.high-contrast) .bm-more { color: #3f5c7a; }
+body[data-theme="light"]:not(.high-contrast) .bm-manage:hover, body[data-theme="light"]:not(.high-contrast) .bm-more:hover, body[data-theme="light"]:not(.high-contrast) .bm-more[aria-expanded="true"] { background: rgba(49, 139, 203, .14); color: #102a43; }
 body[data-theme="light"]:not(.high-contrast) #address-form { background: #ffffff; border-color: #c6d1db; }
 body[data-theme="light"]:not(.high-contrast) #address-form:focus-within { border-color: #318bcb; box-shadow: 0 0 0 3px rgba(49, 139, 203, .22); }
 body[data-theme="light"]:not(.high-contrast) #address-input { color: #102a43; }
