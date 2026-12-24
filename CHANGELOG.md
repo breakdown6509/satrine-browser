@@ -17,16 +17,22 @@ All versions of Satrine Browser for Windows. The full notes for each version are
   Restore last session or Start fresh.
 - **New Tor circuit for this site:** the tab menu asks Tor for a fresh circuit (SIGNAL NEWNYM) and
   reloads the site when the Tor shield is connected.
-- Tests: 140 unit tests and `npm run test:phase1` (22 checks); `npm run test:update` adds 26 checks
+- Tests: 141 unit tests and `npm run test:phase1` (22 checks); `npm run test:update` adds 26 checks
   of the GitHub releases update check.
 - **Updates now come from GitHub releases:** Settings → Updates → Check for updates reads the
   public releases of `breakdown6509/satrine-browser` on GitHub. When a newer release with
   `Install-Satrine-<version>.exe` is uploaded, Satrine downloads it, checks its size and
   SHA-256 (from the release's signed `update-manifest.json` when present, or the GitHub
   digest), and starts the installer at once. Automatic checks at start and every 6 hours
-  still only show the update bar. GitHub rate-limit answers (403) get a plain message. The
-  old `satrine-updates` feed address is no longer used. `npm run publish:update` now uploads
-  the installer and the signed manifest to the GitHub release.
+  still only show the update bar. GitHub rate-limit answers (403) get a plain message.
+  `npm run publish:update` uploads the installer and the signed manifest to the GitHub release.
+- **Update 404 fixed for installed 1.5.x copies:** copies 1.5.0 and 1.5.1 read the old feed at
+  `https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`.
+  That GitHub repository was private and had no manifest, so GitHub answered HTTP 404. The
+  repository is public again with the signed 1.6.0 manifest, and `npm run publish:update` now
+  also commits the manifest to that feed (and makes the repository public if it is private).
+  Installed 1.5.x copies find 1.6.0 on the legacy feed and install it from the GitHub release;
+  1.6.0 and newer use the GitHub releases list.
 - **Code signing (build):** `npm run dist:signed` signs the installer with `CSC_LINK` and
   `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and checks the result; `npm run
   verify:signature` checks the files only. See `docs/CODE_SIGNING.md`.

@@ -1,12 +1,19 @@
 #!/usr/bin/env node
 // Publish a signed Satrine update to GitHub releases. Uploads the installer and the signed
 // update-manifest.json to a release of the Satrine Browser repository. Installed copies of
-// Satrine check the GitHub releases of breakdown6509/satrine-browser.
+// Satrine 1.6.0 and newer check the GitHub releases of breakdown6509/satrine-browser.
+//
+// It also commits the same signed manifest to the public legacy feed repository
+// (breakdown6509/satrine-updates, made public if it is private). Copies 1.5.x and older read
+// https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json
+// with no GitHub token; GitHub answers 404 for a private repository, so that feed must stay
+// public. Use --no-legacy to skip this step, or --legacy-repo owner/name for another feed.
 //
 // Usage:
 //   npm run publish:update -- --notes "What is new in this version."
 //   node scripts/publish-update.mjs --file "dist/Install Satrine.exe" --version 1.6.0 ^
-//     --notes "What is new." [--repo breakdown6509/satrine-browser] [--tag v1.6.0] [--force]
+//     --notes "What is new." [--repo breakdown6509/satrine-browser] [--tag v1.6.0] [--force] ^
+//     [--legacy-repo breakdown6509/satrine-updates] [--no-legacy]
 //
 // Guards: --version must equal the version in package.json (the installer is built from that
 // version). The script refuses to publish a version whose GitHub release already exists;
@@ -25,8 +32,10 @@
 //  4. Checks the uploaded files: the manifest verifies with the embedded Satrine update key,
 //     its version, size and SHA-256 match the release asset, and the installer download
 //     address answers with the right size.
+//  5. Commits update-manifest.json to the legacy feed repository (public), and checks that the
+//     raw address answers with the same signed manifest.
 //
-// Installed copies of Satrine read the releases list a few seconds after they start and then
+// Installed copies of Satrine read the update source a few seconds after they start and then
 // every 6 hours. When a newer release is ready they show the update bar with the Update Satrine
 // button. Check for updates in Settings downloads and starts the installer at once.
 
@@ -39,6 +48,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const {
   signUpdateManifest, verifyUpdateManifest, sha256File, isValidVersion, isHttpsUrl, GITHUB_UPDATE_REPO,
+  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl,
 } = require('../lib/updater.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -88,11 +98,14 @@ const notes = (typeof args.notes === 'string' ? args.notes : '').trim().slice(0,
 const keyPath = path.resolve(ROOT, typeof args.key === 'string' ? args.key : 'keys/satrine-update-private.pem');
 const outPath = path.resolve(ROOT, typeof args.out === 'string' ? args.out : 'dist/update-manifest.json');
 const manifestAssetName = 'update-manifest.json';
+const useLegacyFeed = args['no-legacy'] !== true;
+const legacyRepo = String(typeof args['legacy-repo'] === 'string' ? args['legacy-repo'] : LEGACY_UPDATE_FEED_REPO).trim();
 
 if (!fs.existsSync(file)) fail(`installer not found: ${file}. Run "npm run dist" first.`);
 if (!isValidVersion(version)) fail(`invalid --version: ${version}`);
 if (version !== pkg.version) fail(`--version ${version} does not match package.json version ${pkg.version}. Bump package.json version and rebuild (npm run dist) before publishing.`);
 if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) fail(`invalid --repo: ${repo}`);
+if (useLegacyFeed && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(legacyRepo)) fail(`invalid --legacy-repo: ${legacyRepo}`);
 if (!fs.existsSync(keyPath)) fail(`signing key not found: ${keyPath}`);
 const token = (process.env.GITHUB_TOKEN || process.env.GH_TOKEN || gitCredentialToken()).trim();
 if (!token) fail('no GitHub token: set GITHUB_TOKEN or sign in with Git Credential Manager for github.com');
@@ -242,9 +255,91 @@ for (let attempt = 1; attempt <= 10; attempt += 1) {
 if (!installerOk) fail(`the installer download address is not ready or has the wrong size: ${downloadUrl}`);
 console.log(`[publish-update] Verified the installer download address: ${installerLength ? `${installerLength.toLocaleString('en-US')} bytes` : 'size not reported by HEAD'}`);
 
+// 6. Keep the legacy public feed current for copies 1.5.x and older. They read
+// https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json
+// without a GitHub token. GitHub answers 404 for raw files in a private repository and for a
+// missing file, so the repository must be public and carry the newest signed manifest.
+let legacyRawUrl = '';
+if (useLegacyFeed) {
+  const [legacyOwner, legacyName] = legacyRepo.split('/');
+  let legacyInfo = await api('GET', `/repos/${legacyOwner}/${legacyName}`);
+  if (legacyInfo.status === 404) {
+    const me = await api('GET', '/user');
+    if (!me.ok || !me.data || String(me.data.login || '').toLowerCase() !== legacyOwner.toLowerCase()) {
+      fail(`the legacy update feed repository ${legacyRepo} does not exist and cannot be created for ${legacyOwner}.`);
+    }
+    const created = await api('POST', '/user/repos', {
+      json: {
+        name: legacyName,
+        description: 'Signed update feed for Satrine Browser: update-manifest.json that installed copies of Satrine read to find new versions.',
+        private: false,
+        auto_init: true,
+      },
+    });
+    if (!created.ok) fail(apiError('creating the legacy update feed repository', created));
+    console.log(`[publish-update] Created the legacy update feed repository ${legacyRepo}`);
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      await sleep(2000);
+      legacyInfo = await api('GET', `/repos/${legacyOwner}/${legacyName}`);
+      if (legacyInfo.ok) break;
+    }
+  }
+  if (!legacyInfo.ok) fail(apiError('reading the legacy update feed repository', legacyInfo));
+  if (legacyInfo.data && legacyInfo.data.private) {
+    const opened = await api('PATCH', `/repos/${legacyOwner}/${legacyName}`, { json: { private: false } });
+    if (!opened.ok) fail(apiError(`making ${legacyRepo} public (1.5.x copies read its raw files without a GitHub token)`, opened));
+    console.log(`[publish-update] Made ${legacyRepo} public: 1.5.x copies read its raw files without a GitHub token.`);
+    await sleep(1500);
+  }
+  const legacyBranch = String((legacyInfo.data && legacyInfo.data.default_branch) || LEGACY_UPDATE_FEED_BRANCH).trim();
+  legacyRawUrl = legacyFeedRawUrl(legacyRepo, legacyBranch);
+  const legacyPath = `/repos/${legacyOwner}/${legacyName}/contents/update-manifest.json`;
+  const existingLegacy = await api('GET', `${legacyPath}?ref=${encodeURIComponent(legacyBranch)}`);
+  let legacySha = existingLegacy.ok && existingLegacy.data && existingLegacy.data.sha ? existingLegacy.data.sha : '';
+  let legacyCommitted = false;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const committed = await api('PUT', legacyPath, {
+      json: {
+        message: `Satrine ${version} update manifest`,
+        content: Buffer.from(manifestText, 'utf8').toString('base64'),
+        branch: legacyBranch,
+        ...(legacySha ? { sha: legacySha } : {}),
+      },
+    });
+    if (committed.ok) { legacyCommitted = true; break; }
+    if (committed.status === 409) {
+      const again = await api('GET', `${legacyPath}?ref=${encodeURIComponent(legacyBranch)}`);
+      if (again.ok && again.data && again.data.sha) { legacySha = again.data.sha; continue; }
+    }
+    fail(apiError('committing the manifest to the legacy update feed', committed));
+  }
+  if (!legacyCommitted) fail('could not commit update-manifest.json to the legacy update feed.');
+  console.log(`[publish-update] Committed update-manifest.json to ${legacyRepo}@${legacyBranch}`);
+  // Check the exact raw address that old copies read (no query string, no token).
+  let legacyOk = false;
+  let legacyText = '';
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    try {
+      const res = await fetch(legacyRawUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
+      if (res.ok) {
+        legacyText = await res.text();
+        if (legacyText.trim() === manifestText.trim()) { legacyOk = true; break; }
+      }
+    } catch (_) { /* retry */ }
+    if (attempt < 10) await sleep(6000);
+  }
+  if (!legacyOk) fail(`the legacy update feed address did not return the new manifest yet: ${legacyRawUrl}`);
+  const legacyCheck = verifyUpdateManifest(legacyText);
+  if (!legacyCheck.ok || legacyCheck.manifest.version !== version || legacyCheck.manifest.sha256 !== manifest.sha256) {
+    fail(`the legacy update feed did not verify: ${legacyCheck.error || 'different version or fingerprint'}`);
+  }
+  console.log(`[publish-update] Verified the legacy 1.5.x update feed: ${legacyRawUrl} (signed, version ${version})`);
+}
+
 console.log('');
 console.log(`Published Satrine ${version}.`);
 console.log(`  Release page:    ${release.html_url}`);
 console.log(`  Installer:       ${downloadUrl}`);
 console.log(`  Signed manifest: ${manifestUrl}`);
-console.log('Installed copies of Satrine check the GitHub releases a few seconds after start and every 6 hours, then show the Update Satrine bar.');
+if (legacyRawUrl) console.log(`  Legacy feed:     ${legacyRawUrl}`);
+console.log('Installed copies of Satrine check for updates a few seconds after start and every 6 hours, then show the Update Satrine bar. 1.5.x copies read the legacy feed and update to the new GitHub release.');

@@ -17,6 +17,7 @@ const {
 const { chromeBrandList, chromeHintHeaders, serializeBrandList } = require('../lib/user-agent.js');
 const {
   UPDATE_PUBLIC_KEY_PEM, GITHUB_UPDATE_REPO, GITHUB_RELEASES_URL, GITHUB_RELEASE_DOWNLOAD_PREFIX, GITHUB_MANIFEST_ASSET,
+  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl,
   isGithubAssetUrl, githubAssetSha256, parseGithubRelease, selectGithubUpdate, manifestFromGithubRelease,
   canonicalUpdatePayload, isHttpsUrl, isValidVersion, compareVersions,
   signUpdateManifest, verifyUpdateManifest, sha256File,
@@ -2666,7 +2667,7 @@ test('GitHub releases update source: picks the newest newer release and checks i
   assert.ok(preload.includes("updateCheckAndInstall: () => ipcRenderer.invoke('update:checkAndInstall'),"), 'preload exposes the check-and-install action');
   const pub = fs.readFileSync(path.join(appRoot, 'scripts', 'publish-update.mjs'), 'utf8');
   assert.ok(pub.includes("const manifestAssetName = 'update-manifest.json';") && pub.includes('replaceAsset(manifestAssetName,') && pub.includes('replaceAsset(assetName,'), 'publish:update uploads the installer and the signed manifest to the GitHub release');
-  assert.ok(!pub.includes('contents/update-manifest.json'), 'publish:update no longer commits to the empty feed repository');
+  assert.ok(pub.includes('LEGACY_UPDATE_FEED_REPO') && pub.includes('contents/update-manifest.json') && pub.includes('json: { private: false }'), 'publish:update also commits the manifest to the public legacy 1.5.x feed');
 });
 
 test('settings center has search, categories, an updates panel, crash recovery and date-range history clearing', () => {
@@ -3715,4 +3716,20 @@ test('Phase 1 tab extras: main, preload, browser UI and styles are wired', () =>
   assert.ok(renderer.includes("document.body.classList.toggle('vertical-tabs', Boolean(s.verticalTabs));") && renderer.includes('function renderSessionRestoreBanner()') && renderer.includes('function openTabSearch()') && renderer.includes("else if (command === 'focus-tab-search') openTabSearch();"), 'the renderer applies vertical tabs, the restore bar and the tab search box');
   assert.ok(renderer.includes("toggleRow('verticalTabs', 'Vertical tabs'") && renderer.includes("toggleRow('tabSleepEnabled', 'Sleep tabs after 1 hour unused'"), 'Settings has switches for vertical tabs and tab sleep');
   assert.ok(css.includes('body.vertical-tabs #tabs {') && css.includes('body.vertical-tabs #app > :not(#titlebar) { margin-left: 220px; }') && css.includes('.tab-search {') && css.includes('.session-restore-banner {'), 'the new bars and side strip have styles');
+});
+
+test('the publish tool keeps the legacy 1.5.x update feed public and current', () => {
+  // Copies 1.5.0 and 1.5.1 read this exact address with no GitHub token (DEFAULT_UPDATE_FEED_URL
+  // in their lib/updater.js). A private repository or a missing file answers HTTP 404 there.
+  assert.equal(LEGACY_UPDATE_FEED_REPO, 'breakdown6509/satrine-updates');
+  assert.equal(LEGACY_UPDATE_FEED_BRANCH, 'main');
+  assert.equal(legacyFeedRawUrl(), 'https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json');
+  assert.equal(legacyFeedRawUrl('owner/feed', 'release'), 'https://raw.githubusercontent.com/owner/feed/release/update-manifest.json');
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const script = fs.readFileSync(path.join(appRoot, 'scripts', 'publish-update.mjs'), 'utf8');
+  assert.ok(script.includes('LEGACY_UPDATE_FEED_REPO') && script.includes('legacyFeedRawUrl'), 'the publish tool uses the legacy feed helpers');
+  assert.ok(script.includes('contents/update-manifest.json') && script.includes('private: false'), 'the publish tool commits the manifest to the legacy feed and makes the repository public');
+  assert.ok(script.includes("args['no-legacy']") && script.includes('--no-legacy'), 'the legacy feed step can be skipped with --no-legacy');
+  assert.ok(script.includes('Verified the legacy 1.5.x update feed'), 'the publish tool checks the raw legacy feed address after publishing');
+  assert.ok(script.includes('manifestText.trim()'), 'the legacy feed must answer with the same signed manifest as the GitHub release');
 });

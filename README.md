@@ -13,7 +13,9 @@ account is needed for Tor, the Free VPN or Satrine AI.
 - **All downloads:** https://github.com/breakdown6509/satrine-browser/releases
 - **Change log:** [CHANGELOG.md](CHANGELOG.md) · **Release notes:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
 
-Satrine 1.5.1 files (version 1.6.0 is in progress):
+Satrine 1.6.0 update: [Install-Satrine-1.6.0.exe](https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.0/Install-Satrine-1.6.0.exe).
+Installed 1.5.x copies also get this update from the update bar. The 1.5.1 files are still
+available; portable, standalone and zip files for 1.6.0 are not built yet.
 
 | File | What it is |
 | --- | --- |
@@ -37,7 +39,7 @@ Satrine 1.5.1 files (version 1.6.0 is in progress):
 ```bash
 npm install    # installs Electron and downloads + checks Tor and the Free VPN engine
 npm start      # opens Satrine from source
-npm test       # 137 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
+npm test       # 141 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
 npm run dist       # builds dist/Install Satrine.exe
 npm run dist:signed    # same, with code signing (needs CSC_LINK and CSC_KEY_PASSWORD)
 npm run verify:signature # checks the Authenticode signatures of the built files
@@ -160,14 +162,16 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
   app icon. **Code signing:** `npm run dist:signed` signs the build with `CSC_LINK` and
   `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and then checks the signatures. How to get a
   certificate and where to put it: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
-- **Tests:** `npm test` runs 140 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
+- **Tests:** `npm test` runs 141 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
   Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar,
   `npm run test:phase1` runs 22 checks of tab search, vertical tabs and the restore bar, and
   `npm run test:update` runs 26 checks of the GitHub releases update check.
-- **Updates:** Satrine reads the public GitHub releases of `breakdown6509/satrine-browser`.
-  Check for updates in Settings downloads and starts the installer at once when a newer release
-  is uploaded; `npm run publish:update` uploads the installer and the signed
-  `update-manifest.json` to a new release.
+- **Updates:** Satrine 1.6.0 and newer read the public GitHub releases of
+  `breakdown6509/satrine-browser`. Check for updates in Settings downloads and starts the
+  installer at once when a newer release is uploaded. `npm run publish:update` uploads the
+  installer and the signed `update-manifest.json` to the new release, and also commits the
+  manifest to the public legacy feed `breakdown6509/satrine-updates`, which installed 1.5.x
+  copies read.
   `npm run test:standalone` and `npm run test:installer` check the built files. Set
   `SATRINE_E2E_EXE` to a packaged exe to test a build. Full results and hashes are in
   [docs/TESTING.md](docs/TESTING.md). GitHub Actions runs `npm run test:unit` on every push
