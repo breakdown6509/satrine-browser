@@ -13,7 +13,7 @@ account is needed for Tor, the Free VPN or Satrine AI.
 - **All downloads:** https://github.com/breakdown6509/satrine-browser/releases
 - **Change log:** [CHANGELOG.md](CHANGELOG.md) · **Release notes:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
 
-Satrine 1.5.1 files:
+Satrine 1.5.1 files (version 1.6.0 is in progress):
 
 | File | What it is |
 | --- | --- |
@@ -41,6 +41,7 @@ npm run dist       # builds dist/Install Satrine.exe
 npm run portable   # builds the portable folder and zip in dist/
 npm run standalone # builds the single-file app in dist/
 npm run test:google-signin # Google sign-in bar check on the real GitHub and Google pages
+npm run test:phase1       # tab search, vertical tabs and restore-last-session check (22 checks, dev app)
 ```
 
 `npm install` runs `scripts/setup.mjs`. It downloads the Tor Expert Bundle and the `usque` Free VPN
@@ -72,6 +73,13 @@ missing at start, the app runs the same checked setup again.
 - **Look and feel:** 14 themes, custom accent color, background image, light and high contrast
   styles; **Easy, Standard and Advanced Modes**; text size, interface scaling and reduced motion;
   a Welcome page and first-time setup card.
+- **Tab tools (1.6.0, Phase 1):** **Search Tabs…** (`Ctrl+Shift+K`) filters open tabs by name or
+  address and switches to the picked one. **View → Vertical Tabs** (also a Settings switch) moves
+  the tab strip to a 220 px side strip on the left. **Sleep tabs after 1 hour unused** (Settings →
+  General, off by default) puts background tabs to sleep to free memory; they reload on click.
+  When the last run closed with web tabs open, a bar at start offers **Restore last session** or
+  **Start fresh**. A tab's right-click menu has **New Tor circuit for this site** when the Tor
+  shield is connected: it asks Tor for a fresh circuit and reloads the site.
 - **Quick shortcuts:** the New Tab dashboard shows clock, weather, favorites, recent pages,
   downloads and shortcuts. **My Email** and **My Bank** show an **Add** button that opens a list of
   email provider or bank choices, and you can add your own shortcuts in **Settings → Appearance →
@@ -128,7 +136,7 @@ missing at start, the app runs the same checked setup again.
 | `Ctrl+L` / `Ctrl+F` | Address bar / find in page |
 | `Ctrl+R` / `Ctrl+Shift+R` | Reload / reload without cache |
 | `Ctrl+H` / `Ctrl+J` / `Ctrl+Shift+O` | History / downloads / bookmarks |
-| `Ctrl+Shift+D` | Open Torrents |
+| `Ctrl+Shift+D` / `Ctrl+Shift+K` | Open Torrents / search open tabs |
 | `Alt+Left` / `Alt+Right` / `Alt+Home` | Back / forward / homepage |
 | `Ctrl+Plus` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `F11` | Full screen (`Esc` returns to the normal window) |
@@ -145,8 +153,9 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
 - **Build output:** `dist/` (installer, portable folder and zip, standalone exe, `win-unpacked`,
   clean zip). Run `npm run pack` for only `dist/win-unpacked`, and `npm run icon` to rebuild the
   app icon.
-- **Tests:** `npm test` runs 137 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
-  Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar.
+- **Tests:** `npm test` runs 139 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
+  Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar, and `npm run test:phase1`
+  runs 22 checks of tab search, vertical tabs and the restore bar.
   `npm run test:standalone` and `npm run test:installer` check the built files. Set
   `SATRINE_E2E_EXE` to a packaged exe to test a build. Full results and hashes are in
   [docs/TESTING.md](docs/TESTING.md). GitHub Actions runs `npm run test:unit` on every push

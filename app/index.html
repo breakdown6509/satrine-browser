@@ -77,9 +77,12 @@
       </div>
       <div id="tabs" role="group" aria-label="Open tabs"></div>
       <button id="new-tab-button" class="icon-btn tab-plus" title="New tab (Ctrl+T)" aria-label="New tab"></button>
+      <button id="tab-search-button" class="icon-btn tab-search-btn" title="Search tabs (Ctrl+Shift+K)" aria-label="Search open tabs"></button>
       <div class="titlebar-fill"></div>
       <div class="window-controls-space" aria-hidden="true"></div>
     </header>
+
+    <div id="tab-search" class="tab-search" role="dialog" aria-label="Search open tabs" hidden></div>
 
     <div id="toolbar" role="navigation" aria-label="Main toolbar">
       <div class="nav-group">
@@ -141,6 +144,8 @@
     </div>
 
     <div id="bookmarks-bar" class="bookmarks-bar" role="navigation" aria-label="Bookmarks bar"></div>
+
+    <div id="session-restore-banner" class="session-restore-banner" role="region" aria-label="Last session" hidden></div>
 
     <div id="google-signin-banner" class="google-signin-banner" role="region" aria-label="Google sign-in" hidden></div>
 

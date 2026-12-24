@@ -128,6 +128,8 @@ contextBridge.exposeInMainWorld('satrine', {
   translatePrompt: (text, code) => ipcRenderer.invoke('companion:translatePrompt', { text, code }),
   setSetting: (key, value) => ipcRenderer.invoke('app:setSetting', { key, value }),
   restoreDefaults: () => ipcRenderer.invoke('app:restoreDefaults'),
+  sessionRestoreLast: () => ipcRenderer.invoke('session:restoreLast'),
+  sessionDismissLast: () => ipcRenderer.invoke('session:dismissLast'),
   uploadThemeBackground: () => ipcRenderer.invoke('theme:uploadBackground'),
   removeThemeBackground: () => ipcRenderer.invoke('theme:removeBackground'),
   chooseFolder: (target) => ipcRenderer.invoke('app:chooseFolder', { target }),

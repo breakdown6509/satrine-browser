@@ -1,7 +1,7 @@
 {
   "name": "satrine-browser",
   "productName": "Satrine Browser",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Designed for the Way You Browse. Meet Satrine - a private desktop browser with built-in Tor and free Cloudflare WARP VPN routing, Satine search, keyless AI, incognito tabs and bookmark import.",
   "main": "main.js",
   "author": "Satrine",
@@ -25,6 +25,7 @@
     "test:welcome": "node test/welcome-e2e.mjs",
     "test:remember": "node test/remember-e2e.mjs",
     "test:google-signin": "node test/google-signin-bar-e2e.mjs",
+    "test:phase1": "node test/phase1-tab-extras-e2e.mjs",
     "test:e2e": "node test/e2e.mjs",
     "test:standalone": "node test/standalone-smoke.mjs",
     "test:installer": "node test/installer-default-check.mjs",

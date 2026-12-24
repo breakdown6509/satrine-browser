@@ -3526,3 +3526,91 @@ test('Google sign-in bar shows only on Google OAuth sign-in pages and opens Chro
   assert.ok(renderer.includes('data-action="open-google-signin"') && renderer.includes('api.googleOpenInBrowser(button.dataset.browser)'), 'the bar buttons ask main to open Chrome or Edge');
   assert.ok(/\.google-signin-banner \{[\s\S]*?\}\r?\n\.google-signin-banner\[hidden\] \{ display: none; \}/.test(css) && css.includes('body.high-contrast .google-signin-banner'), 'the bar has its own style and high-contrast colors');
 });
+test('Phase 1 tab extras: tab sleep, restore last session bar, tab search and new Tor circuit', () => {
+  const extras = require('../lib/tab-extras.js');
+  const { TorManager, newCircuitCommands } = require('../lib/tor-manager.js');
+  assert.equal(extras.TAB_IDLE_MS, 60 * 60 * 1000, 'the sleep rule is 1 hour');
+
+  // Tab sleep: background web tabs unused for 1 hour; active, private, pinned, sleeping, audio and New Tab stay awake.
+  const now = 10_000_000;
+  const hour = extras.TAB_IDLE_MS;
+  const base = { private: false, pinned: false, hibernated: false, newTab: false, audible: false, createdAt: now - 5 * hour };
+  const tabs = [
+    { ...base, id: 'active', url: 'https://active.example/', lastActiveAt: now - 9 * hour },
+    { ...base, id: 'old', url: 'https://old.example/a', lastActiveAt: now - hour },
+    { ...base, id: 'fresh', url: 'https://fresh.example/', lastActiveAt: now - hour + 1 },
+    { ...base, id: 'private', url: 'https://private.example/', private: true, lastActiveAt: now - 9 * hour },
+    { ...base, id: 'pinned', url: 'https://pinned.example/', pinned: true, lastActiveAt: now - 9 * hour },
+    { ...base, id: 'sleeping', url: 'https://sleep.example/', hibernated: true, lastActiveAt: now - 9 * hour },
+    { ...base, id: 'audio', url: 'https://audio.example/', audible: true, lastActiveAt: now - 9 * hour },
+    { ...base, id: 'newtab', url: 'about:newtab', newTab: true, lastActiveAt: now - 9 * hour },
+    { ...base, id: 'internal', url: 'satine://search/?q=x', lastActiveAt: now - 9 * hour },
+    { ...base, id: 'noclock', url: 'https://noclock.example/', lastActiveAt: 0, createdAt: 0 },
+  ];
+  assert.deepEqual(extras.sleepCandidates(tabs, { activeId: 'active', now }), ['old'], 'only the background web tab unused for an hour sleeps');
+  assert.deepEqual(extras.sleepCandidates(tabs, { activeId: 'fresh', now, idleMs: 30 * 60 * 1000 }), ['active', 'old'], 'the idle time can be set by the caller');
+  assert.deepEqual(extras.sleepCandidates([], { activeId: '', now }), [], 'no tabs, nothing to sleep');
+
+  // Last session bar data: http(s) tabs only, no duplicates, at most 5 shown, count is the full number.
+  assert.equal(extras.lastSessionSummary([]), null);
+  assert.equal(extras.lastSessionSummary([{ url: 'about:newtab' }, { url: 'satine://search/?q=x' }]), null);
+  const summary = extras.lastSessionSummary([
+    { url: 'https://a.example/', title: 'A' }, { url: 'about:blank' }, { url: 'https://a.example/', title: 'A again' },
+    { url: 'https://b.example/' }, { url: 'https://c.example/', title: 'C' }, { url: 'https://d.example/' },
+    { url: 'https://e.example/' }, { url: 'https://f.example/' },
+  ]);
+  assert.equal(summary.count, 7, 'the count includes every web tab');
+  assert.deepEqual(summary.tabs.map((t) => t.url), ['https://a.example/', 'https://b.example/', 'https://c.example/', 'https://d.example/', 'https://e.example/'], 'the bar shows up to five tabs without duplicates');
+  assert.equal(summary.tabs[1].title, 'https://b.example/', 'a tab without a title shows its address');
+
+  // Tab search: every word must match the title or address; a blank query lists every tab.
+  const searchTabs = [
+    { id: '1', title: 'GitHub - pull requests', url: 'https://github.com/pulls' },
+    { id: '2', title: 'Satine search', url: 'satine://search/?q=tor' },
+    { id: '3', title: 'Inbox', url: 'https://mail.example.com/inbox' },
+  ];
+  assert.deepEqual(extras.filterTabs(searchTabs, '').map((t) => t.id), ['1', '2', '3']);
+  assert.deepEqual(extras.filterTabs(searchTabs, '  github  ').map((t) => t.id), ['1']);
+  assert.deepEqual(extras.filterTabs(searchTabs, 'mail inbox').map((t) => t.id), ['3']);
+  assert.deepEqual(extras.filterTabs(searchTabs, 'nothing-here'), []);
+  assert.equal(extras.moveSearchIndex(0, 3, -1), 2, 'moving up from the first tab wraps to the last');
+  assert.equal(extras.moveSearchIndex(2, 3, 1), 0, 'moving down from the last tab wraps to the first');
+  assert.equal(extras.moveSearchIndex(0, 0, 1), 0, 'an empty list stays at zero');
+
+  // New Tor circuit: control commands and the Tor start arguments.
+  const commands = newCircuitCommands('aa:bb:cc');
+  assert.equal(commands, 'AUTHENTICATE "aabbcc"\r\nSIGNAL NEWNYM\r\nQUIT\r\n', 'the control commands authenticate with the cookie and ask for a new circuit');
+  assert.equal(newCircuitCommands('zz!@#'), 'AUTHENTICATE ""\r\nSIGNAL NEWNYM\r\nQUIT\r\n', 'only hex digits reach the cookie field');
+  const tm = new TorManager({ baseDir: 'C:/x', userDataDir: 'C:/y' });
+  assert.equal(tm.controlPort, 19051, 'Tor gets a local control port next to the SOCKS port');
+  const torSource = fs.readFileSync(path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'lib', 'tor-manager.js'), 'utf8');
+  assert.ok(torSource.includes("'--ControlPort', `127.0.0.1:${this.controlPort}`") && torSource.includes("'--CookieAuthentication', '1'"), 'Tor starts with a cookie-protected control port');
+  return tm.newCircuit().then((res) => {
+    assert.equal(res.ok, false);
+    assert.match(res.error, /Tor is not connected/i, 'a circuit request without Tor connected gives a clear error');
+  });
+});
+
+test('Phase 1 tab extras: main, preload, browser UI and styles are wired', () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const main = readRel('main.js').replace(/\r\n/g, '\n');
+  const preload = readRel('preload.js');
+  const renderer = readRel('app/renderer.js');
+  const indexHtml = readRel('app/index.html');
+  const css = readRel('app/styles.css');
+  assert.ok(main.includes("const { sleepCandidates, lastSessionSummary } = require('./lib/tab-extras');"), 'main uses the Phase 1 helpers');
+  assert.ok(main.includes('verticalTabs: false,\n  tabSleepEnabled: false,') && main.includes("'verticalTabs', 'tabSleepEnabled'];"), 'both new settings exist and are boolean settings');
+  assert.ok(main.includes("id: 'view-vertical-tabs', label: 'Vertical Tabs', type: 'checkbox'") && main.includes('vtItem.checked = Boolean(settings.verticalTabs)'), 'the View menu has a Vertical Tabs switch that stays in step with the setting');
+  assert.ok(main.includes("label: 'Search Tabs…', accelerator: 'CmdOrCtrl+Shift+K', click: () => sendCommand('focus-tab-search')"), 'the Tabs menu opens the tab search box');
+  assert.ok(main.includes('function startTabSleepTimer()') && main.includes('setInterval(() => runTabSleepSweep(), 30000)') && main.includes('if (advanced.hibernateTab(tab).ok) count += 1;') && main.includes('startTabSleepTimer();'), 'the tab sleep sweep runs and uses the hibernation code');
+  assert.ok(main.includes('tab.lastActiveAt = Date.now();') && main.includes('lastActiveAt: Date.now(),'), 'each tab records when it was last active');
+  assert.ok(main.includes('lastSession: lastSessionSummary(previousSession),'), 'the state carries the last session summary for the bar');
+  assert.ok(main.includes("ipcMain.handle('session:restoreLast'") && main.includes("ipcMain.handle('session:dismissLast'") && main.includes('restorePreviousSessionFromRescue();\n    previousSession = [];'), 'restore and start fresh are handled in main');
+  assert.ok(main.includes("{ label: 'New Tor circuit for this site', enabled: Boolean(settings.torEnabled && torManager && torManager.status === 'connected'") && main.includes('async function newTorCircuitForTab(tab)') && main.includes('await torManager.newCircuit()'), 'the tab menu asks Tor for a fresh circuit when Tor is connected');
+  assert.ok(preload.includes("sessionRestoreLast: () => ipcRenderer.invoke('session:restoreLast'),") && preload.includes("sessionDismissLast: () => ipcRenderer.invoke('session:dismissLast'),"), 'preload exposes the restore bar actions');
+  assert.ok(indexHtml.includes('id="tab-search-button"') && indexHtml.includes('id="tab-search" class="tab-search"') && indexHtml.includes('id="session-restore-banner" class="session-restore-banner"'), 'the browser UI has the search button, search box and restore bar');
+  assert.ok(renderer.includes("document.body.classList.toggle('vertical-tabs', Boolean(s.verticalTabs));") && renderer.includes('function renderSessionRestoreBanner()') && renderer.includes('function openTabSearch()') && renderer.includes("else if (command === 'focus-tab-search') openTabSearch();"), 'the renderer applies vertical tabs, the restore bar and the tab search box');
+  assert.ok(renderer.includes("toggleRow('verticalTabs', 'Vertical tabs'") && renderer.includes("toggleRow('tabSleepEnabled', 'Sleep tabs after 1 hour unused'"), 'Settings has switches for vertical tabs and tab sleep');
+  assert.ok(css.includes('body.vertical-tabs #tabs {') && css.includes('body.vertical-tabs #app > :not(#titlebar) { margin-left: 220px; }') && css.includes('.tab-search {') && css.includes('.session-restore-banner {'), 'the new bars and side strip have styles');
+});

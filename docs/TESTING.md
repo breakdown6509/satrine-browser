@@ -2478,6 +2478,32 @@ Edge. Plain Google sign-in pages must keep working.
   standalone exe (not rebuilt for this change), so the installed app and the download files do not
   have the bar yet.
 
+## 1aq. Phase 1 of 1.6.0: tab search, tab sleep, vertical tabs, restore bar and Tor circuit (December 24, 2026)
+
+Start of 1.6.0 (version bumped to 1.6.0 in `package.json`). New `lib/tab-extras.js` holds the tab
+sleep rule (`sleepCandidates`, 1 hour idle, skips the active, private, pinned, sleeping, audio and
+non-web tabs), the last-session summary and the tab search filter. `main.js`: new settings
+`verticalTabs` and `tabSleepEnabled`; each tab records `lastActiveAt`; the sweep every 30 seconds
+puts idle tabs to sleep through `advanced.hibernateTab`; View menu switch for Vertical Tabs;
+Tabs menu item Search Tabs… (`Ctrl+Shift+K`); tab menu item New Tor circuit for this site (calls
+`TorManager.newCircuit`, `SIGNAL NEWNYM` over a cookie-protected control port on 127.0.0.1:19051,
+then reloads the tab); IPC `session:restoreLast` and `session:dismissLast`. `preload.js` exposes
+both. `app/index.html`, `app/renderer.js`, `app/styles.css`: tab search button and box, restore bar
+with Restore last session and Start fresh, vertical strip styles (page area shifts right by
+220 px), Settings switches.
+
+- **Unit:** `npm run test:unit` 139 of 139 (2 new tests: 10 sleep cases, last-session summary and
+  limits, tab search and wrap-around, Tor control command text and start arguments, wiring).
+- **E2E (development app):** `npm run test:phase1`, 22 of 22 checks, exit 0: restore bar shown
+  with 2 tabs at start and cleared by Start fresh; tab search opened by the button, filtered
+  "alpha" and "beta" to one tab, no-match message, Enter switched tab, Escape closed it; vertical
+  tabs moved the strip to x=0, 220 px wide, page area from x=0 to x=220, all tabs in one column,
+  switch off restored the top strip; `tabSleepEnabled` saved.
+- **Not checked:** a live Tor circuit change (Tor was off in the test; no network route change was
+  observed) and a real 1-hour wait for tab sleep (the rule is unit-tested; the sweep runs every
+  30 seconds). No installer or build was made; the installed app stays at 1.5.0 until the 1.6.0
+  build at the end of the plan.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

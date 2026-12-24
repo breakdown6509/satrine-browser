@@ -25,6 +25,10 @@
     experienceBanner: $('experience-banner'), reminderBanner: $('reminder-banner'),
   };
 
+  els.tabSearch = $('tab-search');
+  els.tabSearchButton = $('tab-search-button');
+  els.sessionRestoreBanner = $('session-restore-banner');
+
   let state = null;
   let modal = null;
   let modalReturnFocus = null;
@@ -40,6 +44,11 @@
   let updatePromptBusy = false;
   let updateBannerKey = '';
   let googleSignInBannerKey = '';
+  let lastSessionBannerKey = '';
+  let lastSessionPromptDismissed = false;
+  let tabSearchOpen = false;
+  let tabSearchQuery = '';
+  let tabSearchIndex = 0;
   let updateBannerPercent = -1;
   const UPDATE_TOAST_NORMAL = 'Update downloaded and checked. You can install it now.';
   const UPDATE_TOAST_PORTABLE = 'Update downloaded and checked. Automatic install is not available in portable mode; run the downloaded installer yourself.';
@@ -332,6 +341,7 @@
     document.body.classList.toggle('nav-simple', s.navigationLayout === 'simple');
     document.body.classList.toggle('big-buttons', Boolean(s.bigButtons));
     document.body.classList.toggle('quiet-mode', Boolean(s.quietMode));
+    document.body.classList.toggle('vertical-tabs', Boolean(s.verticalTabs));
     if (els.voiceButton) els.voiceButton.hidden = !s.voiceEnabled;
     const textFactor = s.textSize === 'xlarge' ? 1.22 : s.textSize === 'large' ? 1.1 : s.textSize === 'small' ? 0.92 : 1;
     const uiFactor = s.interfaceScale === 'xlarge' ? 1.18 : s.interfaceScale === 'large' ? 1.08 : 1;
@@ -688,6 +698,84 @@
       <div class="google-signin-banner-text"><strong>Google sign-in does not work in this browser.</strong><span>Open the sign-in page in Chrome or Edge to continue.</span>${missing}</div>
       <div class="google-signin-banner-actions">${buttons}</div>`;
     els.googleSignInBanner.hidden = false;
+  }
+
+  // "Restore last session" bar: shown at start when the last run closed with web tabs open.
+  function renderSessionRestoreBanner() {
+    if (!els.sessionRestoreBanner) return;
+    const info = state && state.lastSession;
+    const show = Boolean(info && info.count > 0 && !lastSessionPromptDismissed);
+    const key = show ? String(info.count) : '';
+    if (key === lastSessionBannerKey) return;
+    lastSessionBannerKey = key;
+    if (!show) {
+      els.sessionRestoreBanner.hidden = true;
+      if (els.sessionRestoreBanner.innerHTML) els.sessionRestoreBanner.innerHTML = '';
+      return;
+    }
+    const count = Number(info.count) || 0;
+    els.sessionRestoreBanner.innerHTML = `<div class="session-restore-banner-text"><strong>Restore last session?</strong><span>${count} tab${count === 1 ? '' : 's'} were open when Satrine closed.</span></div>
+      <div class="session-restore-banner-actions">
+        <button type="button" class="btn primary small" data-action="session-restore">Restore last session</button>
+        <button type="button" class="btn small" data-action="session-dismiss">Start fresh</button>
+      </div>`;
+    els.sessionRestoreBanner.hidden = false;
+  }
+
+  // Tab search: filter the open tabs by name or address and switch to the picked one.
+  function tabSearchResults() {
+    const list = (state && state.tabs) || [];
+    const words = String(tabSearchQuery || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return list.slice();
+    return list.filter((tab) => {
+      const text = `${tab.title || ''} ${tab.url || ''}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  }
+  function openTabSearch() {
+    if (!els.tabSearch) return;
+    if (modal) closeModal();
+    tabSearchOpen = true;
+    tabSearchQuery = '';
+    tabSearchIndex = 0;
+    els.tabSearch.hidden = false;
+    els.tabSearch.innerHTML = `<div class="tab-search-box">${icon('search')}<input id="tab-search-input" type="text" spellcheck="false" autocomplete="off" placeholder="Search open tabs" aria-label="Search open tabs"><span class="tab-search-count" id="tab-search-count"></span></div><div class="tab-search-list" id="tab-search-list" role="listbox" aria-label="Matching tabs"></div>`;
+    renderTabSearchList();
+    const input = $('tab-search-input');
+    if (input) { input.focus(); input.select(); }
+  }
+  function closeTabSearch() {
+    if (!els.tabSearch || !tabSearchOpen) return;
+    tabSearchOpen = false;
+    els.tabSearch.hidden = true;
+    els.tabSearch.innerHTML = '';
+  }
+  function renderTabSearchList() {
+    const list = $('tab-search-list');
+    if (!list) return;
+    const results = tabSearchResults();
+    if (tabSearchIndex >= results.length) tabSearchIndex = Math.max(0, results.length - 1);
+    const count = $('tab-search-count');
+    if (count) count.textContent = `${results.length} of ${(state && state.tabs ? state.tabs.length : 0)}`;
+    if (!results.length) {
+      list.innerHTML = '<div class="tab-search-empty">No open tab matches those words.</div>';
+      return;
+    }
+    list.innerHTML = results.map((tab, i) => {
+      let where = tab.url || '';
+      try { const u = new URL(tab.url); where = u.host || u.pathname || tab.url; } catch (_) { /* keep the address */ }
+      const title = tab.hibernated ? `${tab.title || tab.url} (sleeping)` : (tab.title || tab.url || 'New Tab');
+      return `<button type="button" class="tab-search-item${i === tabSearchIndex ? ' active' : ''}" role="option" aria-selected="${i === tabSearchIndex}" data-tab-search-id="${esc(tab.id)}"><span class="tab-search-item-title">${esc(title)}</span><span class="tab-search-item-url">${esc(where)}</span></button>`;
+    }).join('');
+    const current = list.querySelector('.tab-search-item.active');
+    if (current && typeof current.scrollIntoView === 'function') current.scrollIntoView({ block: 'nearest' });
+  }
+  async function pickTabSearchResult() {
+    const results = tabSearchResults();
+    const pick = results[tabSearchIndex];
+    if (!pick) return;
+    closeTabSearch();
+    await fire(api.activateTab(pick.id));
   }
 
   function renderDefaultBanner() {
@@ -3540,6 +3628,8 @@
         <div class="settings-section" data-cat="general">
           <div class="section-title">General</div>
           <div class="settings-card">
+            ${toggleRow('verticalTabs', 'Vertical tabs', 'Show open tabs in a side strip on the left side of the window.', s.verticalTabs)}
+            ${toggleRow('tabSleepEnabled', 'Sleep tabs after 1 hour unused', 'Background tabs you have not opened for 1 hour go to sleep and free memory. They reload when you click them. Pinned, private and audio tabs stay awake.', s.tabSleepEnabled)}
             ${toggleRow('showShortcuts', 'Website shortcuts on New Tab', 'Show large shortcuts to your most visited websites on the New Tab page. Easy Mode shows them bigger.', s.showShortcuts !== false)}
             ${toggleRow('learnEnabled', 'Learn as you browse lessons', 'Show the friendly lessons in Help & Support and the Companion menu. You can turn them off at any time.', s.learnEnabled !== false)}
             ${toggleRow('experienceLearning', 'Helpful suggestions from my habits', 'Satrine may suggest bigger text, Easy Mode or a homepage favorite based on how you browse. It never changes a setting without your approval. Counts stay on this computer.', s.experienceLearning !== false)}
@@ -5811,6 +5901,7 @@
     renderDefaultBanner();
     renderUpdateBanner();
     renderGoogleSignInBanner();
+    renderSessionRestoreBanner();
     renderAssistBanner();
     renderExperienceBanner();
     renderReminderBanner();
@@ -6183,6 +6274,54 @@
       await fire(api.createTab({ active: true }));
       setTimeout(focusAddress, 40);
     });
+
+    // Tab search box
+    if (els.tabSearchButton) els.tabSearchButton.addEventListener('click', openTabSearch);
+    if (els.tabSearch) {
+      els.tabSearch.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'tab-search-input') { tabSearchQuery = e.target.value; tabSearchIndex = 0; renderTabSearchList(); }
+      });
+      els.tabSearch.addEventListener('keydown', (e) => {
+        if (!tabSearchOpen) return;
+        const results = tabSearchResults();
+        if (e.key === 'ArrowDown') { e.preventDefault(); tabSearchIndex = results.length ? (tabSearchIndex + 1) % results.length : 0; renderTabSearchList(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); tabSearchIndex = results.length ? (tabSearchIndex - 1 + results.length) % results.length : 0; renderTabSearchList(); }
+        else if (e.key === 'Enter') { e.preventDefault(); pickTabSearchResult(); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeTabSearch(); }
+      });
+      els.tabSearch.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-tab-search-id]');
+        if (!item) return;
+        const results = tabSearchResults();
+        const idx = results.findIndex((t) => t.id === item.dataset.tabSearchId);
+        if (idx >= 0) tabSearchIndex = idx;
+        pickTabSearchResult();
+      });
+    }
+
+    // "Restore last session" bar
+    if (els.sessionRestoreBanner) {
+      els.sessionRestoreBanner.addEventListener('click', async (e) => {
+        const button = e.target.closest('[data-action]');
+        if (!button) return;
+        const action = button.dataset.action;
+        if (action === 'session-dismiss') {
+          lastSessionPromptDismissed = true;
+          try { await api.sessionDismissLast(); } catch (_) { /* ignore */ }
+          renderSessionRestoreBanner();
+          syncLayout();
+        } else if (action === 'session-restore') {
+          let res = null;
+          try { res = await api.sessionRestoreLast(); } catch (err) { res = { ok: false, error: err.message }; }
+          lastSessionPromptDismissed = true;
+          renderSessionRestoreBanner();
+          syncLayout();
+          if (res && res.ok && res.count) showToast(res.message || `Restored ${res.count} tab${res.count === 1 ? '' : 's'}.`, 'success');
+          else if (res && res.message) showToast(res.message, 'info');
+          else if (res && res.error) showToast(res.error, 'warning');
+        }
+      });
+    }
 
     // Navigation buttons
     els.backButton.addEventListener('click', () => fire(api.tabAction('back')));
@@ -7237,6 +7376,8 @@
       return;
     }
     if (command === 'focus-address') focusAddress();
+    else if (command === 'focus-tab-search') openTabSearch();
+    else if (command === 'vertical-tabs-changed') applyThemeChrome();
     else if (command === 'find') openFind();
     else if (command === 'open-history') openModal('history');
     else if (command === 'open-bookmarks') openModal('bookmarks');

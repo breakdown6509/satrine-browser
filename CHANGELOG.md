@@ -4,6 +4,21 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.6.0 — in progress (Phase 1 done)
+
+- **Tab search:** Ctrl+Shift+K or the title bar button opens a search box that filters open tabs by
+  name or address; Enter switches to the highlighted tab.
+- **Vertical tabs:** View → Vertical Tabs (or Settings → General) puts open tabs in a 220 px strip
+  on the left side.
+- **Tab sleep:** Settings → General → "Sleep tabs after 1 hour unused" (off by default) puts
+  background web tabs to sleep after 1 hour; they wake on click. Pinned, private and audio tabs
+  stay awake.
+- **Restore last session:** if the last run closed with web tabs open, a bar at start offers
+  Restore last session or Start fresh.
+- **New Tor circuit for this site:** the tab menu asks Tor for a fresh circuit (SIGNAL NEWNYM) and
+  reloads the site when the Tor shield is connected.
+- Tests: 139 unit tests (2 new for Phase 1) and `npm run test:phase1` (22 checks).
+
 ## 1.5.1 — December 24, 2026
 
 - **Google sign-in bar:** on Google OAuth sign-in pages ("Continue with Google" for another

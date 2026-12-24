@@ -1363,3 +1363,15 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   made, so the installed app and the release files do not have the bar yet.
 - **Docs:** `README.md`, `CHANGELOG.md`, `docs/RELEASE_NOTES.md`, `docs/TESTING.md` header, section
   1 table and section 1ap, and the `docs/ADVANCED_DEVELOPMENT_TRACKER.md` rows are updated.
+
+## 37. Phase 1 of 1.6.0: tab search, tab sleep, vertical tabs, restore bar, Tor circuit (December 24, 2026)
+
+- **Request:** start build 1.6.0 with tab search and tab sleep, vertical tabs and a restore last
+  session bar, and New Tor circuit for this site.
+- **Implementation:** `lib/tab-extras.js` (sleep rule, last session summary, tab search filter);
+  `main.js` settings, last-active time, sleep sweep through the hibernation code, menu items,
+  session IPC and `newTorCircuitForTab`; `TorManager.newCircuit` over the Tor control port;
+  `preload.js`, `app/index.html`, `app/renderer.js`, `app/styles.css` for the search box, restore
+  bar and side tab strip; Settings switches.
+- **Checks:** unit 139 of 139; `npm run test:phase1` 22 of 22 in the development app.
+- **Not checked:** a real Tor route change and a real 1-hour sleep wait; no build yet.

@@ -26,6 +26,7 @@ const { chromeBrandList, chromeHintHeaders } = require('./lib/user-agent');
 const {
   googleSignInBar, isGoogleOAuthSignInUrl, installedBrowsers, openInInstalledBrowser,
 } = require('./lib/google-signin-bar');
+const { sleepCandidates, lastSessionSummary } = require('./lib/tab-extras');
 const {
   MAX_THEME_IMAGE_BYTES, THEME_IMAGE_TYPES, detectImageMime, isSupportedThemeImage,
 } = require('./lib/theme-image');
@@ -245,6 +246,8 @@ const DEFAULT_SETTINGS = {
   searchEngine: DEFAULT_SEARCH_ENGINE,
   welcomeSeen: false,
   showBookmarksBar: true,
+  verticalTabs: false,
+  tabSleepEnabled: false,
   torEnabled: true,
   vpnEnabled: true,
   httpsOnly: true,
@@ -303,14 +306,15 @@ const TEXT_SPACING_OPTIONS = ['normal', 'comfortable', 'wide'];
 const NAV_LAYOUTS = ['full', 'simple'];
 const NOTIFY_PREFS = ['all', 'important'];
 const VAULT_AUTOLOCK_OPTIONS = [0, 1, 5, 15, 30];
-const BOOL_SETTING_KEYS = ['showBookmarksBar', 'httpsOnly', 'blockTrackers', 'blockAds', 'stripParams', 'askDownloadLocation', 'savePasswords', 'highContrast', 'reducedMotion', 'showShortcuts', 'passwordManagement', 'aiEnabled', 'simpleAi', 'explainIt', 'rememberMe', 'firstRunComplete', 'readableFont', 'experienceLearning', 'voiceEnabled', 'voicePermissionGranted', 'bigButtons', 'quietMode', 'confirmActions', 'learnEnabled', 'autoUpdateCheck'];
+const BOOL_SETTING_KEYS = ['showBookmarksBar', 'httpsOnly', 'blockTrackers', 'blockAds', 'stripParams', 'askDownloadLocation', 'savePasswords', 'highContrast', 'reducedMotion', 'showShortcuts', 'passwordManagement', 'aiEnabled', 'simpleAi', 'explainIt', 'rememberMe', 'firstRunComplete', 'readableFont', 'experienceLearning', 'voiceEnabled', 'voicePermissionGranted', 'bigButtons', 'quietMode', 'confirmActions', 'learnEnabled', 'autoUpdateCheck', 'verticalTabs', 'tabSleepEnabled'];
 const SETTING_LABELS = {
   experienceMode: 'Browsing mode', textSize: 'Text size', interfaceScale: 'Interface scaling',
   highContrast: 'High contrast', reducedMotion: 'Reduced motion', showShortcuts: 'Website shortcuts',
   passwordManagement: 'Password management', aiEnabled: 'Satrine AI assistance', simpleAi: 'Simple explanations', explainIt: 'Explain it',
   savePasswords: 'Offer to save passwords', rememberMe: 'Remember me', theme: 'Theme', themeAccent: 'Accent color',
   homepage: 'Homepage', searchEngine: 'Search engine', showBookmarksBar: 'Bookmarks bar', httpsOnly: 'HTTPS-Only mode',
-  blockTrackers: 'Tracker blocking', blockAds: 'Ad blocking', stripParams: 'Tracking parameter removal', askDownloadLocation: 'Ask where to save downloads',
+  blockTrackers: 'Tracker blocking', blockAds: 'Ad blocking', stripParams: 'Tracking parameter removal',
+  verticalTabs: 'Vertical tabs', tabSleepEnabled: 'Sleep tabs after 1 hour unused', askDownloadLocation: 'Ask where to save downloads',
   readableFont: 'Readable font', textSpacing: 'Text spacing', navigationLayout: 'Navigation layout',
   notifications: 'Browser messages', experienceLearning: 'Preference suggestions', autoUpdateCheck: 'Automatic update checks', vaultAutoLockMinutes: 'Password Vault auto-lock',
   voiceEnabled: 'Talk to Satrine voice commands', dashboard: 'Daily dashboard cards', weatherCity: 'Weather city',
@@ -2189,6 +2193,7 @@ function snapshot({ lean = false } = {}) {
       checked: defaultBrowser.checked,
       isDefault: defaultBrowser.isDefault,
     },
+    lastSession: lastSessionSummary(previousSession),
     updates: updatePayload(),
     assist: {
       sharing: Boolean(assistState.share && assistState.share.helperName),
@@ -2340,11 +2345,44 @@ function activateTab(id) {
   // Switching to a tab that is not part of Side By Side ends the split.
   sideBySide.onTabActivated(id);
   activeTabId = id;
+  tab.lastActiveAt = Date.now();
   if (advanced) advanced.onTabActivated(tab);
   applyLayout();
   // Switching tabs re-sends the saved theme, so the chosen colors never fall back to older ones.
   sendThemeToTab(tab);
   broadcast();
+}
+
+// ---------------------------------------------------------------------------
+// Tab sleep (Phase 1): background tabs unused for 1 hour go to sleep and free memory.
+// The sleep and wake code is the Advanced Mode hibernation code, so both paths behave the same.
+// ---------------------------------------------------------------------------
+let tabSleepTimer = null;
+
+function startTabSleepTimer() {
+  if (tabSleepTimer) clearInterval(tabSleepTimer);
+  tabSleepTimer = setInterval(() => runTabSleepSweep(), 30000);
+}
+
+function runTabSleepSweep(now = Date.now()) {
+  if (!settings.tabSleepEnabled || !advanced || !win || win.isDestroyed()) return 0;
+  const items = [...tabs.values()].map((tab) => {
+    let audible = false;
+    try { audible = Boolean(tab.wc && !tab.wc.isDestroyed() && tab.wc.isCurrentlyAudible()); } catch (_) { audible = false; }
+    return {
+      id: tab.id, url: tab.url, private: tab.private, pinned: tab.pinned, hibernated: tab.hibernated,
+      newTab: tab.newTab, audible, lastActiveAt: tab.lastActiveAt || tab.createdAt, createdAt: tab.createdAt,
+    };
+  });
+  const ids = sleepCandidates(items, { activeId: activeTabId, now });
+  let count = 0;
+  for (const id of ids) {
+    const tab = tabs.get(id);
+    if (!tab) continue;
+    try { if (advanced.hibernateTab(tab).ok) count += 1; } catch (err) { log(`Tab sleep error: ${err.message}`); }
+  }
+  if (count) { log(`Tab sleep: put ${count} tab(s) to sleep.`); broadcast(); }
+  return count;
 }
 
 function syncTabFromUrl(tab, url) {
@@ -2642,7 +2680,7 @@ async function createTab(url = NEWTAB_URL, { private: isPrivate = false, active 
     safety: null, allowedSafetyUrls: new Set(), safetyCheckSerial: 0,
     pendingUrl: null,
     signInStartUrl: /^https:\/\//i.test(signInStartUrl) && !isGoogleSignInUrl(signInStartUrl) ? signInStartUrl : '',
-    newTab: !pdfFile, createdAt: Date.now(),
+    newTab: !pdfFile, createdAt: Date.now(), lastActiveAt: Date.now(),
     pinned: Boolean(pinned), groupId: null, htmlFullscreen: false,
     containerId: container ? container.id : null, customName: '', tabColor: '', hibernated: false, hibernatedUrl: '', hibernatedTitle: '', lastActiveAt: Date.now(),
   };
@@ -3885,6 +3923,7 @@ function showTabMenu(tabId) {
     { label: 'New Private Tab', click: () => createTab(NEWTAB_URL, { private: true, active: true }).catch(() => {}) },
     { type: 'separator' },
     { label: 'Reload', click: () => tabAction('reload', tab.id) },
+    { label: 'New Tor circuit for this site', enabled: Boolean(settings.torEnabled && torManager && torManager.status === 'connected' && /^https?:/i.test(tab.url || '')), click: () => { newTorCircuitForTab(tab).catch(() => {}); } },
     { label: 'Duplicate Tab', click: () => duplicateTab(tab).catch(() => {}) },
     { label: tab.pinned ? 'Unpin Tab' : 'Pin Tab', click: () => setTabPinned(tab.id, !tab.pinned).catch(() => {}) },
     { type: 'separator' },
@@ -3897,6 +3936,29 @@ function showTabMenu(tabId) {
     { label: 'Close Tabs to the Right', enabled: ids.indexOf(tab.id) >= 0 && ids.indexOf(tab.id) < ids.length - 1, click: () => { menuCloseTabsToRight(tab).catch(() => {}); } },
   ];
   Menu.buildFromTemplate(advanced ? advanced.filterTabMenu(template, tab.id) : template).popup({ window: win });
+}
+
+// Ask Tor for a fresh circuit (SIGNAL NEWNYM) and reload the site on it.
+async function newTorCircuitForTab(tab) {
+  if (!settings.torEnabled) {
+    notify('Turn on the Tor shield to get a new Tor circuit.', 'warning');
+    return { ok: false, error: 'Tor is off.' };
+  }
+  if (!torManager || torManager.status !== 'connected') {
+    notify('Tor is not connected yet. Try again when Tor is connected.', 'warning');
+    return { ok: false, error: 'Tor is not connected.' };
+  }
+  const res = await torManager.newCircuit();
+  if (!res || !res.ok) {
+    notify((res && res.error) || 'Could not ask Tor for a new circuit.', 'warning');
+    return { ok: false, error: res && res.error };
+  }
+  log(`New Tor circuit requested for ${tab && tab.url ? tab.url : 'the active site'}.`);
+  notify('New Tor circuit requested. Reloading this site.', 'info');
+  try {
+    if (tab && tab.wc && !tab.wc.isDestroyed() && /^https?:/i.test(tab.url || '')) navigateTab(tab, tab.url);
+  } catch (err) { log(`Tor circuit reload error: ${err.message}`); }
+  return { ok: true };
 }
 
 function focusWindow() {
@@ -3963,6 +4025,12 @@ function buildAppMenu() {
         { label: 'Reading Mode', click: () => sendCommand('open-reader') },
         { label: 'Reading Comfort...', click: () => sendCommand('open-reading') },
         { type: 'separator' },
+        { id: 'view-vertical-tabs', label: 'Vertical Tabs', type: 'checkbox', checked: Boolean(settings.verticalTabs), click: (item) => {
+          settings.verticalTabs = Boolean(item.checked);
+          try { settingsStore.set(settings); } catch (err) { log(`settings save error: ${err.message}`); }
+          sendCommand('vertical-tabs-changed');
+          broadcast();
+        } },
         { label: 'Toggle Full Screen', accelerator: 'F11', role: 'togglefullscreen' },
       ],
     },
@@ -4048,6 +4116,7 @@ function buildAppMenu() {
       submenu: [
         { label: 'Next Tab', accelerator: 'Ctrl+Tab', click: () => { cycleTab(1).catch(() => {}); } },
         { label: 'Previous Tab', accelerator: 'Ctrl+Shift+Tab', click: () => { cycleTab(-1).catch(() => {}); } },
+        { label: 'Search Tabs…', accelerator: 'CmdOrCtrl+Shift+K', click: () => sendCommand('focus-tab-search') },
         { type: 'separator' },
         { id: 'tabs-duplicate', label: 'Duplicate Tab', click: () => { const tab = tabs.get(activeTabId); if (tab) duplicateTab(tab).catch(() => {}); } },
         { id: 'tabs-pin', label: 'Pin Tab', click: () => { const tab = tabs.get(activeTabId); if (tab && !tab.pinned) setTabPinned(tab.id, true).catch(() => {}); } },
@@ -4099,6 +4168,8 @@ function syncTabMenu() {
   setEnabled('tabs-reopen', recentlyClosed.length > 0);
   setEnabled('tabs-close-others', tabs.size > 1);
   setEnabled('tabs-close-right', Boolean(tab) && ids.indexOf(tab.id) >= 0 && ids.indexOf(tab.id) < ids.length - 1);
+  const vtItem = appMenu.getMenuItemById('view-vertical-tabs');
+  if (vtItem) vtItem.checked = Boolean(settings.verticalTabs);
 }
 
 async function zoomActive(direction) {
@@ -6308,6 +6379,21 @@ function registerIpc() {
     return restoreSatrineBackupFromFile();
   });
 
+  ipcMain.handle('session:restoreLast', async (event) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
+    const res = await restorePreviousSessionFromRescue();
+    previousSession = [];
+    broadcast();
+    return res;
+  });
+
+  ipcMain.handle('session:dismissLast', (event) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
+    previousSession = [];
+    broadcast();
+    return { ok: true };
+  });
+
   ipcMain.handle('firstRun:complete', (event, draft = {}) => {
     if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
     return completeFirstRun(draft);
@@ -7999,7 +8085,7 @@ if (gotLock) {
     if (!EXPERIENCE_MODES.includes(settings.experienceMode)) settings.experienceMode = 'standard';
     if (!SIZE_LEVELS.includes(settings.textSize)) settings.textSize = 'normal';
     if (!SIZE_LEVELS.includes(settings.interfaceScale)) settings.interfaceScale = 'normal';
-    for (const key of ['highContrast', 'reducedMotion', 'showShortcuts', 'passwordManagement', 'aiEnabled', 'simpleAi', 'firstRunComplete', 'rememberMe', 'bigButtons', 'quietMode', 'confirmActions', 'learnEnabled', 'blockAds']) {
+    for (const key of ['highContrast', 'reducedMotion', 'showShortcuts', 'passwordManagement', 'aiEnabled', 'simpleAi', 'firstRunComplete', 'rememberMe', 'bigButtons', 'quietMode', 'confirmActions', 'learnEnabled', 'blockAds', 'verticalTabs', 'tabSleepEnabled']) {
       settings[key] = settings[key] === undefined ? DEFAULT_SETTINGS[key] : Boolean(settings[key]);
     }
     settings.trustedSites = Array.isArray(settings.trustedSites)
@@ -8213,6 +8299,7 @@ if (gotLock) {
     // every 6 hours. A newer version only shows the Update Satrine bar; nothing installs by itself.
     startAutoUpdateChecks();
     startAdblockListUpdates();
+    startTabSleepTimer();
   }).catch((err) => {
     log(`Startup error: ${err.stack || err.message}`);
     dialog.showErrorBox('Satrine could not start', String(err.message || err));
@@ -8248,6 +8335,7 @@ if (gotLock) {
     try { if (clipboardClearTimer) { clearTimeout(clipboardClearTimer); clipboardClearTimer = null; } } catch (_) { /* ignore */ }
     try { if (newtabDashboardTimer) { clearTimeout(newtabDashboardTimer); newtabDashboardTimer = null; } } catch (_) { /* ignore */ }
     try { stopAutoUpdateChecks(); } catch (_) { /* ignore */ }
+    try { if (tabSleepTimer) { clearInterval(tabSleepTimer); tabSleepTimer = null; } } catch (_) { /* ignore */ }
     try { if (adblockUpdateTimer) { clearInterval(adblockUpdateTimer); adblockUpdateTimer = null; } } catch (_) { /* ignore */ }
     try {
       if (tabs.size) saveSessionBeforeClose();
