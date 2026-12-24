@@ -67,9 +67,11 @@ function makeIconPng(size = 16) {
 }
 const ICON_PNG = makeIconPng(16);
 
+let iconRequests = 0;
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname === '/official-icon.png') {
+    iconRequests += 1;
     res.writeHead(200, { 'content-type': 'image/png', 'content-length': ICON_PNG.length, 'cache-control': 'no-store' });
     res.end(ICON_PNG);
     return;
@@ -97,6 +99,36 @@ const serverNoIcon = http.createServer((req, res) => {
 });
 await new Promise((resolve) => serverNoIcon.listen(0, '127.0.0.1', resolve));
 const BASE2 = `http://127.0.0.1:${serverNoIcon.address().port}`;
+// A third local website publishes no icon link; its icon is only at /favicon.ico.
+const serverIco = http.createServer((req, res) => {
+  if (req.url === '/favicon.ico') {
+    res.writeHead(200, { 'content-type': 'image/x-icon', 'content-length': ICON_PNG.length, 'cache-control': 'no-store' });
+    res.end(ICON_PNG);
+    return;
+  }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end('<!doctype html><html><head><meta charset="utf-8"><title>Ico Website</title></head><body><h1>Ico website</h1></body></html>');
+});
+await new Promise((resolve) => serverIco.listen(0, '127.0.0.1', resolve));
+const BASE_ICO = `http://127.0.0.1:${serverIco.address().port}`;
+// A fourth local website declares an icon file with a PNG signature but broken image data.
+const BROKEN_PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('this is not a real png image at all')]);
+const serverBroken = http.createServer((req, res) => {
+  if (req.url === '/broken.png') {
+    res.writeHead(200, { 'content-type': 'image/png', 'content-length': BROKEN_PNG.length, 'cache-control': 'no-store' });
+    res.end(BROKEN_PNG);
+    return;
+  }
+  if (req.url === '/favicon.ico') {
+    res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    res.end('no icon file');
+    return;
+  }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end('<!doctype html><html><head><meta charset="utf-8"><title>Broken Icon Website</title><link rel="icon" type="image/png" href="/broken.png"></head><body><h1>Broken icon website</h1></body></html>');
+});
+await new Promise((resolve) => serverBroken.listen(0, '127.0.0.1', resolve));
+const BASE_BROKEN = `http://127.0.0.1:${serverBroken.address().port}`;
 
 async function getState(app) {
   return app.evaluate(async ({ BrowserWindow }) => {
@@ -182,6 +214,7 @@ delete env.SATRINE_E2E_EXE;
 const opts = { cwd: ROOT, env, timeout: 60000 };
 if (EXE) { opts.executablePath = EXE; opts.args = []; } else { opts.args = [ROOT]; }
 const app = await electron.launch(opts);
+let app2 = null;
 try {
   // A packaged or installed build can list the new tab view before the browser UI window.
   let page = await app.firstWindow();
@@ -467,6 +500,90 @@ try {
   check(Boolean(favWithIcon && favWithIcon.hasImg && favWithIcon.loaded && favWithIcon.src === iconUrl), 'a homepage favorite with a website icon shows the icon instead of a letter');
   check(Boolean(favPlain && !favPlain.hasImg && favPlain.letter === 'N'), 'a homepage favorite without a website icon keeps its letter');
 
+  // 10. Fallbacks: /favicon.ico is used when a page names no icon, and a broken icon file falls
+  // back to the letter badge in the bar and the Bookmarks dialog.
+  const extraBookmarks = [{ url: `${BASE_ICO}/`, title: 'Ico Site' }, { url: `${BASE_BROKEN}/`, title: 'Broken Site' }];
+  for (const b of extraBookmarks) await page.evaluate(({ url, title }) => window.satrine.addBookmark(url, title), b);
+  await waitForState(app, (s) => (s.bookmarks || []).length === 16, '16 bookmarks are saved (one icon only at /favicon.ico, one broken icon)');
+  await page.waitForFunction(() => document.querySelectorAll('#bookmarks-bar .bm-chip').length === 16, null, { timeout: 8000 });
+  const withExtraIcons = await waitForState(app, (s) => Boolean(s.bookmarkIcons && s.bookmarkIcons[BASE_ICO] && s.bookmarkIcons[BASE_BROKEN]), 'icons are fetched for the /favicon.ico website and the broken icon website');
+  const icoIconUrl = withExtraIcons && withExtraIcons.bookmarkIcons ? withExtraIcons.bookmarkIcons[BASE_ICO] : '';
+  check(icoIconUrl === iconUrl, 'the /favicon.ico file is used as the website icon when the page names no icon');
+  let extraBar = null;
+  for (let i = 0; i < 30; i += 1) {
+    extraBar = await page.evaluate(({ baseIco, baseBroken }) => {
+      const chips = [...document.querySelectorAll('#bookmarks-bar .bm-chip')];
+      const find = (base) => chips.find((chip) => String(chip.dataset.url || '').startsWith(base));
+      const icoChip = find(baseIco);
+      const brokenChip = find(baseBroken);
+      const icoImg = icoChip ? icoChip.querySelector('.bm-letter.has-favicon img') : null;
+      const brokenBadge = brokenChip ? brokenChip.querySelector('.bm-letter') : null;
+      return {
+        icoHasImg: Boolean(icoImg), icoLoaded: Boolean(icoImg && icoImg.complete && icoImg.naturalWidth > 0), icoSrc: icoImg ? icoImg.src : '',
+        brokenHasImg: Boolean(brokenChip && brokenChip.querySelector('.bm-letter.has-favicon img')),
+        brokenLetter: brokenBadge ? brokenBadge.textContent : '', brokenHasFavicon: Boolean(brokenBadge && brokenBadge.classList.contains('has-favicon')),
+      };
+    }, { baseIco: BASE_ICO, baseBroken: BASE_BROKEN });
+    if (extraBar && extraBar.icoHasImg && extraBar.icoLoaded && extraBar.icoSrc === icoIconUrl && !extraBar.brokenHasImg) break;
+    await sleep(200);
+  }
+  check(Boolean(extraBar && extraBar.icoHasImg && extraBar.icoLoaded && extraBar.icoSrc === icoIconUrl), 'the bookmark whose site only has /favicon.ico shows the icon in the bar');
+  check(Boolean(extraBar && !extraBar.brokenHasImg && extraBar.brokenLetter === 'B' && !extraBar.brokenHasFavicon), `a broken icon file falls back to the letter badge in the bar (${extraBar && extraBar.brokenHasImg ? 'icon still shown' : `letter ${extraBar && extraBar.brokenLetter}`})`);
+  await page.click('#bookmarks-bar .bm-manage');
+  await page.waitForSelector('#modal-root .list-row', { timeout: 8000 });
+  let dialogExtra = null;
+  for (let i = 0; i < 25; i += 1) {
+    dialogExtra = await page.evaluate(({ baseIco, baseBroken }) => {
+      const rows = [...document.querySelectorAll('#modal-root .list-row')];
+      const find = (base) => rows.find((row) => ((row.querySelector('.row-sub') || {}).textContent || '').startsWith(base));
+      const icoRow = find(baseIco);
+      const brokenRow = find(baseBroken);
+      const icoImg = icoRow ? icoRow.querySelector('.row-favicon.has-favicon img') : null;
+      const brokenBadge = brokenRow ? brokenRow.querySelector('.row-favicon') : null;
+      return {
+        rows: rows.length,
+        icoLoaded: Boolean(icoImg && icoImg.complete && icoImg.naturalWidth > 0),
+        brokenHasImg: Boolean(brokenRow && brokenRow.querySelector('.row-favicon.has-favicon img')),
+        brokenLetter: brokenBadge ? brokenBadge.textContent : '',
+      };
+    }, { baseIco: BASE_ICO, baseBroken: BASE_BROKEN });
+    if (dialogExtra && dialogExtra.icoLoaded && !dialogExtra.brokenHasImg && dialogExtra.brokenLetter === 'B') break;
+    await sleep(200);
+  }
+  check(Boolean(dialogExtra && dialogExtra.icoLoaded && !dialogExtra.brokenHasImg && dialogExtra.brokenLetter === 'B'), 'the Bookmarks dialog shows the /favicon.ico icon and the letter for the broken icon');
+  await page.keyboard.press('Escape');
+  await sleep(250);
+
+  // 11. A restart reuses the saved icons: the local websites are offline, yet the icons show.
+  const requestsBefore = iconRequests;
+  await app.close();
+  await sleep(700);
+  try { server.close(); } catch (_) { /* ignore */ }
+  try { serverNoIcon.close(); } catch (_) { /* ignore */ }
+  try { serverIco.close(); } catch (_) { /* ignore */ }
+  try { serverBroken.close(); } catch (_) { /* ignore */ }
+  app2 = await electron.launch(opts);
+  let page2 = await app2.firstWindow();
+  for (let i = 0; i < 40 && !String(page2.url()).includes('app/index.html'); i += 1) {
+    const mainPage = app2.windows().find((p) => String(p.url()).includes('app/index.html'));
+    if (mainPage) { page2 = mainPage; break; }
+    await sleep(250);
+  }
+  await page2.waitForSelector('#address-input', { timeout: 30000 });
+  await sleep(900);
+  await page2.waitForFunction((expected) => {
+    const imgs = [...document.querySelectorAll('#bookmarks-bar .bm-letter.has-favicon img')];
+    return imgs.length >= 13 && imgs.every((img) => img.src === expected && img.complete && img.naturalWidth > 0);
+  }, iconUrl, { timeout: 12000 });
+  const restarted = await page2.evaluate(() => {
+    const chips = [...document.querySelectorAll('#bookmarks-bar .bm-chip')];
+    const imgs = chips.map((chip) => chip.querySelector('.bm-letter.has-favicon img')).filter(Boolean);
+    return { chips: chips.length, withImg: imgs.length, allSame: imgs.every((img) => img.src === imgs[0].src), loaded: imgs.every((img) => img.complete && img.naturalWidth > 0) };
+  });
+  const stateAfterRestart = await getState(app2);
+  check(Boolean(stateAfterRestart && stateAfterRestart.bookmarkIcons && stateAfterRestart.bookmarkIcons[BASE] === iconUrl && stateAfterRestart.bookmarkIcons[BASE_ICO] === icoIconUrl), 'after a restart the cached website icons load from bookmark-icons.json without asking the websites again');
+  check(Boolean(restarted && restarted.chips === 16 && restarted.withImg === 13 && restarted.allSame && restarted.loaded && iconRequests === requestsBefore), `after a restart the bar shows the saved icons while the websites are offline (${restarted && restarted.withImg} icons, ${iconRequests - requestsBefore} new requests)`);
+
   console.log(`\n${fails ? 'FAILED' : 'ALL'} ${fails ? `${fails} CHECK(S) FAILED` : 'BOOKMARK OVERFLOW CHECKS PASSED'}`);
 } catch (err) {
   fails += 1;
@@ -478,8 +595,11 @@ try {
   } catch (_) { /* ignore */ }
 } finally {
   try { await app.close(); } catch (_) { /* ignore */ }
+  try { if (app2) await app2.close(); } catch (_) { /* ignore */ }
   try { server.close(); } catch (_) { /* ignore */ }
   try { serverNoIcon.close(); } catch (_) { /* ignore */ }
+  try { serverIco.close(); } catch (_) { /* ignore */ }
+  try { serverBroken.close(); } catch (_) { /* ignore */ }
   if (!fails) {
     try { fs.rmSync(TEST_ROOT, { recursive: true, force: true }); } catch (_) { /* ignore */ }
   } else {

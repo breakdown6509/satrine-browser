@@ -1,4 +1,4 @@
-Satrine Browser 1.6.3 - Mock Release
+Satrine Browser 1.6.4 - Mock Release
 ====================================
 
 Thank you for trying this mock release of Satrine Browser.
@@ -46,7 +46,7 @@ history and settings in %APPDATA%\Satrine stay on the computer.
 
 Notes
 -----
-- Satrine 1.6.3 checks the public GitHub releases when it starts and every 6
+- Satrine 1.6.4 checks the public GitHub releases when it starts and every 6
   hours. When a newer version is ready, a bar at the top of the window shows
   the Update Satrine button. Settings > Updates > Check for updates downloads,
   checks and starts the installer at once. Every update installs over the
@@ -57,7 +57,9 @@ Notes
   the » More bookmarks menu and the My Favorite Websites card on the homepage.
   Satrine asks the bookmarked website itself for its icon (no cookies, no
   third-party icon service), through the same Tor, Free VPN or direct route as
-  the tabs. A website without an icon keeps its letter badge.
+  the tabs. A website without an icon, or a damaged icon file, keeps its letter
+  badge. Public websites cannot send the icon lookup to localhost or the local
+  network.
 - Bookmarks bar overflow: when bookmarks do not fit in the bar, a » arrow
   appears before the manage button, like Chrome. Click it for a menu of the
   bookmarks that are not shown; pick one to open it in the current tab, or
@@ -94,5 +96,5 @@ Notes
 - The Password Vault, Tor and the Free VPN work only inside Satrine. They
   do not cover other apps on the computer.
 - File details for Install Satrine.exe:
-  Size:    140,935,926 bytes
-  SHA-256: 806a7c126e2af3f8492380aa4636866c033d2b88f92887041db9a4d745043f3d
+  Size:    140,937,701 bytes
+  SHA-256: a80a69ced5fc6d79cf44e405f9040a5c68811eb02bc9638f00eb2eb4e418bff4

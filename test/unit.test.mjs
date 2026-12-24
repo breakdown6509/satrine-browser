@@ -3951,5 +3951,62 @@ test('bookmark website icons: website fetch wiring, renderer badges, overflow PN
   assert.ok(renderer.includes('function bookmarkFaviconPng(dataUrl)') && renderer.includes('function bookmarkMenuIcon(title, url)') && renderer.includes('icon: await bookmarkMenuIcon(title, b.url)'), 'the overflow menu turns the website icon into a 32 px PNG and falls back to the letter');
   assert.ok(css.includes('.bm-letter.has-favicon, .row-favicon.has-favicon') && css.includes('.bm-letter.has-favicon img, .row-favicon.has-favicon img') && css.includes('.row-favicon.has-favicon { padding: 3px; }'), 'the website icon keeps the badge size in the bar and the dialog');
   assert.ok(newtab.includes('.dash-fav-icon.has-icon') && newtab.includes('.dash-fav-icon.has-icon img') && tabPreload.includes('fav.iconImage') && tabPreload.includes("badge.classList.add('has-icon')") && tabPreload.includes("el('img', 'dash-fav-img')"), 'homepage favorites show the icon image and keep the letter fallback');
+  assert.ok(main.includes('bookmarkIconSession.webRequest.onBeforeRequest') && main.includes('allowedPrivateIconOrigins') && main.includes('bookmarkIconsLib.iconTargetAllowed(origin, url)'), 'the icon session blocks local and LAN addresses unless they belong to the bookmarked website itself');
+  assert.ok(main.includes('bookmarkIconCache = bookmarkIconsLib.cleanIconCache(bookmarkIconCache, {') && main.includes('iconTtlMs: BOOKMARK_ICON_TTL_MS,') && main.includes('missTtlMs: BOOKMARK_ICON_MISS_TTL_MS,'), 'memory and disk use the same icon cache cleaner with the bookmarked origins and TTLs');
+  assert.ok(renderer.includes("document.addEventListener('error', (event) => {") && renderer.includes('badge.dataset.iconLetter') && tabPreload.includes("img.addEventListener('error', () => {"), 'an icon file that the browser cannot draw falls back to the letter badge');
   assert.ok(readRel('app/newtab.html').includes("img-src 'self' data:") && readRel('app/index.html').includes("img-src 'self' data:"), 'the page CSP allows data: images');
+});
+
+test('bookmark website icons: local target guard, base links, cache options and failure handling', () => {
+  const icons = require('../lib/bookmark-icons.js');
+  // Local and LAN hosts.
+  for (const h of ['localhost', 'app.localhost', '127.0.0.1', '127.8.9.1', '10.1.2.3', '172.16.0.1', '172.31.9.9', '192.168.1.1', '169.254.1.2', '100.64.0.1', '0.0.0.0', '224.0.0.1', '[::1]', '::1', 'fe80::1', 'fd00::2', 'fc12::3', '::ffff:127.0.0.1', 'printer.local', 'x.internal', '']) {
+    assert.equal(icons.isPrivateHost(h), true, `private host: ${h}`);
+  }
+  for (const h of ['example.com', '8.8.8.8', '172.32.0.1', '172.15.0.1', '192.169.1.1', '100.63.0.1', '100.128.0.1', '[2606:4700::1111]', 'localhost.example.com']) {
+    assert.equal(icons.isPrivateHost(h), false, `public host: ${h}`);
+  }
+  // Icon target guard: the bookmark's own site or a public host only.
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'https://example.com/favicon.ico'), true);
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'https://cdn.example.net/icon.png'), true);
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'http://127.0.0.1:8080/favicon.ico'), false);
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'http://192.168.1.1/icon.png'), false);
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'http://localhost/x.ico'), false);
+  assert.equal(icons.iconTargetAllowed('http://127.0.0.1:8080', 'http://127.0.0.1:8080/icon.png'), true, 'a local test site may use its own icon');
+  assert.equal(icons.iconTargetAllowed('http://127.0.0.1:8080', 'http://127.0.0.1:9090/icon.png'), false, 'a local site may not use another local port');
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'file:///C:/icon.ico'), false);
+  assert.equal(icons.iconTargetAllowed('https://example.com', 'data:image/png;base64,AAAA'), false);
+  // <base href> changes where relative icon links point.
+  assert.deepEqual(icons.parseIconLinks('<base href="/assets/"><link rel="icon" href="fav.png">', 'https://example.com/page'), ['https://example.com/assets/fav.png']);
+  assert.deepEqual(icons.parseIconLinks('<base href="https://cdn.example.net/x/"><link rel="icon" href="fav.png">', 'https://example.com/'), ['https://cdn.example.net/x/fav.png']);
+  assert.deepEqual(icons.parseIconLinks('<base href="javascript:alert(1)"><link rel="icon" href="fav.png">', 'https://example.com/dir/page'), ['https://example.com/dir/fav.png']);
+  // Cache options: bookmarked origins only, TTLs applied, misses capped and newest first.
+  const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3J0QAAAABJRU5ErkJggg==';
+  const clean = icons.cleanIconCache({
+    icons: {
+      'https://keep.example': { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: 1000 },
+      'https://stale.example': { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: 10 },
+      'https://gone.example': { dataUrl: `data:image/png;base64,${PNG_B64}`, fetchedAt: 1000 },
+    },
+    misses: {
+      'https://keep.example': 1000,
+      'https://miss-old.example': 10,
+      'https://miss-new.example': 1000,
+      'https://gone.example': 1000,
+    },
+  }, { origins: new Set(['https://keep.example', 'https://stale.example', 'https://miss-old.example', 'https://miss-new.example']), now: 1000, iconTtlMs: 500, missTtlMs: 500 });
+  assert.deepEqual(Object.keys(clean.icons), ['https://keep.example']);
+  assert.deepEqual(clean.misses, { 'https://miss-new.example': 1000 });
+  // Fetch failure semantics in main.js.
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const main = fs.readFileSync(path.join(appRoot, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(main.includes("Accept: 'image/webp,image/apng,image/svg+xml,image/png,image/*;q=0.8,*/*;q=0.5'") && !main.includes('image/avif'), 'the icon request does not ask for AVIF, which the checker does not accept');
+  assert.ok(main.includes('transient: res.status >= 500 || res.status === 429 || res.status === 408') && main.includes('else if (result && result.miss && activeRouteReady())'), 'only a definite no-icon answer is remembered as a miss; timeouts and 5xx errors are tried again later');
+  assert.ok(main.includes('const runFull = queue.length >= BOOKMARK_ICON_MAX_PER_RUN;') && main.includes('if (runFull && activeRouteReady() && pendingBookmarkIconOrigins().length) scheduleBookmarkIcons(1200);'), 'a run reschedules only when the per-run limit left bookmarked sites in the queue');
+  const runStart = main.indexOf('async function runBookmarkIconBatch()');
+  const workerStart = main.indexOf('const worker = async () => {', runStart);
+  const workerEnd = main.indexOf('await Promise.all(Array.from({ length: Math.min(BOOKMARK_ICON_CONCURRENCY', workerStart);
+  const workerBlock = main.slice(workerStart, workerEnd);
+  assert.ok(workerStart > 0 && workerEnd > workerStart && workerBlock.includes('setTimeout(() => { try { flush(true); }') && !workerBlock.includes('saveBookmarkIcons()') && !workerBlock.includes('broadcast()'), 'loaded icons are saved and sent in small batches, not once per icon');
+  assert.ok(main.includes("if (err && err.message === 'too large') return { dataUrl: '', miss: true, transient: false };") && main.includes("if (len && len > maxBytes)") === false || main.includes("try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }\n    throw new Error('too large');"), 'oversized icon files are a definite miss and their bodies are closed');
 });

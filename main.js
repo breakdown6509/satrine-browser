@@ -422,6 +422,7 @@ let bookmarkIconCache = { icons: {}, misses: {} };
 let bookmarkIconSession = null;
 let bookmarkIconTimer = null;
 let bookmarkIconRunning = false;
+const allowedPrivateIconOrigins = new Set();
 let broadcastTimer = null;
 let lastBroadcastAt = 0;
 let broadcastQueued = false;
@@ -3345,22 +3346,15 @@ function saveBookmarkIcons() {
       const origin = bookmarkIconsLib.iconOrigin(b && b.url);
       if (origin) origins.add(origin);
     }
-    const now = Date.now();
-    const next = { version: 1, icons: {}, misses: {} };
-    for (const origin of Object.keys(bookmarkIconCache.icons || {})) {
-      if (!origins.has(origin)) continue;
-      const entry = bookmarkIconCache.icons[origin];
-      if (!entry || typeof entry.dataUrl !== 'string') continue;
-      if (now - (Number(entry.fetchedAt) || 0) > BOOKMARK_ICON_TTL_MS) continue;
-      next.icons[origin] = { dataUrl: entry.dataUrl, fetchedAt: Number(entry.fetchedAt) || 0 };
-    }
-    for (const origin of Object.keys(bookmarkIconCache.misses || {})) {
-      if (!origins.has(origin) || next.icons[origin]) continue;
-      const missedAt = Number(bookmarkIconCache.misses[origin]) || 0;
-      if (missedAt && now - missedAt <= BOOKMARK_ICON_MISS_TTL_MS) next.misses[origin] = missedAt;
-    }
+    // One cleaner keeps memory and disk in step: bookmarked origins only, valid data, fresh
+    // entries, at most MAX_CACHE_ENTRIES.
+    bookmarkIconCache = bookmarkIconsLib.cleanIconCache(bookmarkIconCache, {
+      origins,
+      iconTtlMs: BOOKMARK_ICON_TTL_MS,
+      missTtlMs: BOOKMARK_ICON_MISS_TTL_MS,
+    });
     const tmp = `${BOOKMARK_ICONS_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, ...bookmarkIconCache }, null, 2), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmp, BOOKMARK_ICONS_FILE);
   } catch (err) {
     log(`bookmark icons save: ${err.message}`);
@@ -3395,7 +3389,10 @@ function scheduleBookmarkIcons(delay = 600) {
 
 async function readLimitedResponse(res, maxBytes) {
   const length = Number(res.headers.get('content-length') || 0);
-  if (length && length > maxBytes) throw new Error('too large');
+  if (length && length > maxBytes) {
+    try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }
+    throw new Error('too large');
+  }
   if (!res.body || typeof res.body.getReader !== 'function') {
     const whole = Buffer.from(await res.arrayBuffer());
     if (whole.length > maxBytes) throw new Error('too large');
@@ -3422,29 +3419,42 @@ async function readLimitedResponse(res, maxBytes) {
   return Buffer.concat(chunks, total);
 }
 
-async function fetchIconBytes(url) {
-  if (!bookmarkIconSession) return '';
+async function fetchIconBytes(origin, url) {
+  if (!bookmarkIconSession) return { dataUrl: '', miss: false, transient: true };
+  if (!bookmarkIconsLib.iconTargetAllowed(origin, url)) return { dataUrl: '', miss: false, transient: false };
   try {
     const res = await bookmarkIconSession.fetch(url, {
       method: 'GET',
       credentials: 'omit',
       cache: 'no-store',
       redirect: 'follow',
-      headers: { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' },
+      headers: { Accept: 'image/webp,image/apng,image/svg+xml,image/png,image/*;q=0.8,*/*;q=0.5' },
       signal: AbortSignal.timeout(7000),
     });
-    if (!res || !res.ok) return '';
-    const bytes = await readLimitedResponse(res, bookmarkIconsLib.MAX_ICON_BYTES);
+    if (!res) return { dataUrl: '', miss: false, transient: true };
+    if (!res.ok) {
+      try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }
+      return { dataUrl: '', miss: res.status === 404 || res.status === 410 || res.status === 204, transient: res.status >= 500 || res.status === 429 || res.status === 408 };
+    }
+    let bytes;
+    try {
+      bytes = await readLimitedResponse(res, bookmarkIconsLib.MAX_ICON_BYTES);
+    } catch (err) {
+      if (err && err.message === 'too large') return { dataUrl: '', miss: true, transient: false };
+      throw err;
+    }
     const icon = bookmarkIconsLib.dataUrlForIcon(bytes);
-    return icon.ok ? icon.dataUrl : '';
+    // A 200 answer that is not a usable image is a definite "no icon" for this address.
+    return icon.ok ? { dataUrl: icon.dataUrl, miss: false, transient: false } : { dataUrl: '', miss: true, transient: false };
   } catch (_) {
-    return '';
+    return { dataUrl: '', miss: false, transient: true };
   }
 }
 
 async function fetchBookmarkIcon(origin) {
-  if (!bookmarkIconSession) return '';
+  if (!bookmarkIconSession) return { dataUrl: '', miss: false };
   const base = `${origin}/`;
+  let transient = false;
   // 1. Read the home page and use the icon the website declares.
   try {
     const res = await bookmarkIconSession.fetch(base, {
@@ -3463,56 +3473,84 @@ async function fetchBookmarkIcon(origin) {
         for (const link of links) {
           if (/^data:image\//i.test(link)) {
             const direct = bookmarkIconsLib.sanitizeIconDataUrl(link);
-            if (direct) return direct;
+            if (direct) return { dataUrl: direct, miss: false };
           } else {
-            const dataUrl = await fetchIconBytes(link);
-            if (dataUrl) return dataUrl;
+            const found = await fetchIconBytes(origin, link);
+            if (found.dataUrl) return { dataUrl: found.dataUrl, miss: false };
+            if (found.transient) transient = true;
           }
-          if (!activeRouteReady()) return '';
+          if (!activeRouteReady()) return { dataUrl: '', miss: false };
         }
+      } else if (res.body) {
+        try { await res.body.cancel(); } catch (_) { /* ignore */ }
       }
+    } else if (res) {
+      try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }
+      if (res.status >= 500 || res.status === 429 || res.status === 408) transient = true;
     }
   } catch (_) { /* try the standard address below */ }
-  if (!activeRouteReady()) return '';
-  // 2. Standard address: /favicon.ico
-  return fetchIconBytes(`${origin}/favicon.ico`);
+  if (!activeRouteReady()) return { dataUrl: '', miss: false };
+  // 2. Standard address: /favicon.ico (also tried when the named icons are missing or unusable).
+  const ico = await fetchIconBytes(origin, `${origin}/favicon.ico`);
+  if (ico.dataUrl) return { dataUrl: ico.dataUrl, miss: false };
+  if (ico.transient) transient = true;
+  return { dataUrl: '', miss: Boolean(ico.miss && !transient) };
 }
 
 async function runBookmarkIconBatch() {
   if (bookmarkIconRunning || !bookmarkIconSession || !activeRouteReady()) return;
   const queue = pendingBookmarkIconOrigins();
   if (!queue.length) return;
+  const runFull = queue.length >= BOOKMARK_ICON_MAX_PER_RUN;
   bookmarkIconRunning = true;
   let loaded = 0;
   let missing = 0;
-  let changed = false;
+  let dirty = false;
+  let flushTimer = null;
+  const flush = (announce) => {
+    if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    if (!dirty) return;
+    dirty = false;
+    saveBookmarkIcons();
+    if (announce) broadcast();
+  };
   try {
     const worker = async () => {
       for (;;) {
         const origin = queue.shift();
         if (!origin || !activeRouteReady()) return;
-        const dataUrl = await fetchBookmarkIcon(origin);
-        if (dataUrl) {
-          bookmarkIconCache.icons[origin] = { dataUrl, fetchedAt: Date.now() };
+        let localOrigin = false;
+        try { localOrigin = bookmarkIconsLib.isPrivateHost(new URL(origin).hostname); } catch (_) { localOrigin = true; }
+        if (localOrigin) allowedPrivateIconOrigins.add(origin);
+        let result;
+        try {
+          result = await fetchBookmarkIcon(origin);
+        } finally {
+          if (localOrigin) allowedPrivateIconOrigins.delete(origin);
+        }
+        if (result && result.dataUrl) {
+          bookmarkIconCache.icons[origin] = { dataUrl: result.dataUrl, fetchedAt: Date.now() };
           delete bookmarkIconCache.misses[origin];
           iconsRev += 1;
           loaded += 1;
-          changed = true;
-          saveBookmarkIcons();
-          broadcast();
-        } else if (activeRouteReady()) {
+          dirty = true;
+          // Show icons in small groups instead of writing the cache and messaging the UI for each one.
+          if (!flushTimer) flushTimer = setTimeout(() => { try { flush(true); } catch (_) { /* ignore */ } }, 700);
+        } else if (result && result.miss && activeRouteReady()) {
           bookmarkIconCache.misses[origin] = Date.now();
           missing += 1;
-          changed = true;
+          dirty = true;
         }
       }
     };
     await Promise.all(Array.from({ length: Math.min(BOOKMARK_ICON_CONCURRENCY, queue.length) }, () => worker()));
   } finally {
     bookmarkIconRunning = false;
-    if (changed) saveBookmarkIcons();
+    flush(loaded > 0);
     if (loaded || missing) log(`Bookmark icons: ${loaded} website icon(s) loaded, ${missing} not available.`);
-    if (activeRouteReady() && pendingBookmarkIconOrigins().length) scheduleBookmarkIcons(1200);
+    // More origins wait only when this run stopped at its per-run limit; short-lived failures
+    // are tried again at the next start or bookmark change, not in a tight loop.
+    if (runFull && activeRouteReady() && pendingBookmarkIconOrigins().length) scheduleBookmarkIcons(1200);
   }
 }
 
@@ -8555,6 +8593,16 @@ if (gotLock) {
     bookmarkIconSession = session.fromPartition('satrine-bookmark-icons', { cache: false });
     try { bookmarkIconSession.setUserAgent(USER_AGENT, 'en-US,en'); } catch (_) { /* ignore */ }
     try { bookmarkIconSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false)); } catch (_) { /* ignore */ }
+    try {
+      // Only the bookmark's own website may be a local or LAN address; a public website may not
+      // point the icon fetch at localhost, the router or the local network (also blocks redirects).
+      bookmarkIconSession.webRequest.onBeforeRequest((details, callback) => {
+        let local = true;
+        try { local = bookmarkIconsLib.isPrivateHost(new URL(details.url).hostname); } catch (_) { local = true; }
+        const target = bookmarkIconsLib.iconOrigin(details.url);
+        callback({ cancel: Boolean(local && !(target && allowedPrivateIconOrigins.has(target))) });
+      });
+    } catch (_) { /* ignore */ }
     setupPrivacySession(normalSession, 'normal');
     setupAiSession(aiSession);
     if (remindersTimer) clearInterval(remindersTimer);

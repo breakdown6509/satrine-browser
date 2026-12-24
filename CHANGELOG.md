@@ -4,6 +4,27 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.6.4 — December 24, 2026
+
+- **Bookmark website icons, fixed and faster:** an icon that a website offers only as AVIF, or
+  picks by content negotiation, no longer gets lost; Satrine asks only for image types it can
+  check. An icon file that cannot be drawn now falls back to the letter badge in the bar, the
+  Bookmarks dialog and homepage favorites instead of leaving an empty tile. Icons are saved and
+  sent to the window in small groups, not once per icon, so large bookmark lists stay smooth.
+- **Safer and steadier icon fetching:** a public website can no longer make icon fetching contact
+  localhost, your router or the local network through an icon link or a redirect; a local address
+  is used only when it is the bookmarked website itself. Timeouts, offline starts and server
+  errors are not remembered as "no icon" for 24 hours; only a clear no-icon answer is. A run that
+  reaches its 250-site limit continues at once, other failed sites wait for the next start or
+  bookmark change. Memory and disk share one cache cleaner (bookmarked sites only, 30-day icon
+  limit, 24-hour miss limit, at most 400 entries). Relative icon links honor `<base href>`.
+- **Release files:** the GitHub release `v1.6.4` holds the installer, portable zip, standalone
+  exe and clean zip. Installed 1.5.x copies find 1.6.4 on the public legacy feed; installed 1.6.0
+  and newer copies find it with Check for updates. The installer is not code-signed.
+- Tests: 152 unit tests, `npm run test:bookmark-overflow` (47 checks: adds the `/favicon.ico`
+  fallback, the broken icon letter fallback and cache reuse after a restart), `npm run
+  test:update` (26 checks), installer default-folder check.
+
 ## 1.6.3 — December 24, 2026
 
 - **Bookmark website icons:** bookmarks now show the website's own icon (favicon) instead of the

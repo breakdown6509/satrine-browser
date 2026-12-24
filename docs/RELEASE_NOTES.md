@@ -1,3 +1,45 @@
+# Satrine 1.6.4 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.6.4 makes the bookmark website icons from 1.6.3 more robust: icons load for more
+websites, a damaged icon file falls back to the letter badge, and icon fetching stays private and
+smooth with large bookmark lists. This installer is not code-signed (same as 1.6.3).
+
+## Highlights
+
+- **No more lost or empty icons:** Satrine now asks websites only for image types it can check
+  (WebP, APNG, SVG, PNG and other images), so a site that would answer with AVIF no longer loses
+  its icon. If an icon file is damaged and cannot be drawn, the bookmark shows its letter badge
+  again in the bar, the Bookmarks dialog and homepage favorites instead of an empty tile.
+- **Private icon fetching:** a public website cannot make the icon lookup contact localhost, your
+  router or the local network through an icon link or a redirect. A local address is used only
+  when it is the bookmarked website itself. As before, icons come from the bookmarked website
+  itself, with no cookies, no third-party icon service, and through the same Tor, Free VPN or
+  direct route as the tabs, only after the active route is ready.
+- **Steadier cache and faster updates:** icons are saved and sent to the window in small groups
+  instead of one cache write and one state message per icon. Timeouts, offline starts and server
+  errors are no longer remembered as "no icon" for 24 hours; only a clear no-icon answer is. A run
+  that reaches its 250-site limit continues at once; other failed sites wait for the next start or
+  bookmark change. Memory and disk use one cache cleaner (bookmarked sites only, 30-day icon
+  limit, 24-hour miss limit, at most 400 entries), and relative icon links honor `<base href>`.
+- **All 1.6.3 features are included:** bookmark website icons in the bar, Bookmarks dialog, »
+  More bookmarks menu and My Favorite Websites card; the 1.6.2 desktop-target updates; the
+  bookmarks bar overflow arrow »; Satine search in a SQLite database with the Index health panel;
+  and the 1.6.0 tab tools.
+- **Downloads:** the GitHub release `v1.6.4` holds the installer (`Install-Satrine-1.6.4.exe`),
+  the portable zip, the standalone exe, the clean zip and the signed `update-manifest.json`.
+  Installed 1.5.x copies find 1.6.4 on the public legacy feed; 1.6.0 and newer copies find it on
+  the GitHub releases check. The installer is not code-signed.
+- **Tests:** 152 unit tests, `npm run test:bookmark-overflow` 47 checks (website icons, the
+  `/favicon.ico` fallback, a broken icon file falling back to the letter, the letter fallback for
+  a site without an icon, and cached icons after a restart with the websites offline), `npm run
+  test:update` 26 checks, and the installer default-folder check (updates the installed desktop
+  copy in place and leaves 1.6.4 installed).
+
+---
+
 # Satrine 1.6.3 — Release Notes
 
 Release date: December 24, 2026
@@ -13,11 +55,11 @@ icon service. This installer is not code-signed (same as 1.6.2).
   menu and the My Favorite Websites card on the homepage show the website icon when the site has
   one. Satrine reads the icon links in the website's page (icon, shortcut icon and
   apple-touch-icon, including inline images) and tries `/favicon.ico` when the page names no
-  icon. A website without an icon keeps the colored letter badge; a custom bookmark letter shows
-  too when there is no icon. History and tab badges stay letters.
+  usable icon. A website without an icon keeps the colored letter badge; a custom bookmark letter
+  shows too when there is no icon. History and tab badges stay letters.
 - **Private by design:** Satrine asks the bookmarked website itself for the icon. It uses no
   third-party icon service, sends no cookies, and fetches icons through the same Tor, Free VPN or
-  direct route as the tabs, only after Tor is ready. Only clean image files are accepted (PNG,
+  direct route as the tabs, only after the active route is ready. Only clean image files are accepted (PNG,
   JPEG, GIF, ICO, WebP, BMP and static SVG without scripts or external links, up to 64 KB).
 - **Saved icons:** icons are kept in `bookmark-icons.json` in the Satrine data folder for 30 days;
   a website without an icon is asked again at most once a day. Old icons for removed bookmarks are

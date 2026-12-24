@@ -298,15 +298,20 @@
               link.href = href;
               const badge = el('span', 'dash-fav-icon');
               const favicon = typeof fav.iconImage === 'string' && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(fav.iconImage) ? fav.iconImage : '';
+              const letter = String(fav.icon || '?').slice(0, 2);
               if (favicon) {
                 badge.classList.add('has-icon');
                 const img = el('img', 'dash-fav-img');
                 img.src = favicon;
                 img.alt = '';
                 img.draggable = false;
+                img.addEventListener('error', () => {
+                  badge.classList.remove('has-icon');
+                  badge.textContent = letter;
+                });
                 badge.appendChild(img);
               } else {
-                badge.textContent = String(fav.icon || '?').slice(0, 2);
+                badge.textContent = letter;
               }
               link.appendChild(badge);
               link.appendChild(el('span', 'dash-fav-name', fav.title || fav.url));

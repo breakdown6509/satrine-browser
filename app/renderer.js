@@ -427,14 +427,24 @@
   // colored site letter. The outer class keeps the same size for both kinds.
   function bookmarkBadgeHtml(title, url, customIcon, cls) {
     const hue = hueFor(hostOf(url) || title);
-    const favicon = bookmarkIconForUrl(url);
-    if (favicon) {
-      return `<span class="${cls} has-favicon" style="--h:${hue}" aria-hidden="true"><img src="${esc(favicon)}" alt="" draggable="false"></span>`;
-    }
     const custom = String(customIcon || '').trim().slice(0, 2);
     const letter = custom ? custom.toUpperCase() : siteLetter(title, url);
+    const favicon = bookmarkIconForUrl(url);
+    if (favicon) {
+      return `<span class="${cls} has-favicon" style="--h:${hue}" data-icon-letter="${esc(letter)}"${custom ? ' data-icon-custom="1"' : ''} aria-hidden="true"><img src="${esc(favicon)}" alt="" draggable="false"></span>`;
+    }
     return `<span class="${cls}${custom ? ' custom-icon' : ''}" style="--h:${hue}" aria-hidden="true">${esc(letter)}</span>`;
   }
+  // An icon image the browser cannot draw falls back to the letter badge.
+  document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG' || !img.closest) return;
+    const badge = img.closest('.bm-letter.has-favicon, .row-favicon.has-favicon');
+    if (!badge) return;
+    badge.classList.remove('has-favicon');
+    if (badge.dataset.iconCustom === '1') badge.classList.add('custom-icon');
+    badge.textContent = badge.dataset.iconLetter || '?';
+  }, true);
   function activeTab() {
     if (!state) return null;
     return state.tabs.find((t) => t.id === state.activeTabId) || null;
