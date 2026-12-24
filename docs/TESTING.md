@@ -2996,6 +2996,16 @@ make sure to update all github information and files to the latest".
   Satrine 1.6.2", "What's new in 1.6.2", "Version 1.6.2", the 1.6.2 download links and
   "Updates always apply to the Desktop version"; the 7 remaining "1.6.1" mentions are the
   historical feature labels and the 1.6.1 change log entry.
+- **CI flake fixed:** the first GitHub Actions "Unit tests" run for `cbd29b5` failed test 68
+  "Satine saves an interrupted crawl queue and continues it after a restart" in
+  `test/search-engine.test.mjs` (`the page that was not fetched yet stays in the saved queue`,
+  0 !== 1). The test used `defaultDelayMs: 120`, so on a loaded CI machine the first local fetch
+  took longer than the host delay and the second queued page started at once, before the
+  test's 10 ms poll called `stop()`; nothing was lost (the second page was indexed). The test
+  now uses `defaultDelayMs: 1500` with a comment, so the stop always lands while the second
+  page waits for the host delay and stays in the saved queue. The search-engine file passed 3
+  runs in a row (21 of 21 each) and `npm run test:unit` passed 149 of 149 in the follow-up
+  commit; CI was re-run for it.
 - **Not checked:** clicking Install update in the installed 1.6.2 copy (there is no newer
   version yet); a full Setup run with `/currentuser /D=<installed folder>` (the arguments come
   from the unit-tested helper and are present in the installed 1.6.2 copy; the real update that

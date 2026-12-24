@@ -1188,7 +1188,11 @@ test('Satine obeys robots.txt on redirects, evicts withdrawn pages and re-reads 
 
 test('Satine saves an interrupted crawl queue and continues it after a restart', async () => {
   const dir = makeDir('resume');
-  const first = engineOf({ dir, config: { defaultDelayMs: 120, maxPagesPerRun: 20, maxHosts: 1, maxDepth: 0, maxConcurrency: 1 } });
+  // The host delay must outlast the first fetch even on a slow CI machine: stop() has to land while
+  // the second queued page is still waiting for the host delay, so that page stays in the saved
+  // queue. A 120 ms delay let a slow first fetch use up the window and the second page started at
+  // once, which made this test flake under load.
+  const first = engineOf({ dir, config: { defaultDelayMs: 1500, maxPagesPerRun: 20, maxHosts: 1, maxDepth: 0, maxConcurrency: 1 } });
   first.addSeeds([`${ORIGIN}/`, `${ORIGIN}/linked`]);
   first.start();
   const t0 = Date.now();
