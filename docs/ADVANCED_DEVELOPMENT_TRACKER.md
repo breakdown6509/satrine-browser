@@ -223,7 +223,7 @@ Milestone status: **Complete** — tested with Release 1 and Release 2, final bu
 
 | Deliverable | Location |
 | --- | --- |
-| Updated source project | `D:\Projects\New Freebuff projects\Saturnex\Project` |
+| Updated source project | the Satrine Browser repository (see the repository URL on GitHub) |
 | Original backup | preserved outside the working tree |
 | Release 1 build | `releases/release-1/` (installer checkpoint of the final integrated build, with `README.txt`) |
 | Release 2 build | `releases/release-2/` (installer checkpoint of the final integrated build, with `README.txt`) |

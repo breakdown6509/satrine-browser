@@ -1,8 +1,7 @@
 # Satrine — Project Audit
 
 Date: December 22, 2026
-Project folder: `D:/Projects/New Freebuff projects/Saturnex/Project`
-Product: **SATRINE — Designed for the Way You Browse.** (version 1.2.0)
+Product: **SATRINE — Designed for the Way You Browse.** (version 1.5.0)
 
 This audit was written after inspecting the whole project directory, as requested in section 15
 of the master prompt. It records what the project is, what already worked, what was missing or
@@ -95,7 +94,7 @@ All of these were kept. Their unit and end-to-end tests still run and pass.
   document and adds the button to the DOM when the user selects text. The page IPC handlers use
   the same `pageForSenderEvent` guard as the password autofill handlers, and only real top-level
   web tabs can open the explanation dialog.
-- Code review fixes (before the 1.0.0 installer build): the update installer helper used
+- Code review fixes (before the first installer build): the update installer helper used
   `timeout /t 2` with ignored stdin and unquoted cmd arguments, so the installer never started;
   Retry Tor from off skipped the normal Tor switch and could leave the Free VPN stuck; turning the
   Free VPN on did not apply the blocking proxy first; `applyProxy()` did not release tabs that were
@@ -130,8 +129,8 @@ npm run test:advanced       # Advanced Mode end-to-end run against the app from 
 npm run test:e2e            # full end-to-end run against the app from source (about 10 minutes)
 npm run dist                # Windows installer: dist/Install Satrine.exe and dist/win-unpacked/
 SATRINE_E2E_EXE="dist/win-unpacked/Satrine Browser.exe" npm run test:e2e   # same E2E checks against the packaged app
-npm run portable            # portable folder + dist/Satrine-Portable-1.2.0-win-x64.zip
-npm run standalone          # dist/Satrine-Standalone-1.2.0-win-x64.exe
+npm run portable            # portable folder + dist/Satrine-Portable-1.5.0-win-x64.zip
+npm run standalone          # dist/Satrine-Standalone-1.5.0-win-x64.exe
 npm run publish:update -- --notes "What is new."   # sign and publish the update feed for the package.json version
 npm run test:standalone     # smoke test for the standalone exe
 ```
@@ -147,13 +146,13 @@ From the `build` block in `package.json`:
 - Installer (NSIS): `Install Satrine.exe`, per user (`perMachine: false`), no elevation, install
   folder can be changed, desktop and Start Menu shortcuts, uninstall entry `Satrine Browser`,
   user data kept on uninstall (`deleteAppDataOnUninstall: false`).
-- Portable: `Satrine-Portable-1.2.0-win-x64` folder and zip with `portable.flag` (data in
+- Portable: `Satrine-Portable-1.5.0-win-x64` folder and zip with `portable.flag` (data in
   `SatrineData`, downloads in `Downloads` next to the exe).
-- Standalone: `Satrine-Standalone-1.2.0-win-x64.exe`, single file, runs as the current user.
+- Standalone: `Satrine-Standalone-1.5.0-win-x64.exe`, single file, runs as the current user.
 
 ## 8. Known limitations (documented, not hidden)
 
-- **Public signed update feed and update prompt (version 1.1.0, in 1.2.0 and later).** Satrine 1.1.0 reads
+- **Public signed update feed and update prompt.** Satrine reads
   `https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`
   (`DEFAULT_UPDATE_FEED_URL` in `lib/updater.js`; repository `breakdown6509/satrine-updates`,
   public). It checks the feed automatically a few seconds after start and every 6 hours, and shows
@@ -161,7 +160,7 @@ From the `build` block in `package.json`:
   `npm run publish:update` signs the manifest, uploads `Install-Satrine-<version>.exe` to the
   GitHub release `v<version>` and commits the manifest. `SATRINE_UPDATE_FEED` overrides the feed
   (for tests or a local feed); with no feed the Updates panel says no update source is
-  configured. The feed now offered is version 1.2.0, the same as this build.
+  configured. The feed offers the current version.
 - **Update installation needs an installed copy.** The Install button is refused in unpacked
   source runs (`app.isPackaged` is false) and in portable / single-file builds, where Satrine says
   that automatic install is not available and the user replaces the portable app by hand with the
@@ -355,13 +354,12 @@ From the `build` block in `package.json`:
   updates step 11; step 42 uploads a theme background image, sets a Quick Link and a Quick
   Shortcut, checks confirm-button focus, and checks that the restore removes `theme-background.img`
   and keeps the quick items. `test/unit.test.mjs` adds helper, CSS, payload, preload, renderer,
-  batch-restore and keep-list source checks (124 tests). Version 1.2.0 in `package.json` /
-  `package-lock.json`.
+  batch-restore and keep-list source checks (124 tests).
 
 ## 14. Free ad blocking with bundled filter lists (added December 23, 2026)
 
 > Later change (section 34): Yahoo Mail is now left out of ad blocking so its message view
-displays. Text below describes the original 1.3.0 behavior, when the Yahoo Mail cosmetic
+displays. Text below describes the original behavior, when the Yahoo Mail cosmetic
 selectors and scriptlets were active and the signed-in inbox was not checked.
 >
 > Later change (section 35): requests to Google sign-in hosts (`accounts.google.com`,
@@ -419,7 +417,8 @@ selectors and scriptlets were active and the signed-in inbox was not checked.
   `https://mail.yahoo.com/` is no longer stopped by the "This page says it is Gmail, but the address
   is different" warning (its page text mentions a Gmail account). Pages on other addresses that
   claim a brand are still flagged; `test/unit.test.mjs` checks both cases.
-- **Audit fixes (after the first 1.3.0 build):** added the missing uBlock `filters-2025.txt` and
+- **Audit fixes (after the first build with ad blocking):** added the missing uBlock
+  `filters-2025.txt` and
   `filters-2026.txt` lists (13 to 15 lists); restored the rules disabled as duplicates of the
   non-bundled Peter Lowe list (464 domains, for example `cdn.taboola.com`, `sb.scorecardresearch.com`
   and `2o7.net`); added `GPL-3.0.txt`, `CC-BY-SA-3.0.txt` and the dedupe note to `LICENSES.md`;
@@ -437,8 +436,7 @@ selectors and scriptlets were active and the signed-in inbox was not checked.
   image probes fail, the Settings switch off reloads the page and shows the ads again with no new
   blocked ads, and the switch on reloads the page and blocks and hides them again.
   `test/advanced-e2e.mjs` now expects 66 feature rows in the Satrine Features section (65 before
-  the new **Ad blocking** row); the 15 Advanced tool Open buttons are unchanged. Version 1.3.0 in
-  `package.json` / `package-lock.json`.
+  the new **Ad blocking** row); the 15 Advanced tool Open buttons are unchanged.
 
 ## 15. Side By Side and full-screen Escape (added December 23, 2026)
 
@@ -516,11 +514,11 @@ selectors and scriptlets were active and the signed-in inbox was not checked.
   the split on Escape, and ending the split with a normal New Tab) and Escape leaving full screen
   (from a page, from HTML5 full screen with a real click, and from the toolbar). Tests pass
   in the development app and in `dist/win-unpacked/Satrine Browser.exe`; new unit count, E2E
-  count, artifacts, clean zip, feed (v1.4.0), installer check and the packaged extra suites are in
-  `docs/TESTING.md` sections 1, 1u, 3 and 4. Version 1.4.0 in `package.json` /
-  `package-lock.json`; README, `docs/RELEASE_NOTES.md` and `docs/MOCK_RUN_README.txt` describe the
+  count, artifacts, clean zip, feed, installer check and the packaged extra suites are in
+  `docs/TESTING.md` sections 1, 1u, 3 and 4; README, `docs/RELEASE_NOTES.md` and
+  `docs/MOCK_RUN_README.txt` describe the
   new features.
-- **Audit fixes (after the first 1.4.0 build):** an independent review of the first build found
+- **Audit fixes (after the first build with Side By Side):** an independent review of the first build found
   that HTML5 full screen from a split pane left the pane at half width (fixed with
   `sideBySideFullscreenId()` and the full-bounds branch in `applySideBySideBounds()`, plus the
   `enter-html-full-screen` / `leave-html-full-screen` layout re-apply, `fullscreenId` in the state
@@ -1212,7 +1210,7 @@ The user reported that after signing in to Yahoo Mail in Satrine and clicking a 
 screen stayed blank and the email did not show. Yahoo's help page "Fix problems with Yahoo
 websites due to ad blocking software" says ad blockers can hide messages in Yahoo Mail, and
 uBlock Origin users report the same blank message body until the blocker is paused for Yahoo
-Mail. Satrine's free ad blocker (on by default since 1.3.0, section 14) filtered
+Mail. Satrine's free ad blocker (on by default, section 14) filtered
 `mail.yahoo.com` with the EasyList, EasyPrivacy and uBlock Origin lists; the signed-in inbox was
 never checked. Satrine now pauses ad blocking on Yahoo Mail so the message view works
 (`docs/TESTING.md` section 1an).

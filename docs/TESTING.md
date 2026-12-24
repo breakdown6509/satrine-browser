@@ -669,7 +669,7 @@ What the check does:
 - Closes the window through `CloseMainWindow()`, checks that no installed Satrine, Tor or VPN process stayed, and removes the temporary data folder.
 - Leaves the new build installed in the default folder for the current user (an older copy in that folder is replaced in place).
 
-Result on the new brand line build (`npm run test:installer`, exit code 0): `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`, `INSTALLER DEFAULT FOLDER CHECK PASSED`. Run from a clean state (no prior default-folder install): "Before install: folder does not exist"; the installer exited with code 0 in silent mode and placed the app at `C:\Users\Twist\AppData\Local\Programs\Satrine Browser`. Installer SHA-256 `2b3ada3e160247066af5b3ffe64a8aa704a9a7ad5073db3b270dd240b95b52e6`; installed `resources\app.asar` SHA-256 `ea3b0e6f8aaad77466c9de072703e9b8c98bfffb252ca494419f68296efbbea5` (equal to the built asar). Shortcuts were found at `C:\Users\Twist\OneDrive\Desktop\Satrine Browser.lnk` (the redirected Desktop) and `C:\Users\Twist\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Satrine Browser.lnk`; both target the installed exe with working folder `C:\Users\Twist\AppData\Local\Programs\Satrine Browser` and icon `...\Satrine Browser.exe,0`. The installed app registered itself for Windows Default apps (open command `"C:\Users\Twist\AppData\Local\Programs\Satrine Browser\Satrine Browser.exe" "%1"`), closed cleanly and left no process. A second run over the existing default-folder copy also passed 38 of 38 (in-place install). A silent uninstall of that copy (`Uninstall Satrine Browser.exe /currentuser /S`) removed the folder, both shortcuts and both registry keys, and `npm run test:installer` run again from that clean state passed 38 of 38 and left the new build installed.
+Result on the new brand line build (`npm run test:installer`, exit code 0): `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`, `INSTALLER DEFAULT FOLDER CHECK PASSED`. Run from a clean state (no prior default-folder install): "Before install: folder does not exist"; the installer exited with code 0 in silent mode and placed the app at `%LOCALAPPDATA%\Programs\Satrine Browser`. Installer SHA-256 `2b3ada3e160247066af5b3ffe64a8aa704a9a7ad5073db3b270dd240b95b52e6`; installed `resources\app.asar` SHA-256 `ea3b0e6f8aaad77466c9de072703e9b8c98bfffb252ca494419f68296efbbea5` (equal to the built asar). Shortcuts were found at `%USERPROFILE%\OneDrive\Desktop\Satrine Browser.lnk` (the redirected Desktop) and `%USERPROFILE%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Satrine Browser.lnk`; both target the installed exe with working folder `%LOCALAPPDATA%\Programs\Satrine Browser` and icon `...\Satrine Browser.exe,0`. The installed app registered itself for Windows Default apps (open command `"%LOCALAPPDATA%\Programs\Satrine Browser\Satrine Browser.exe" "%1"`), closed cleanly and left no process. A second run over the existing default-folder copy also passed 38 of 38 (in-place install). A silent uninstall of that copy (`Uninstall Satrine Browser.exe /currentuser /S`) removed the folder, both shortcuts and both registry keys, and `npm run test:installer` run again from that clean state passed 38 of 38 and left the new build installed.
 
 The check script `test/installer-default-check.mjs`, the `test:installer` script and the direct `@electron/asar` devDependency in `package.json` and `package-lock.json` are not packed into the app (`test/`, package.json scripts and devDependencies are excluded), so the build artifacts and their hashes did not change; no rebuild was done.
 
@@ -1627,7 +1627,7 @@ runs in section 1ac. No application source or test files changed in this step.
 
 - **Result:** exit 0, `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`,
   `INSTALLER DEFAULT FOLDER CHECK PASSED`. The build stays installed for the current user at
-  `C:\Users\Twist\AppData\Local\Programs\Satrine Browser\Satrine Browser.exe`.
+  `%LOCALAPPDATA%\Programs\Satrine Browser\Satrine Browser.exe`.
 - **Install:** `Install Satrine.exe /S` with no `/D` switch installed over the earlier 1.5.0 build
   in the default per-user folder (installed `app.asar` SHA-256 was
   `8109ee11b78929002e695f30a5b21cbc0d846f37317546d82b34019e150a7449` before and
@@ -1880,7 +1880,7 @@ application source or test files changed in this step.
   `354b523248de357d1329ac4eb7e61c4b30be4467cad2c68ae09f54ed1cad439e` (section 1ah).
 - **Result:** exit 0 (53 s; 15:46:26-15:47:19 local time), `INSTALL_CHECK_PASS=38`,
   `INSTALL_CHECK_FAILS=0`, `INSTALLER DEFAULT FOLDER CHECK PASSED`. The build stays installed for
-  the current user at `C:\Users\Twist\AppData\Local\Programs\Satrine Browser\Satrine Browser.exe`.
+  the current user at `%LOCALAPPDATA%\Programs\Satrine Browser\Satrine Browser.exe`.
 - **Install:** `Install Satrine.exe /S` with no `/D` switch installed over the section 1ad copy in
   the default per-user folder. Installed `resources\app.asar` SHA-256 was
   `2a06b9b69072761ad4086424e8522d8a125fd000cb2adaaee178e0f85a23780f` before and
@@ -2226,7 +2226,7 @@ page (no box, not in the tab order, and a click on the hidden element does nothi
     `resources\app.asar` SHA-256 equals the built asar (`66ca0d59…010b`, 63,417,667 bytes) and
     replaced the section 1al build's `e524445f…b115`; installed exe SHA-256 `1a44e160…fd82`;
     ProductVersion 1.5.0.0, DisplayVersion 1.5.0. The new build stays installed for the current
-    user at `C:\Users\Twist\AppData\Local\Programs\Satrine Browser\Satrine Browser.exe`, so the
+    user at `%LOCALAPPDATA%\Programs\Satrine Browser\Satrine Browser.exe`, so the
     installed app now has the section 1al tool tabs, help line and Light-theme fix and this
     bottom-left Control Center button (the section 1al final build had not been installed
     because the app was open during that check).
