@@ -12,7 +12,7 @@
     starButton: $('star-button'), privatePill: $('private-pill'), torButton: $('tor-button'),
     torLabel: $('tor-label'), bookmarksButton: $('bookmarks-button'), downloadsButton: $('downloads-button'),
     openPdfButton: $('open-pdf-button'), torrentsButton: $('torrents-button'), privateButton: $('private-button'), aiButton: $('ai-button'), menuButton: $('menu-button'),
-    bookmarksBar: $('bookmarks-bar'), defaultBanner: $('default-banner'), updateBanner: $('update-banner'), findBar: $('find-bar'), findIcon: $('find-icon'),
+    bookmarksBar: $('bookmarks-bar'), defaultBanner: $('default-banner'), updateBanner: $('update-banner'), googleSignInBanner: $('google-signin-banner'), findBar: $('find-bar'), findIcon: $('find-icon'),
     findInput: $('find-input'), findCount: $('find-count'), findPrev: $('find-prev'),
     findNext: $('find-next'), findClose: $('find-close'), pageSlot: $('page-slot'), sideDivider: $('side-divider'),
     modalRoot: $('modal-root'), aiPanel: $('ai-panel'), aiContext: $('ai-context'),
@@ -39,6 +39,7 @@
   let updatePromptError = '';
   let updatePromptBusy = false;
   let updateBannerKey = '';
+  let googleSignInBannerKey = '';
   let updateBannerPercent = -1;
   const UPDATE_TOAST_NORMAL = 'Update downloaded and checked. You can install it now.';
   const UPDATE_TOAST_PORTABLE = 'Update downloaded and checked. Automatic install is not available in portable mode; run the downloaded installer yourself.';
@@ -663,6 +664,30 @@
     els.aiButton.classList.toggle('active', aiOpen);
     const mode = (state.settings && state.settings.experienceMode) || 'standard';
     if (els.easyBar) els.easyBar.hidden = mode !== 'easy';
+  }
+
+  // Google sign-in bar: shown on Google's OAuth sign-in pages ("Continue with Google" for another
+  // website), which do not finish inside Satrine. The buttons open the page where sign-in began
+  // in an installed Chrome or Edge. Plain Google sign-in pages show no bar.
+  function renderGoogleSignInBanner() {
+    if (!els.googleSignInBanner) return;
+    const active = activeTab();
+    const bar = active && active.googleSignInBar;
+    const browsers = bar && Array.isArray(bar.browsers) ? bar.browsers : [];
+    const key = bar ? [bar.targetUrl, ...browsers.map((b) => b.id)].join('|') : '';
+    if (key === googleSignInBannerKey) return;
+    googleSignInBannerKey = key;
+    if (!bar) {
+      els.googleSignInBanner.hidden = true;
+      if (els.googleSignInBanner.innerHTML) els.googleSignInBanner.innerHTML = '';
+      return;
+    }
+    const buttons = browsers.map((b) => `<button type="button" class="btn primary small" data-action="open-google-signin" data-browser="${esc(b.id)}">Open in ${esc(b.name)}</button>`).join('');
+    const missing = browsers.length ? '' : '<span>No Chrome or Edge was found on this computer.</span>';
+    els.googleSignInBanner.innerHTML = `<span class="google-signin-banner-icon">${icon('shield')}</span>
+      <div class="google-signin-banner-text"><strong>Google sign-in does not work in this browser.</strong><span>Open the sign-in page in Chrome or Edge to continue.</span>${missing}</div>
+      <div class="google-signin-banner-actions">${buttons}</div>`;
+    els.googleSignInBanner.hidden = false;
   }
 
   function renderDefaultBanner() {
@@ -5785,6 +5810,7 @@
     renderBookmarksBar();
     renderDefaultBanner();
     renderUpdateBanner();
+    renderGoogleSignInBanner();
     renderAssistBanner();
     renderExperienceBanner();
     renderReminderBanner();
@@ -6289,6 +6315,18 @@
           updatePromptError = '';
           renderUpdateBanner();
         }
+      });
+    }
+
+    // Google sign-in bar: open the sign-in page in Chrome or Edge
+    if (els.googleSignInBanner) {
+      els.googleSignInBanner.addEventListener('click', async (e) => {
+        const button = e.target.closest('[data-action="open-google-signin"]');
+        if (!button) return;
+        let res = null;
+        try { res = await api.googleOpenInBrowser(button.dataset.browser); } catch (err) { res = { ok: false, error: err.message }; }
+        if (res && res.ok) showToast(`Opened the sign-in page in ${res.name || 'another browser'}.`, 'info');
+        else showToast((res && res.error) || 'Could not open the sign-in page in another browser.', 'warning');
       });
     }
 

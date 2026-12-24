@@ -53,7 +53,7 @@ Help menu items. `preload.js` exposes `backupCreate`, `backupRestore`, `vaultBac
 `vaultBackupImport`. `app/renderer.js` adds the **Back up and restore** section in Settings →
 About Satrine and the **Back up vault...** / **Restore vault backup...** forms in the Password
 Vault.
-- **Tests:** `test/unit.test.mjs` adds 3 tests (now 73 in that file, 136 in `npm run test:unit`):
+- **Tests:** `test/unit.test.mjs` adds 3 tests (now 73 in that file, 137 in `npm run test:unit`):
 the backup and restore round trip (bookmarks, favorite flags, history, notes, reminders,
 settings, skipped settings, rejects and repeatable merges), the vault backup encryption round trip
 (right password, wrong password, changed file, plain export refused, short password refused,
@@ -78,6 +78,13 @@ feed is reachable.
   the request headers), and those two hosts are left out of ad blocking. This targets GitHub's
   **Continue with Google** account chooser, where clicking the listed Google account did nothing.
   Other sites keep the Chrome identity and ad blocking (`docs/TESTING.md` section 1ao).
+- **Google sign-in bar (later, in 1.5.0):** on Google OAuth sign-in pages (the "Continue with
+  Google" page for another website) a bar above the page says Google sign-in does not work in
+  this browser and offers **Open in Chrome** and **Open in Edge** buttons. A button opens the
+  page where sign-in began (for example GitHub's login page) in that browser, or the current
+  Google page when there is no earlier page; only an installed Chrome or Edge is offered and
+  only https pages open. Plain Google sign-in pages (Gmail, Google account login) show no bar
+  and keep working (`docs/TESTING.md` section 1ap).
 - **Yahoo Mail messages display (later, in 1.5.0):** ad blocking is now left off on Yahoo Mail
   pages (`mail.yahoo.com` and Yahoo Mail sites in other countries), because the filter lists can
   hide Yahoo Mail's message view: after sign-in, clicking a message left the reading pane blank.
@@ -96,7 +103,7 @@ feed is reachable.
 - **Checks:** the E2E suite (47 checks) checks the homepage button hidden in Easy and Standard
   Mode, visible in Advanced Mode, opening all 15 tools, the page staying at the top, and the
   search box focus; the Advanced Mode suite (22 steps) checks the button, the panel close and
-  MultiView stop in the Modes step. Unit tests stay at 136.
+  MultiView stop in the Modes step. Unit tests stay at 137.
 
 ---
 

@@ -24,6 +24,9 @@ const { PRESET_ACCENTS, normalizeAccent, paletteFor, logoTintTables, logoFilterF
 const { createSideBySide } = require('./lib/side-by-side-main');
 const { chromeBrandList, chromeHintHeaders } = require('./lib/user-agent');
 const {
+  googleSignInBar, isGoogleOAuthSignInUrl, installedBrowsers, openInInstalledBrowser,
+} = require('./lib/google-signin-bar');
+const {
   MAX_THEME_IMAGE_BYTES, THEME_IMAGE_TYPES, detectImageMime, isSupportedThemeImage,
 } = require('./lib/theme-image');
 const updaterLib = require('./lib/updater');
@@ -194,6 +197,15 @@ function isGoogleSignInHost(hostname) {
 }
 function isGoogleSignInUrl(rawUrl) {
   try { return isGoogleSignInHost(new URL(String(rawUrl || '')).hostname); } catch (_) { return false; }
+}
+function externalBrowsers() {
+  return installedBrowsers();
+}
+/** The Google OAuth sign-in bar data for a tab, or null when the tab is not on such a page. */
+function googleSignInBarForTab(tab) {
+  if (!tab) return null;
+  const url = tab.hibernated ? (tab.hibernatedUrl || tab.url) : tab.url;
+  return googleSignInBar(tab.signInStartUrl || '', url, externalBrowsers());
 }
 function electronUserAgent() {
   try { return String(app.userAgentFallback || ''); } catch (_) { return ''; }
@@ -1260,7 +1272,15 @@ function handleWindowOpenPolicy(details, { tab = null, isPrivate = false, ses, o
     return { action: 'allow', overrideBrowserWindowOptions: popupWindowOptions(ses, parentWindow) };
   }
   if (normalizeTabUrl(target)) {
-    createTab(target, { private: Boolean(isPrivate), active: true }).catch(() => {});
+    // A Google sign-in link opened in a new tab keeps the https page it came from, so the Google
+    // sign-in bar can open that page in Chrome or Edge.
+    let signInStartUrl = '';
+    if (isGoogleOAuthSignInUrl(target)) {
+      const openerUrl = tab && tab.wc && !tab.wc.isDestroyed() ? String(tab.wc.getURL() || '') : '';
+      signInStartUrl = (tab && tab.signInStartUrl)
+        || (/^https:\/\//i.test(openerUrl) && !isGoogleSignInUrl(openerUrl) ? openerUrl : '');
+    }
+    createTab(target, { private: Boolean(isPrivate), active: true, signInStartUrl }).catch(() => {});
   }
   return { action: 'deny' };
 }
@@ -2106,6 +2126,7 @@ function publicTab(tab) {
     error: tab.error,
     safety: tab.safety || null,
     pendingUrl: tab.pendingUrl,
+    googleSignInBar: googleSignInBarForTab(tab),
     pinned: Boolean(tab.pinned),
     groupId: tab.groupId || null,
     createdAt: tab.createdAt,
@@ -2382,6 +2403,9 @@ function attachTabEvents(tab) {
 
   wc.on('did-navigate', (_event, url, httpResponseCode) => {
     syncTabFromUrl(tab, url);
+    // Remember the last https page outside Google's sign-in hosts, so the Google sign-in bar can
+    // open the page where sign-in began (for example the GitHub login page) in Chrome or Edge.
+    if (/^https:\/\//i.test(url) && !isGoogleSignInUrl(url)) tab.signInStartUrl = url;
     if (tab.newTab) tab.title = 'New Tab';
     tab.error = null;
     tab.loadFailed = false;
@@ -2582,7 +2606,7 @@ function navigateTab(tab, rawUrl, opts = {}) {
   return true;
 }
 
-async function createTab(url = NEWTAB_URL, { private: isPrivate = false, active = true, pdfPath = null, pinned = false, groupId = null, containerId = null, sideBySideWith = null } = {}) {
+async function createTab(url = NEWTAB_URL, { private: isPrivate = false, active = true, pdfPath = null, pinned = false, groupId = null, containerId = null, sideBySideWith = null, signInStartUrl = '' } = {}) {
   if (!win || win.isDestroyed() || !normalSession) return null;
   const container = !isPrivate && containerId && advanced ? advanced.containerById(String(containerId)) : null;
   const ses = isPrivate ? await getPrivateSession() : (container ? advanced.containerSession(container) : normalSession);
@@ -2616,7 +2640,9 @@ async function createTab(url = NEWTAB_URL, { private: isPrivate = false, active 
     url: pdfFile ? pdfUrl : NEWTAB_URL,
     loading: false, canGoBack: false, canGoForward: false, error: null,
     safety: null, allowedSafetyUrls: new Set(), safetyCheckSerial: 0,
-    pendingUrl: null, newTab: !pdfFile, createdAt: Date.now(),
+    pendingUrl: null,
+    signInStartUrl: /^https:\/\//i.test(signInStartUrl) && !isGoogleSignInUrl(signInStartUrl) ? signInStartUrl : '',
+    newTab: !pdfFile, createdAt: Date.now(),
     pinned: Boolean(pinned), groupId: null, htmlFullscreen: false,
     containerId: container ? container.id : null, customName: '', tabColor: '', hibernated: false, hibernatedUrl: '', hibernatedTitle: '', lastActiveAt: Date.now(),
   };
@@ -6319,6 +6345,15 @@ function registerIpc() {
     const opened = await getDefaultBrowserLib().openDefaultAppsSettings(shell);
     if (opened.ok) return { ok: true };
     return { ok: false, error: opened.error || 'Could not open Windows Default apps settings.' };
+  });
+
+  // The Google sign-in bar opens the sign-in page in an installed Chrome or Edge.
+  ipcMain.handle('googleSignIn:openInBrowser', (event, { browser } = {}) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
+    const tab = activeTabId ? tabs.get(activeTabId) : null;
+    const bar = googleSignInBarForTab(tab);
+    if (!bar) return { ok: false, error: 'This page is not a Google sign-in page.' };
+    return openInInstalledBrowser(String(browser || ''), bar.targetUrl, { browsers: externalBrowsers() });
   });
 
   // Clear history by date: range is 'all' (default), 'hour', 'day', 'week' or 'month'.

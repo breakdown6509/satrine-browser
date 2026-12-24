@@ -1344,3 +1344,24 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Docs:** `README.md`, `docs/RELEASE_NOTES.md`, `docs/TESTING.md` header, section 1 table, the
   Google sign-in history notes and section 1ao, section 14 note, the section 34 note and this
   section, and the `docs/ADVANCED_DEVELOPMENT_TRACKER.md` rows are updated.
+
+## 36. Google sign-in bar on Google OAuth sign-in pages (added December 24, 2026)
+
+- **Request:** add a bar on Google sign-in pages in Satrine that says Google sign-in does not work
+  in this browser and offers a button to open the page in Chrome or Edge; keep plain Google
+  sign-in pages working; add a test.
+- **Implementation:** new `lib/google-signin-bar.js` (classifier for Google OAuth sign-in pages,
+  start-page picker, bar model, browser discovery and safe open function); `main.js` remembers the
+  last https page outside Google sign-in hosts per tab, adds `googleSignInBar` to public tabs and
+  handles `googleSignIn:openInBrowser` after a sender check; `preload.js`, `app/index.html`,
+  `app/styles.css` and `app/renderer.js` draw and wire the bar with Chrome and Edge buttons.
+  Plain Google sign-in pages show no bar.
+- **Checks (`docs/TESTING.md` section 1ap):** unit tests 137 of 137 (new test covers classifier,
+  bar model, browser paths, open function and wiring); new `npm run test:google-signin` 21 of 21
+  checks in the development app on the real GitHub login page, the real Google OAuth page and a
+  plain Google sign-in page, exit 0; screenshot of the bar checked.
+- **Not checked:** a signed-in Google account completing sign-in and returning to GitHub; a real
+  Chrome or Edge window start (the test writes a log line instead); no installer or build was
+  made, so the installed app and the release files do not have the bar yet.
+- **Docs:** `README.md`, `CHANGELOG.md`, `docs/RELEASE_NOTES.md`, `docs/TESTING.md` header, section
+  1 table and section 1ap, and the `docs/ADVANCED_DEVELOPMENT_TRACKER.md` rows are updated.

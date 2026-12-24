@@ -414,6 +414,23 @@ body[data-theme="light"]:not(.high-contrast) .update-banner { background: #eef6f
 body[data-theme="light"]:not(.high-contrast) .update-banner-text strong { color: #0b4a7a; }
 body[data-theme="light"]:not(.high-contrast) .update-banner-text span, body[data-theme="light"]:not(.high-contrast) .update-banner-notes { color: #3d5568; }
 
+/* Google sign-in bar: Google OAuth pages do not finish in Satrine; open the page in Chrome or Edge */
+.google-signin-banner {
+  display: flex; align-items: center; gap: 11px; flex: none; padding: 9px 14px;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), .22), rgba(var(--accent-rgb), .06));
+  border-bottom: 1px solid rgba(var(--accent-rgb), .34); color: #cfeafa; font-size: 12.5px;
+}
+.google-signin-banner[hidden] { display: none; }
+.google-signin-banner-icon { width: 27px; height: 27px; border-radius: 9px; display: grid; place-items: center; flex: none; color: var(--amber-ink); background: linear-gradient(135deg, var(--accent-soft), var(--accent-strong)); }
+.google-signin-banner-icon .icon { width: 15px; height: 15px; }
+.google-signin-banner-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; }
+.google-signin-banner-text strong { color: var(--amber2); font-weight: 700; }
+.google-signin-banner-text span { color: var(--muted); font-size: 11.5px; }
+.google-signin-banner-actions { display: flex; gap: 7px; align-items: center; flex: none; }
+body[data-theme="light"]:not(.high-contrast) .google-signin-banner { background: #eef6fb; border-bottom-color: #aec4d8; color: #163a66; }
+body[data-theme="light"]:not(.high-contrast) .google-signin-banner-text strong { color: #0b4a7a; }
+body[data-theme="light"]:not(.high-contrast) .google-signin-banner-text span { color: #3d5568; }
+
 /* Settings */
 .settings-section { margin-bottom: 22px; }
 .settings-section:last-child { margin-bottom: 4px; }
@@ -1059,7 +1076,7 @@ body.high-contrast {
 }
 body.high-contrast #titlebar, body.high-contrast #toolbar, body.high-contrast .easy-bar,
 body.high-contrast .bookmarks-bar, body.high-contrast #ai-panel, body.high-contrast .modal-card,
-body.high-contrast #modal-root, body.high-contrast .find-bar, body.high-contrast .default-banner, body.high-contrast .update-banner {
+body.high-contrast #modal-root, body.high-contrast .find-bar, body.high-contrast .default-banner, body.high-contrast .update-banner, body.high-contrast .google-signin-banner {
   background: #000 !important; background-image: none !important; color: #fff !important; border-color: #fff !important; box-shadow: none !important; backdrop-filter: none !important;
 }
 body.high-contrast #app, body.high-contrast #workspace, body.high-contrast #page-slot { background: #000 !important; background-image: none !important; }

@@ -3434,3 +3434,95 @@ test('Side By Side main module owns the split state, pane layout, submenu and Mu
   assert.equal(await sxs.openNewTabBeside(makeTab('gone')), null, 'a closed tab cannot open a tab beside it');
   assert.equal(events.length, 0);
 });
+test('Google sign-in bar shows only on Google OAuth sign-in pages and opens Chrome or Edge', () => {
+  const bar = require('../lib/google-signin-bar.js');
+  assert.deepEqual(Object.keys(bar).sort(), ['browserCandidatePaths', 'googleSignInBar', 'installedBrowsers', 'isGoogleOAuthSignInUrl', 'openInInstalledBrowser', 'signInStartPage'], 'only the helpers used outside the module are exported');
+
+  // OAuth sign-in pages ("Continue with Google" for another website): the bar shows.
+  const oauthUrls = [
+    'https://accounts.google.com/o/oauth2/v2/auth?client_id=1&redirect_uri=https%3A%2F%2Fgithub.com%2Fsessions%2Fsocial%2Fgoogle%2Fcallback&response_type=code&scope=openid+email',
+    'https://accounts.google.com/o/oauth2/auth?client_id=1',
+    'https://accounts.google.com/o/oauth2/auth/oauthchooseaccount?client_id=1&flowName=GeneralOAuthLite',
+    'https://accounts.google.com/signin/oauth/legacy/consent?authuser=0&part=abc',
+    'https://accounts.google.com/v3/signin/accountchooser?continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Flegacy%2Fconsent%3Fauthuser%3D0&flowName=GeneralOAuthLite&prompt=select_account',
+    'https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Faccounts.google.com%2Fo%2Foauth2%2Fv2%2Fauth%3Fclient_id%3D1&flowName=GlifWebSignIn',
+  ];
+  for (const url of oauthUrls) assert.equal(bar.isGoogleOAuthSignInUrl(url), true, `OAuth page: ${url}`);
+
+  // Plain Google sign-in pages and other addresses: the bar stays hidden.
+  const plainUrls = [
+    'https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Faccounts.google.com%2F&flowName=GlifWebSignIn',
+    'https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&flowName=GlifWebSignIn',
+    'https://accounts.google.com/ServiceLogin?service=mail&continue=https://mail.google.com/',
+    'https://accounts.google.com/signin/recovery',
+    'https://accounts.google.com/v3/signin/accountchooser?continue=https%3A%2F%2Fgithub.com%2F',
+    'https://myaccount.google.com/',
+    'https://accounts.youtube.com/accounts/CheckConnection',
+    'https://github.com/login',
+    'http://accounts.google.com/o/oauth2/v2/auth?client_id=1',
+    'https://user@accounts.google.com/o/oauth2/v2/auth?client_id=1',
+    'https://accounts.google.com.evil.example/o/oauth2/v2/auth',
+    '',
+  ];
+  for (const url of plainUrls) assert.equal(bar.isGoogleOAuthSignInUrl(url), false, `no bar: ${url}`);
+
+  // The bar opens the https page where sign-in began; Google pages and non-https pages do not count.
+  const edge = { id: 'edge', name: 'Edge', path: 'C:/Edge/msedge.exe' };
+  const chrome = { id: 'chrome', name: 'Chrome', path: 'C:/Chrome/chrome.exe' };
+  const oauth = oauthUrls[0];
+  assert.deepEqual(bar.googleSignInBar('https://github.com/sessions/social/google/initiate?return_to=', oauth, [chrome, edge]), {
+    targetUrl: 'https://github.com/sessions/social/google/initiate?return_to=',
+    browsers: [{ id: 'chrome', name: 'Chrome' }, { id: 'edge', name: 'Edge' }],
+  }, 'the bar lists the installed browsers and the GitHub page where sign-in began');
+  assert.equal(bar.googleSignInBar('https://accounts.google.com/v3/signin/identifier', oauth, [edge]).targetUrl, oauth, 'a Google start page falls back to the current OAuth page');
+  assert.equal(bar.googleSignInBar('http://127.0.0.1:8080/login', oauth, []).targetUrl, oauth, 'a non-https start page falls back to the current OAuth page');
+  assert.deepEqual(bar.googleSignInBar('', oauth, []).browsers, [], 'no browser buttons when Chrome and Edge are missing');
+  assert.equal(bar.googleSignInBar('https://github.com/login', plainUrls[0], [edge]), null, 'plain Google sign-in pages have no bar');
+  assert.equal(bar.signInStartPage('https://user@github.com/login'), '', 'a start page with user info is not used');
+
+  // Chrome and Edge are found by their usual Windows paths; a missing browser is left out.
+  const env = { ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' };
+  const paths = bar.browserCandidatePaths('edge', 'win32', env);
+  assert.ok(paths.includes('C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe') && paths.includes('C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe') && paths.includes('C:\\Users\\me\\AppData\\Local\\Microsoft\\Edge\\Application\\msedge.exe'), 'Edge paths cover Program Files, Program Files (x86) and LocalAppData');
+  assert.deepEqual(bar.browserCandidatePaths('chrome', 'darwin', env), ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']);
+  const onlyEdge = bar.installedBrowsers({ platform: 'win32', env, existsSync: (p) => /msedge\.exe$/.test(p) });
+  assert.deepEqual(onlyEdge.map((b) => b.id), ['edge'], 'only the installed browser is offered');
+  assert.deepEqual(bar.installedBrowsers({ platform: 'win32', env: { ...env, SATRINE_CHROME_PATH: 'D:/Tools/chrome.exe' }, existsSync: (p) => p === 'D:/Tools/chrome.exe' }).map((b) => b.id), ['chrome'], 'SATRINE_CHROME_PATH names a Chrome to use');
+
+  // Opening uses only an installed Chrome or Edge, only an https page, and starts it detached.
+  const calls = [];
+  const fakeSpawn = (file, args, options) => { calls.push({ file, args, options }); return { unref() {}, on() {} }; };
+  const installed = { existsSync: () => true };
+  const opened = bar.openInInstalledBrowser('edge', 'https://github.com/login', { browsers: [edge], spawnFn: fakeSpawn, env: {}, ...installed });
+  assert.equal(opened.ok, true);
+  assert.deepEqual(calls, [{ file: 'C:/Edge/msedge.exe', args: ['https://github.com/login'], options: { detached: true, stdio: 'ignore' } }], 'Edge starts in the background with the page address');
+  assert.equal(bar.openInInstalledBrowser('firefox', 'https://github.com/login', { browsers: [edge], spawnFn: fakeSpawn, env: {}, ...installed }).ok, false, 'other browsers are never started');
+  assert.equal(bar.openInInstalledBrowser('edge', 'https://github.com/login', { browsers: [edge], spawnFn: fakeSpawn, env: {}, existsSync: () => false }).ok, false, 'a browser that is no longer installed is refused');
+  assert.equal(bar.openInInstalledBrowser('edge', 'http://github.com/login', { browsers: [edge], spawnFn: fakeSpawn, env: {}, ...installed }).ok, false, 'only https pages can open in another browser');
+  assert.equal(calls.length, 1, 'a refused request starts nothing');
+  const logFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'satrine-google-bar-unit-')), 'open.log');
+  const logged = bar.openInInstalledBrowser('chrome', 'https://github.com/login', { browsers: [chrome], spawnFn: fakeSpawn, env: { SATRINE_OPEN_BROWSER_LOG: logFile } });
+  assert.equal(logged.ok, true);
+  assert.equal(calls.length, 1, 'the test log replaces starting a real browser');
+  assert.deepEqual(JSON.parse(fs.readFileSync(logFile, 'utf8').trim()), { browser: 'chrome', name: 'Chrome', url: 'https://github.com/login' }, 'the log records the browser and page');
+  fs.rmSync(path.dirname(logFile), { recursive: true, force: true });
+
+  // Wiring: the bar element, renderer text, button action, IPC handler and preload method.
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const main = readRel('main.js');
+  const preload = readRel('preload.js');
+  const renderer = readRel('app/renderer.js');
+  const indexHtml = readRel('app/index.html');
+  const css = readRel('app/styles.css');
+  assert.ok(main.replace(/\r\n/g, '\n').includes("const {\n  googleSignInBar, isGoogleOAuthSignInUrl, installedBrowsers, openInInstalledBrowser,\n} = require('./lib/google-signin-bar');"), 'main uses the Google sign-in bar helpers');
+  assert.ok(main.includes("if (isGoogleOAuthSignInUrl(target)) {") && main.includes("createTab(target, { private: Boolean(isPrivate), active: true, signInStartUrl }).catch(() => {});"), 'a Google sign-in link opened in a new tab keeps the opener page as its start page');
+  assert.ok(main.includes('function googleSignInBarForTab(tab)') && main.includes("googleSignInBar: googleSignInBarForTab(tab),"), 'tabs carry the bar data for the active tab');
+  assert.ok(main.includes("if (/^https:\\/\\//i.test(url) && !isGoogleSignInUrl(url)) tab.signInStartUrl = url;"), 'the last https page outside Google hosts is remembered per tab');
+  assert.ok(main.includes("ipcMain.handle('googleSignIn:openInBrowser', (event, { browser } = {}) => {") && main.includes('if (!isTrustedSender(event)) return { ok: false, error: \'Not allowed.\' };') && main.includes('return openInInstalledBrowser(String(browser || \'\'), bar.targetUrl, { browsers: externalBrowsers() });'), 'the IPC handler checks the sender and the active tab before opening a browser');
+  assert.ok(preload.includes("googleOpenInBrowser: (browser) => ipcRenderer.invoke('googleSignIn:openInBrowser', { browser: String(browser || '') }),"), 'preload exposes the open-in-browser method');
+  assert.ok(indexHtml.includes('<div id="google-signin-banner" class="google-signin-banner" role="region" aria-label="Google sign-in" hidden></div>'), 'the browser UI has the Google sign-in bar element');
+  assert.ok(renderer.includes('function renderGoogleSignInBanner()') && renderer.includes('Google sign-in does not work in this browser.') && renderer.includes('Open the sign-in page in Chrome or Edge to continue.') && renderer.includes('renderGoogleSignInBanner();'), 'the renderer draws the bar text and is called on render');
+  assert.ok(renderer.includes('data-action="open-google-signin"') && renderer.includes('api.googleOpenInBrowser(button.dataset.browser)'), 'the bar buttons ask main to open Chrome or Edge');
+  assert.ok(/\.google-signin-banner \{[\s\S]*?\}\r?\n\.google-signin-banner\[hidden\] \{ display: none; \}/.test(css) && css.includes('body.high-contrast .google-signin-banner'), 'the bar has its own style and high-contrast colors');
+});

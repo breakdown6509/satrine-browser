@@ -24,6 +24,7 @@
     "test:quick-links": "node test/quick-links-e2e.mjs",
     "test:welcome": "node test/welcome-e2e.mjs",
     "test:remember": "node test/remember-e2e.mjs",
+    "test:google-signin": "node test/google-signin-bar-e2e.mjs",
     "test:e2e": "node test/e2e.mjs",
     "test:standalone": "node test/standalone-smoke.mjs",
     "test:installer": "node test/installer-default-check.mjs",

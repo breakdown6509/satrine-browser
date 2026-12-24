@@ -1,8 +1,14 @@
 # Satrine — Testing Report
 
-Date: December 23, 2026
+Date: December 24, 2026
 Build under test: Satrine Browser 1.5.0 (Windows x64), Electron 45.8.2, Chromium 156.0.8078.159.
-The last change is the Google sign-in page fix: Google's sign-in pages are left unmodified (no
+The last change is the Google sign-in bar: on Google OAuth sign-in pages ("Continue with
+Google" for another website) a bar above the page says Google sign-in does not work in this
+browser and offers **Open in Chrome** and **Open in Edge** buttons that open the page where
+sign-in began in that browser (section 1ap). It was checked on the development app only: unit
+tests 137 of 137 and the new `npm run test:google-signin` check 21 of 21. The installer was
+not rebuilt, so the installed app does not have this bar yet. Before it came the Google
+sign-in page fix: Google's sign-in pages are left unmodified (no
 scripted page values) and out of ad blocking, so the account chooser on GitHub's "Continue with
 Google" can advance (section 1ao), with a rebuilt installer, portable zip and standalone exe and
 the new installer checked and left installed. Before it came the Yahoo Mail ad blocking
@@ -66,12 +72,13 @@ stays installed for the current user with the Yahoo Mail fix.
 
 | Suite | Command | What it covers | Result |
 | --- | --- | --- | --- |
-| Unit tests | `npm run test:unit` | 136 tests (74 existing + 28 Advanced Mode + 13 Quick Shortcuts + 15 Satine search engine + 6 ad blocking) | **136 passed, 0 failed** (rerun on the development source after the section 1ao changes and its audit follow-up, and again after the documentation edits; earlier after sections 1ab, 1ah, 1al, 1am and 1an) |
+| Unit tests | `npm run test:unit` | 137 tests (75 existing + 28 Advanced Mode + 13 Quick Shortcuts + 15 Satine search engine + 6 ad blocking) | **137 passed, 0 failed** (rerun on the development source after the section 1ap changes and its audit follow-up, and again after the documentation edits; earlier 136 of 136 after sections 1ab, 1ah, 1al, 1am, 1an and 1ao) |
 | Satine search engine unit and crawl tests | `node --test test/search-engine.test.mjs` | 15 tests: text, URLs, robots.txt, HTML and sitemap parsing, operators, a real crawl of a local test website, ranking, typo correction, SafeSearch, filters, persistence and backup recovery, recrawl, limits, evaluation metrics, merge weights and results page, robots.txt on redirects, withdrawn-page removal, robots.txt re-read, saved-queue resume | **15 passed, 0 failed** |
 | Advanced Mode unit and source tests | `node --test test/advanced.test.mjs` | 28 tests for the 15 features, wiring, security and documentation | **28 passed, 0 failed** |
 | Quick Shortcuts unit and wiring tests | `node --test test/quick-links.test.mjs` | 13 tests for provider lists, saved shortcuts, renaming and wiring | **13 passed, 0 failed** |
 | Ad blocking unit and source tests | `node --test test/adblock.test.mjs` | 6 tests: bundled free filter lists, resources and licenses; cancelling ad and tracking requests with normal sites kept; Yahoo Mail cosmetic filters and scriptlets; engine cache and corrupt cache; list refresh (new rules, unchanged lists, network failure, invalid lists, restart); wiring and version. The   Yahoo Mail ad blocking exception (`isYahooMailUrl` host checks, `shouldSkipAdblock` and the request, page-rule IPC and DOM observer wiring) is checked inside the request-matching and wiring tests (section 1an), and the `isGoogleSignInUrl(rawUrl) ||` skip for Google sign-in hosts is checked there too (section 1ao) | **6 passed, 0 failed** (rerun December 23, 2026 after section 1ao and its documentation edits) |
 | Yahoo Mail ad blocking exception | `node --test test/adblock.test.mjs`; live development-app probe of `https://mail.yahoo.com/` and `https://www.yahoo.com/`; packaged checks below | Unit checks of `isYahooMailUrl`, `shouldSkipAdblock` and the wiring, a live check that Yahoo Mail loads with no scriptlet and no ad matching while `www.yahoo.com` still gets scriptlets and blocked ads, and the packaged Advanced Mode and end-to-end suites on the new build | **See section 1an**: unit 136 of 136; `win-unpacked` Advanced Mode 22 of 22, exit 0; `win-unpacked` end-to-end 47 of 47, exit 0; standalone smoke test passed; installer 38 of 38 and installed the new build |
+| Google sign-in bar | `npm run test:unit`; `npm run test:google-signin` on the real GitHub login page, the real Google OAuth page and a plain Google sign-in page in the development app | Bar shows only on Google OAuth sign-in pages, with the message and Chrome / Edge buttons; a button asks main to open the GitHub page where sign-in began; plain Google sign-in page has no bar and still shows the email field; the test log replaces starting a real browser; unit checks of the classifier, bar model, browser discovery, open function and wiring | **See section 1ap**: unit 137 of 137; `google-signin` 21 of 21 checks, exit 0; development app only (installer not rebuilt) |
 | Google sign-in page fix | `npm run test:unit`; live development-app probe of GitHub "Continue with Google" landing on `accounts.google.com`; packaged checks below | `navigator.userAgent` is a native getter with Electron's own user agent (the same string `wc.getUserAgent()` returns), the preload redefines no page value on sign-in hosts, and `accounts.google.com/generate_204` loads instead of being cancelled by ad blocking; unit checks of the preload, identity payload and ad-block skip wiring | **See section 1ao**: unit 136 of 136; `win-unpacked` Advanced Mode 22 of 22, exit 0; `win-unpacked` end-to-end 47 of 47, exit 0; standalone smoke test passed; installer passed and installed the new build |
 | Existing unit tests | `node --test test/unit.test.mjs` | 74 tests (includes the Remember Me session cookie store, the 3 Side By Side helper, wiring and main-module tests with full-screen Escape and the 3 backup and restore, vault backup and wiring tests) | **74 passed, 0 failed** (rerun after section 1ab on the development source) |
 | Quick Shortcuts end-to-end (dev) | `npm run test:quick-links` | 10 steps: My Email / My Bank provider setup, sign-in, editor, personal shortcuts, settings, restart, listed provider (Gmail) with automatic sign-in detection | **ALL 10 STEPS PASSED** (development app on the final 1.5.0 source) |
@@ -2392,6 +2399,84 @@ in Chrome and Edge on the same computer. It was a normal tab, with Tor and Free 
 - **Docs:** `README.md`, `docs/RELEASE_NOTES.md`, `docs/TESTING.md` header, section 1 table, the
   Google sign-in history notes and this section, `docs/PROJECT_AUDIT.md` sections 14, 34 and 35,
   and the `docs/ADVANCED_DEVELOPMENT_TRACKER.md` rows are updated.
+
+## 1ap. Google sign-in bar on Google OAuth sign-in pages (December 24, 2026)
+
+Follow-up to section 1ao. Google sign-in still does not complete inside Satrine (Electron), so the
+user asked for a bar on those pages that says so and offers a button to open the page in Chrome or
+Edge. Plain Google sign-in pages must keep working.
+
+- **What changed:**
+  - New `lib/google-signin-bar.js` (no Electron imports): `isGoogleOAuthSignInUrl` (https only,
+    host exactly `accounts.google.com`, no user info; true for `/o/oauth2/auth`,
+    `/o/oauth2/v2/auth`, `/signin/oauth...`, a `flowName` / `flow` that starts with `GeneralOAuth`,
+    or a `continue` / `continue_url` value that points to one of those), `signInStartPage` (the
+    last https page outside Google's sign-in hosts), `googleSignInBar` (bar model with the target
+    page and the installed browsers, or `null` on other pages), `browserCandidatePaths` (usual
+    Chrome and Edge paths on Windows, macOS and Linux, plus `SATRINE_CHROME_PATH` /
+    `SATRINE_EDGE_PATH`), `installedBrowsers` and `openInInstalledBrowser` (refuses a browser that
+    is no longer installed, then starts an installed Chrome or Edge detached with the https target
+    page; `SATRINE_OPEN_BROWSER_LOG` writes the request to a file instead of starting a browser,
+    for tests).
+  - `main.js`: `googleSignInBarForTab` adds `googleSignInBar` to each public tab; `did-navigate`
+    remembers `tab.signInStartUrl` (last https page on a host other than the sign-in hosts and
+    Google), and a Google sign-in link opened in a new tab (`target="_blank"`) takes the opener
+    page as its start page; IPC `googleSignIn:openInBrowser` checks the sender, reads the active
+    tab's bar and opens the browser. `preload.js` exposes `googleOpenInBrowser`.
+  - `app/index.html`, `app/styles.css`, `app/renderer.js`: `#google-signin-banner` above the page
+    shows "Google sign-in does not work in this browser." and "Open the sign-in page in Chrome or
+    Edge to continue." with **Open in Chrome** / **Open in Edge** buttons (only for installed
+    browsers; a message when neither is found) and a toast after the click. Light-theme and
+    high-contrast styles are included.
+- **Behavior:** the bar shows only on Google OAuth sign-in pages, for example the page reached from
+  GitHub's **Continue with Google**. GitHub's link goes to
+  `https://github.com/sessions/social/google/initiate?...` and then to
+  `accounts.google.com/o/oauth2/v2/auth`; the bar's button opens the GitHub page where sign-in
+  began in Chrome or Edge, so the sign-in starts again in that browser with a fresh state (opening
+  the Google address directly would break the site's OAuth state). When the tab opened the Google
+  page directly, the button opens the current Google page. Plain Google sign-in pages (Gmail,
+  Google account login, `flowName=GlifWebSignIn` without an OAuth target) have no bar and are
+  unchanged.
+- **Tests:**
+  - `test/unit.test.mjs`: one new test (137 unit tests in `npm run test:unit`, 75 in that file)
+    covers 6 OAuth pages and 12 pages that must not show the bar (including plain sign-in pages,
+    http, user info and a look-alike host), the bar model fallbacks, Windows / macOS browser paths,
+    installed-browser discovery and overrides, the open function (only Chrome or Edge, only https,
+    a browser that is no longer installed is refused, detached start, test log) and the wiring in
+    `main.js`, `preload.js`, `app/renderer.js`, `app/index.html` and `app/styles.css`.
+  - New `test/google-signin-bar-e2e.mjs` (`npm run test:google-signin`), 21 checks in one run of
+    the development app, exit 0 (December 24, 2026, 00:20 local time):
+    1. `https://github.com/login` loads with no bar; the real **Continue with Google** link is
+       clicked; the tab moves to `accounts.google.com/o/oauth2/v2/auth`.
+    2. The active tab reports the bar with target
+       `https://github.com/sessions/social/google/initiate?return_to=&disable_signup=false`; the bar
+       is visible with the message, the Chrome / Edge hint and only **Open in Chrome** and
+       **Open in Edge** buttons; clicking **Open in Chrome** logs
+       `{"browser":"chrome","name":"Chrome","url":"https://github.com/sessions/social/google/initiate?return_to=&disable_signup=false"}`
+       and the toast "Opened the sign-in page in Chrome." (the test log replaces a real browser
+       start).
+    3. `https://accounts.google.com/v3/signin/identifier?continue=...&flowName=GlifWebSignIn`
+       loads as "Sign in - Google Accounts" with no bar, not the "browser may not be secure" block
+       page, and the email field is present.
+    4. A new tab opened on a Google OAuth address with an invalid client shows the bar with the
+       current Google page as the target; the button is present and logs that Google address.
+  - A screenshot of the development app on the OAuth page showed the bar under the bookmarks bar:
+    shield icon, bold message, hint text, and the two blue buttons on the right.
+- **Limits:** the bar is in normal tabs. A Google sign-in page inside a separate popup window
+  (a site that opens Google in its own small window) has no Satrine bar. When the tab opened the
+  Google page directly, the button opens the current Google address in Chrome or Edge; that page
+  can fail because the site's sign-in request started in Satrine, so the site's own sign-in button
+  is the reliable path.
+- **Audit:** `freebuff-auditor` (SPEC 6, DESIGN 5, CORRECTNESS 6, QUALITY 7) named the new-tab
+  opener page, the spawn check, the check count, a `package.json` copyright escape from a JSON
+  rewrite and the stale browser cache. All were fixed in the same change (opener page passed to a
+  new tab, `existsSync` check before start, 21 of 21 checks run without a skipped block, literal
+  `©` restored, no cache). The popup window and the install/build were left as listed above.
+- **Not checked:** a signed-in Google account choosing an account and returning to GitHub (no
+  Google account credentials); a real Chrome or Edge window opening (the test writes the request to
+  a log file instead of starting a browser); the installer, `win-unpacked`, portable zip and
+  standalone exe (not rebuilt for this change), so the installed app and the download files do not
+  have the bar yet.
 
 ## 2. End-to-end coverage (47 checks)
 

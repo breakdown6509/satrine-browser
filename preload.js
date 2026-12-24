@@ -135,6 +135,7 @@ contextBridge.exposeInMainWorld('satrine', {
   retryTor: () => ipcRenderer.invoke('app:retryTor'),
   retryVpn: () => ipcRenderer.invoke('app:retryVpn'),
   setDefaultBrowser: () => ipcRenderer.invoke('app:setDefaultBrowser'),
+  googleOpenInBrowser: (browser) => ipcRenderer.invoke('googleSignIn:openInBrowser', { browser: String(browser || '') }),
   clearData: (scope, range) => ipcRenderer.invoke('app:clearData', { scope, range: range || 'all' }),
   updateGetState: () => ipcRenderer.invoke('update:getState'),
   updateCheck: () => ipcRenderer.invoke('update:check'),

@@ -27,7 +27,8 @@ All versions of Satrine Browser for Windows. The full notes for each version are
   blocking. Other sites keep the Chrome-style identity and ad blocking.
 - **Yahoo Mail messages display:** ad blocking is left off on Yahoo Mail pages so the message
   view is not hidden. Other Yahoo sites still get ad blocking.
-- **Tests:** 136 unit tests, 47 end-to-end checks and 22 Advanced Mode end-to-end steps.
+- **Google sign-in bar:** on Google OAuth sign-in pages ("Continue with Google" for another website) a bar says Google sign-in does not work in this browser and offers **Open in Chrome** and **Open in Edge** buttons. A button opens the page where sign-in began in that browser. Plain Google sign-in pages show no bar and keep working.
+- **Tests:** 137 unit tests, 47 end-to-end checks, 22 Advanced Mode end-to-end steps and 21 Google sign-in bar checks (`npm run test:google-signin`).
 
 ## 1.4.0 — December 23, 2026
 
