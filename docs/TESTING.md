@@ -2893,6 +2893,116 @@ make sure to update all github information and files to the latest".
   because it installs over the user's installed copy; that copy stayed at 1.6.0 and shows the
   update bar instead.
 
+## 1aw. Desktop update to 1.6.2: updates always install over the installed desktop copy (December 24, 2026)
+
+- **Request:** update the desktop Satrine Browser to the latest version and make sure that whenever
+  updates are applied they apply to the desktop version.
+- **Implementation (commit `68f076f`):** `lib/updater.js` adds and exports
+  `updateInstallerArgs(installedDir)`: it returns `/currentuser /D=<folder>` when the folder is a
+  plain `X:\...` path without cmd.exe syntax characters (`" & | % < > ^` etc. are rejected),
+  and `/currentuser` otherwise. `/D` is always last and not quoted (NSIS rule), and
+  `/currentuser` keeps the per-user install without admin rights. `main.js` adds
+  `installedDesktopDir()` (returns the folder of the running exe when
+  `Uninstall Satrine Browser.exe` sits next to it, else `''`); `installUpdate()` gets the folder
+  and the arguments, logs `Update target folder: ... [/currentuser /D=...]`, and starts Setup as
+  `start "" "<installer>" <args>`. An installed copy therefore pins its own desktop folder even
+  if the install registry entry is missing; an unpacked build (`dist/win-unpacked`) passes no
+  `/D`, so Setup updates the existing desktop install (or creates it in the default per-user
+  folder); portable and single-file builds still return the manual-install message before this
+  point. `app/renderer.js`: the update bar says "Setup installs the update over this Satrine
+  copy (the Desktop version)." (the asserted phrase "Click Install update to close Satrine and
+  open Satrine Setup" stays) and Settings says Install update "always installs over the
+  installed desktop copy (the Desktop version) in the same folder".
+- **Tests:** `test/unit.test.mjs` has a new test for `updateInstallerArgs` (desktop folder,
+  parentheses, empty and null, relative and unsafe folders rejected, `/D` last and unquoted) and
+  the `main.js` / `app/renderer.js` wiring; the existing launcher assertion was updated for
+  `${installerArgs}`. Total 149 unit tests, all pass, exit 0.
+- **Version bump:** `package.json` and both top-level fields of `package-lock.json` 1.6.1 →
+  1.6.2; `test/adblock.test.mjs` checks `pkg.version === '1.6.2'`.
+- **Docs updated in `68f076f`:** `docs/RELEASE_NOTES.md` (1.6.2 section), `CHANGELOG.md` (1.6.2
+  section), `README.md` (1.6.2 download table and links, update wording, tests count),
+  `docs/index.html` (hero link, "Download Satrine 1.6.2", four download cards, "What's new in
+  1.6.2", change log 1.6.2), `docs/MOCK_RUN_README.txt` (1.6.2 notes and installer hash, used
+  inside the clean zip).
+- **Build (from `68f076f`, `npm run dist && npm run portable && npm run standalone`, exit 0):**
+  electron-builder 26.18.0, Electron 45.8.2, unsigned (no code signing certificate configured),
+  then `python scripts/make-clean-zip.py` (two top-level files, CRC test clean, README with
+  CRLF). The packaged `dist/win-unpacked/resources/app.asar` reports version 1.6.2 and holds
+  `updateInstallerArgs`, `installedDesktopDir()` and the launcher with `${installerArgs}`.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `dist/Install Satrine.exe` | 140,930,899 | `49a12558fd98d65511b896fd4aecbe04d59d8b5a21a94df098ee6ac6f5fa7d4c` |
+| `dist/Satrine-Portable-1.6.2-win-x64.zip` | 184,129,158 | `787886b7382a9fea0600eaf37269fa988d97338da9947075f7ec31fdaec6c43a` |
+| `dist/Satrine-Standalone-1.6.2-win-x64.exe` | 123,414,754 | `4003678e333d780becf5fe37d49d521782ceb3b055e62dfbcd23b367490cb9ce` |
+| `dist/Satrine-Browser-1.6.2.zip` | 140,922,691 | `284b1569bc388baa7525c8da61d74719c001b93acbd7c3e8abb2d740a5b1fe30` |
+| `dist/win-unpacked/resources/app.asar` | 63,523,585 | `26dcbdcb9b69df677b317c9983c8712be19763abcf6e69476e671b65f8d1a468` |
+
+- **Published release:** `node scripts/publish-update.mjs --notes-file dist/notes-1.6.2.txt`
+  created GitHub release **v1.6.2** (id 495857952, name "Satrine 1.6.2", published
+  2026-12-24T08:58:34Z), uploaded `Install-Satrine-1.6.2.exe` and `update-manifest.json`,
+  verified the uploaded manifest (signed, version 1.6.2) and the installer address, and committed
+  the signed manifest to `breakdown6509/satrine-updates@main`. Manifest: version 1.6.2, size
+  140,930,899, SHA-256 `49a12558…`, publishedAt 2026-12-24T08:58:33.392Z, notes from
+  `--notes-file` (695 characters). The script then exited 1: its immediate read-back of the
+  committed legacy file got the previous manifest from GitHub's contents API (the commit itself
+  succeeded). A direct check right after showed the contents API and the raw feed
+  `https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`
+  serving the 1.6.2 manifest byte for byte (1,105 bytes, SHA-256
+  `3a94e6de819fb5ed1eb859f47b6ff90679ddb9ac2aa664d7b5eaea4dc87795fc`), and
+  `verifyUpdateManifest` accepts it (version 1.6.2, installer SHA-256). The follow-up commit
+  retries the read-back up to 6 times, 2 s apart, with a unit assertion. The other three build
+  files were uploaded to release 495857952 with the release-assets API (HTTP 201 each). The
+  release now holds 5 uploaded assets; GitHub's sha256 digests of the four binaries equal the
+  local SHA-256 values above.
+- **Live update checks (no GitHub token):** `node scripts/check-update.mjs` exits 0 with 29 PASS
+  lines: releases list, `selectGithubUpdate` for 1.6.1 / 1.6.0 / 1.5.x picks v1.6.2, 1.6.2 is up
+  to date, installer address size and digest match, release manifest and legacy feed verify
+  (version 1.6.2, same size and SHA-256), release body equals the signed notes, all four binaries
+  answer HEAD 200 with the right length.
+- **Desktop copy updated through the real in-app update:** the installed 1.6.1 copy found the
+  release live and updated itself; its log (`%APPDATA%\Satrine\satrine.log`) shows:
+  `08:58:48 Starting Satrine Browser 1.6.1`, `08:58:55 Automatic update check: Satrine 1.6.2 is
+  ready. The update bar offers Update Satrine.`, `08:59:00 Starting verified update installer
+  Install-Satrine-1.6.2.exe (version 1.6.2)`, `08:59:01 Satrine exited.`, then
+  `09:01:32 Starting Satrine Browser 1.6.2` and `09:01:38 Automatic update check: Satrine 1.6.2
+  is the newest version.` The downloaded installer in `%APPDATA%\Satrine\updates` is 140,930,899
+  bytes, the same size as the local 1.6.2 installer. The installed copy now runs 1.6.2 (see the
+  checks below), so the desktop version is the latest published version.
+- **Installed desktop copy checks (after the update):**
+  - `resources/app.asar` SHA-256 `26dcbdcb…` equals `dist/win-unpacked/resources/app.asar`; exe
+    FileVersion 1.6.2, ProductVersion 1.6.2.0; registry `DisplayVersion` 1.6.2, `InstallLocation`
+    `C:\Users\Twist\AppData\Local\Programs\Satrine Browser`, `KeepShortcuts` true.
+  - Desktop `C:\Users\Twist\OneDrive\Desktop\Satrine Browser.lnk` and the Start Menu
+    shortcut both target `C:\Users\Twist\AppData\Local\Programs\Satrine Browser\Satrine
+    Browser.exe` with that folder as the working folder.
+  - Installed-asar check (one-off script, 9 of 9 PASS): installed package version 1.6.2, asar
+    hash equals the build, `Uninstall Satrine Browser.exe` sits next to the exe, the installed
+    `lib/updater.js` exports `updateInstallerArgs` and returns
+    `/currentuser /D=C:\Users\Twist\AppData\Local\Programs\Satrine Browser` for the install
+    folder, and the installed `main.js` and `app/renderer.js` hold the desktop-target wiring and
+    the new wording.
+  - Installed-copy live check (one-off Playwright check, exit 0 on its up-to-date branch;
+    temporary data folder, Tor and VPN off, no mock API): the installed exe reports version
+    1.6.2 and update status `uptodate`, latestVersion 1.6.2, currentVersion 1.6.2, source
+    `github`; the automatic check downloaded nothing. (The planned "installed 1.6.1 sees 1.6.2"
+    variant was overtaken by the real update above, whose 08:58:55 log line is the same result.)
+- **`npm run test:update`:** 26 of 26, exit 0.
+- **`npm run test:installer`:** not run this time, because the check refuses while Satrine is
+  running and the user's Satrine 1.6.2 window stayed open. The 1.6.1 desktop install had passed
+  it in 1av; the 1.6.1 → 1.6.2 in-place update above replaced the same folder and its checks
+  passed.
+- **GitHub Pages live check:** https://breakdown6509.github.io/satrine-browser/ shows "Download
+  Satrine 1.6.2", "What's new in 1.6.2", "Version 1.6.2", the 1.6.2 download links and
+  "Updates always apply to the Desktop version"; the 7 remaining "1.6.1" mentions are the
+  historical feature labels and the 1.6.1 change log entry.
+- **Not checked:** clicking Install update in the installed 1.6.2 copy (there is no newer
+  version yet); a full Setup run with `/currentuser /D=<installed folder>` (the arguments come
+  from the unit-tested helper and are present in the installed 1.6.2 copy; the real update that
+  ran was started by 1.6.1, which passes no `/D` and uses the registered default folder, the
+  same desktop folder); the portable folder and clean zip on a clean PC; code signing (still
+  not configured, SmartScreen may warn).
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

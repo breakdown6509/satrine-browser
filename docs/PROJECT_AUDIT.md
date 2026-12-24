@@ -1513,3 +1513,28 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Not checked:** clicking Update Satrine in the installed 1.6.0 copy (would replace the
   installed app); starting the portable folder and clean zip; code signing; `test:installer`
   (installs over the user's copy).
+
+## 44. Desktop update to 1.6.2 and updates always install over the desktop copy (December 24, 2026)
+
+- **Request:** update the desktop Satrine browser to the latest version and make sure that
+  whenever updates are applied they apply to the desktop version.
+- **Implementation (commit `68f076f`):** `lib/updater.js` adds `updateInstallerArgs()`
+  (`/currentuser /D=<folder>`, `/D` last and unquoted, unsafe folders rejected);
+  `main.js` adds `installedDesktopDir()` and passes the installed folder to the launcher; the
+  update bar and Settings say that the update installs over the installed desktop copy (the
+  Desktop version). Version 1.6.2 in `package.json`, `package-lock.json` and
+  `test/adblock.test.mjs`; release docs, GitHub Pages site and clean-zip README updated; built
+  the four files, published GitHub release v1.6.2 with all five assets and the signed manifest,
+  and updated the public legacy feed. Follow-up commit retries the legacy feed read-back in
+  `scripts/publish-update.mjs` and updates TESTING 1aw.
+- **Checks:** unit 149 of 149; `npm run test:update` 26 of 26; live no-token checks 29 of 29;
+  the real installed 1.6.1 copy found 1.6.2 live and installed it (log lines in 1aw); installed
+  copy now 1.6.2 with app.asar hash equal to the build, exe FileVersion 1.6.2, registry
+  DisplayVersion 1.6.2, both shortcuts targeting the installed exe; installed-asar check 9 of 9
+  (returns `/currentuser /D=C:\Users\Twist\AppData\Local\Programs\Satrine Browser`);
+  installed-copy live check reports `uptodate` 1.6.2; GitHub Pages live page shows 1.6.2;
+  GitHub Actions Unit tests for the pushed commits.
+- **Not checked:** clicking Install update in 1.6.2 (no newer release), a full Setup run with
+  `/currentuser /D=<folder>` (the installed folder is unit-tested and present in the installed
+  copy), `test:installer` (refused while the user's Satrine window is open), portable and clean
+  zip on a clean PC, code signing.

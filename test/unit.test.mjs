@@ -3735,6 +3735,8 @@ test('the publish tool keeps the legacy 1.5.x update feed public and current', (
   assert.ok(script.includes('manifestText.trim()'), 'the legacy feed must answer with the same signed manifest as the GitHub release');
   assert.ok(script.includes('function publishLegacyFeed()') && script.includes('async function publishLegacyFeed()'), 'the legacy feed step is a separate helper');
   assert.ok(script.includes('the committed legacy update feed did not verify') && script.includes('WARNING: the legacy 1.5.x update feed'), 'the committed file is checked hard and a stale raw cache warns');
+  const afterCommit = script.slice(script.indexOf('Committed update-manifest.json to'));
+  assert.ok(afterCommit.includes('for (let attempt = 1; attempt <= 6; attempt += 1)'), 'the committed file read-back is retried because GitHub can return the previous file for a moment');
   assert.equal(cleanReleaseNotes('  Line one\r\nLine two  \r\n'), 'Line one\nLine two', 'notes files use LF line endings and are trimmed');
   assert.equal(cleanReleaseNotes(null), '');
   assert.equal(cleanReleaseNotes('x'.repeat(2500)).length, 2000, 'release notes are capped at 2000 characters');
@@ -3814,4 +3816,6 @@ test('Satrine update installer arguments pin the update to the installed desktop
   const renderer = fs.readFileSync(path.join(appRoot, 'app', 'renderer.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(renderer.includes('Setup installs the update over this Satrine copy (the Desktop version).'), 'the update bar says the update installs over the Desktop version');
   assert.ok(renderer.includes('always installs over the installed desktop copy (the Desktop version) in the same folder'), 'Settings explains that updates install over the installed desktop copy');
+  const publishScript = fs.readFileSync(path.join(appRoot, 'scripts', 'publish-update.mjs'), 'utf8');
+  assert.ok(publishScript.includes('for (let attempt = 1; attempt <= 6; attempt += 1)') && publishScript.includes('read-back is retried a few times'), 'the publish tool retries the legacy feed read-back');
 });

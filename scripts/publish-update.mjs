@@ -327,12 +327,20 @@ async function publishLegacyFeed() {
   }
   if (!legacyCommitted) fail('could not commit update-manifest.json to the legacy update feed.');
   console.log(`[publish-update] Committed update-manifest.json to ${legacyRepo}@${legacyBranch}`);
-  const stored = await api('GET', `${legacyPath}?ref=${encodeURIComponent(legacyBranch)}&t=${Date.now()}`);
+  // GitHub's contents API can answer with the previous file for a moment after the commit, so the
+  // read-back is retried a few times before it counts as a failure.
   let storedText = '';
-  if (stored.ok && stored.data && typeof stored.data.content === 'string') {
-    storedText = Buffer.from(stored.data.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+  let storedCheck = { ok: false, error: 'the committed file could not be read back' };
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    const stored = await api('GET', `${legacyPath}?ref=${encodeURIComponent(legacyBranch)}&t=${Date.now()}`);
+    storedText = '';
+    if (stored.ok && stored.data && typeof stored.data.content === 'string') {
+      storedText = Buffer.from(stored.data.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+    }
+    storedCheck = storedText ? verifyUpdateManifest(storedText) : { ok: false, error: 'the committed file could not be read back' };
+    if (storedText && storedText.trim() === manifestText.trim() && storedCheck.ok && storedCheck.manifest.version === version && storedCheck.manifest.sha256 === manifest.sha256) break;
+    if (attempt < 6) await sleep(2000);
   }
-  const storedCheck = storedText ? verifyUpdateManifest(storedText) : { ok: false, error: 'the committed file could not be read back' };
   if (!storedText || storedText.trim() !== manifestText.trim() || !storedCheck.ok || storedCheck.manifest.version !== version || storedCheck.manifest.sha256 !== manifest.sha256) {
     fail(`the committed legacy update feed did not verify: ${storedCheck.error || 'different text, version or fingerprint'}`);
   }
