@@ -4009,7 +4009,7 @@ test('bookmark website icons: local target guard, base links, cache options and 
   const workerEnd = main.indexOf('await Promise.all(Array.from({ length: Math.min(BOOKMARK_ICON_CONCURRENCY', workerStart);
   const workerBlock = main.slice(workerStart, workerEnd);
   assert.ok(workerStart > 0 && workerEnd > workerStart && workerBlock.includes('setTimeout(() => { try { flush(true); }') && !workerBlock.includes('saveBookmarkIcons()') && !workerBlock.includes('broadcast()'), 'loaded icons are saved and sent in small batches, not once per icon');
-  const limitedRead = fs.readFileSync(path.join(appRoot, 'lib/limited-response.js'), 'utf8');
+  const limitedRead = fs.readFileSync(path.join(appRoot, 'lib/limited-response.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(main.includes("if (err && (err.code === 'TOO_LARGE' || err.message === 'too large')) return { dataUrl: '', miss: true, transient: false };") && limitedRead.includes("try { if (res.body) await res.body.cancel(); } catch (_) { /* ignore */ }\n    throw tooLarge();") && limitedRead.includes("err.code = 'TOO_LARGE';") && limitedRead.includes('try { await reader.cancel(); } catch (_) { /* ignore */ }'), 'oversized icon files are a definite miss and their bodies are closed');
 });
 
@@ -4242,7 +4242,7 @@ test('follow-up fixes: portable zip fallback passes folder names to PowerShell a
   assert.equal(ps.env.SATRINE_PORTABLE_SRC, src);
   assert.equal(ps.env.SATRINE_PORTABLE_ZIP, zip);
   assert.equal(ps.env.PATH, 'C:\\Windows\\System32');
-  const script = fs.readFileSync(path.join(appRoot, 'scripts/make-portable.mjs'), 'utf8');
+  const script = fs.readFileSync(path.join(appRoot, 'scripts/make-portable.mjs'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(!script.includes('Compress-Archive -Path "${destDir}"') && !script.includes('ps = `Compress-Archive'), 'the script never puts a path into the PowerShell command text');
   assert.ok(script.includes('const isMain = process.platform === \'win32\' ? entryPath.toLowerCase() === selfPath.toLowerCase() : entryPath === selfPath;') && script.includes('if (isMain) main();'), 'the script only runs its build when it is started directly, with Windows letter case ignored');
   if (process.platform !== 'win32') return;
@@ -4262,7 +4262,8 @@ test('follow-up fixes: portable zip fallback passes folder names to PowerShell a
     assert.equal(expand.status, 0, `PowerShell unzip failed: ${expand.stderr || expand.stdout}`);
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
     const found = walk(unzipped).find((file) => path.basename(file) === 'file.txt');
-    assert.ok(found, 'the file inside the folder is in the zip');
+    const listed = walk(unzipped).map((file) => path.relative(unzipped, file));
+    assert.ok(found, `the file inside the folder is in the zip (zip ${fs.statSync(target).size} bytes; expand stdout=${JSON.stringify(expand.stdout)} stderr=${JSON.stringify(expand.stderr)}; unzipped top=[${fs.readdirSync(unzipped).join(' | ')}]; files=[${listed.join(' | ')}])`);
     assert.equal(fs.readFileSync(found, 'utf8'), 'portable test');
   } finally {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* ignore */ }
@@ -4271,7 +4272,7 @@ test('follow-up fixes: portable zip fallback passes folder names to PowerShell a
 
 test('follow-up fixes: mouse gestures reach web pages through the preload, main and the interface', () => {
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8').replace(/\r\n/g, '\n');
   const preload = readRel('app/tab-preload.js');
   const advMain = readRel('lib/adv-main.js');
   const advUi = readRel('app/advanced.js');
