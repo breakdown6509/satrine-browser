@@ -13,7 +13,12 @@
 //   npm run publish:update -- --notes "What is new in this version."
 //   node scripts/publish-update.mjs --file "dist/Install Satrine.exe" --version 1.6.0 ^
 //     --notes-file dist/notes.txt [--repo breakdown6509/satrine-browser] [--tag v1.6.0] [--force] ^
-//     [--legacy-repo breakdown6509/satrine-updates] [--no-legacy]
+//     [--legacy-repo breakdown6509/satrine-updates] [--no-legacy] [--prerelease] ^
+//     [--portable dist/Satrine-Portable-<version>-win-x64.zip] [--standalone dist/Satrine-Standalone-<version>-win-x64.exe]
+//
+// --prerelease marks the GitHub release as a prerelease for beta versions (1.8.0-beta.1) and
+// never updates the legacy feed (old copies have no prerelease filter). --portable and
+// --standalone add those files to the signed list and upload them to the release.
 //
 // Use --notes-file for notes with several lines: `npm run` on Windows cuts a multi-line
 // --notes value after the first line. The release page and the signed manifest use the notes.
@@ -50,8 +55,8 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {
-  signUpdateManifest, verifyUpdateManifest, sha256File, isValidVersion, isHttpsUrl, GITHUB_UPDATE_REPO,
-  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl, cleanReleaseNotes,
+  signUpdateManifest, signUpdateManifestV2, verifyUpdateManifest, sha256File, isValidVersion, isPrereleaseVersion, isHttpsUrl, GITHUB_UPDATE_REPO,
+  LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl, cleanReleaseNotes, UPDATE_EXPIRY_DAYS,
 } = require('../lib/updater.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -105,11 +110,16 @@ const releaseNotes = notes || `Satrine ${version} installer for Windows 64-bit.`
 const keyPath = path.resolve(ROOT, typeof args.key === 'string' ? args.key : 'keys/satrine-update-private.pem');
 const outPath = path.resolve(ROOT, typeof args.out === 'string' ? args.out : 'dist/update-manifest.json');
 const manifestAssetName = 'update-manifest.json';
-const useLegacyFeed = args['no-legacy'] !== true;
+// Beta releases (prerelease version names like 1.8.0-beta.1) are marked as GitHub prereleases so
+// Stable copies skip them; Beta channel copies read them. A beta release never updates the legacy
+// public feed: copies 1.5.x-1.6.x read that feed without a prerelease filter.
+const prerelease = args.prerelease === true;
+const useLegacyFeed = args['no-legacy'] !== true && !prerelease;
 const legacyRepo = String(typeof args['legacy-repo'] === 'string' ? args['legacy-repo'] : LEGACY_UPDATE_FEED_REPO).trim();
 
 if (!fs.existsSync(file)) fail(`installer not found: ${file}. Run "npm run dist" first.`);
 if (!isValidVersion(version)) fail(`invalid --version: ${version}`);
+if (isPrereleaseVersion(version) !== prerelease) fail('use --prerelease only with a prerelease --version (for example 1.8.0-beta.1), and always for a prerelease version.');
 if (version !== pkg.version) fail(`--version ${version} does not match package.json version ${pkg.version}. Bump package.json version and rebuild (npm run dist) before publishing.`);
 if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) fail(`invalid --repo: ${repo}`);
 if (useLegacyFeed && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(legacyRepo)) fail(`invalid --legacy-repo: ${legacyRepo}`);
@@ -151,6 +161,7 @@ const manifestUrl = `https://github.com/${repo}/releases/download/${encodeURICom
 if (!isHttpsUrl(downloadUrl)) fail('the download address is not HTTPS');
 
 // 1. Sign the manifest first, so nothing is uploaded unless the manifest is valid.
+const privateKeyPem = fs.readFileSync(keyPath, 'utf8');
 const manifest = {
   version,
   url: downloadUrl,
@@ -159,9 +170,31 @@ const manifest = {
   notes,
   publishedAt: new Date().toISOString(),
 };
-manifest.signature = signUpdateManifest(manifest, fs.readFileSync(keyPath, 'utf8'));
+// Rollback protection: a publish sequence (UTC seconds) and an expiry date. The v1 signature stays
+// as it was so older Satrine copies still accept the manifest; signatureV2 covers both new fields.
+manifest.sequence = Math.floor(Date.now() / 1000);
+manifest.expiresAt = new Date(Date.parse(manifest.publishedAt) + UPDATE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
+// Optional portable and standalone files: --portable <file> and --standalone <file>. They are
+// signed inside signatureV2 so portable copies download the file that matches their build.
+const extraAssets = {};
+const extraPaths = {};
+for (const key of ['portable', 'standalone']) {
+  const raw = args[key];
+  if (typeof raw !== 'string' || !raw.trim()) continue;
+  const extraPath = path.resolve(ROOT, raw);
+  if (!fs.existsSync(extraPath)) fail(`${key} file not found: ${extraPath}`);
+  extraPaths[key] = extraPath;
+  const extraName = path.basename(extraPath);
+  const extraUrl = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(extraName)}`;
+  if (!isHttpsUrl(extraUrl)) fail(`the ${key} download address is not HTTPS`);
+  extraAssets[key] = { name: extraName, url: extraUrl, sha256: sha256File(extraPath), size: fs.statSync(extraPath).size };
+  console.log(`[publish-update] Signed ${key} file: ${extraName} (${extraAssets[key].size.toLocaleString('en-US')} bytes, SHA-256 ${extraAssets[key].sha256})`);
+}
+if (Object.keys(extraAssets).length) manifest.assets = extraAssets;
+manifest.signature = signUpdateManifest(manifest, privateKeyPem);
+manifest.signatureV2 = signUpdateManifestV2(manifest, privateKeyPem);
 const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
-const checked = verifyUpdateManifest(manifestText);
+const checked = verifyUpdateManifest(manifestText, { requireReplayProtection: true });
 if (!checked.ok) fail(`the signed manifest does not verify with the embedded Satrine update key: ${checked.error}`);
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, manifestText, 'utf8');
@@ -182,7 +215,7 @@ if (existing.ok && existing.data && existing.data.id) {
   }
   release = existing.data;
   const updated = await api('PATCH', `/repos/${owner}/${repoName}/releases/${release.id}`, {
-    json: { name: `Satrine ${version}`, body: releaseNotes, make_latest: 'true' },
+    json: { name: `Satrine ${version}`, body: releaseNotes, prerelease, make_latest: prerelease ? 'false' : 'true' },
   });
   if (!updated.ok) fail(apiError('updating the GitHub release notes', updated));
   release = updated.data;
@@ -195,8 +228,8 @@ if (existing.ok && existing.data && existing.data.id) {
       name: `Satrine ${version}`,
       body: releaseNotes,
       draft: false,
-      prerelease: false,
-      make_latest: 'true',
+      prerelease,
+      make_latest: prerelease ? 'false' : 'true',
     },
   });
   if (!created.ok) fail(apiError('creating the GitHub release', created));
@@ -205,7 +238,8 @@ if (existing.ok && existing.data && existing.data.id) {
 } else {
   fail(apiError('reading the release', existing));
 }
-if (release.prerelease) fail(`GitHub release ${tag} is a prerelease. Satrine updates only read full releases.`);
+if (release.prerelease && !prerelease) fail(`GitHub release ${tag} is a prerelease. Satrine Stable ignores prereleases; publish a full version, or pass --prerelease for a beta version.`);
+if (!release.prerelease && prerelease) fail(`GitHub release ${tag} is not marked as a prerelease. Pass --force to mark it, or publish a full version without --prerelease.`);
 
 // Replace existing assets with the same names (GitHub assets cannot be overwritten in place).
 async function replaceAsset(name, bytes, type) {
@@ -232,6 +266,13 @@ const installerBytes = fs.readFileSync(file);
 console.log(`[publish-update] Uploading ${assetName} (${(installerBytes.length / (1024 * 1024)).toFixed(1)} MB) to release ${tag}...`);
 const installerAsset = await replaceAsset(assetName, installerBytes, 'application/octet-stream');
 console.log(`[publish-update] Uploaded installer: ${installerAsset.browser_download_url || downloadUrl}`);
+// Upload the portable and standalone files first, so the manifest never points at a missing file.
+for (const key of Object.keys(extraAssets)) {
+  const extra = extraAssets[key];
+  console.log(`[publish-update] Uploading ${extra.name} (${(extra.size / (1024 * 1024)).toFixed(1)} MB) to release ${tag}...`);
+  const uploaded = await replaceAsset(extra.name, fs.readFileSync(extraPaths[key]), 'application/octet-stream');
+  console.log(`[publish-update] Uploaded ${key} file: ${uploaded.browser_download_url || extra.url}`);
+}
 console.log(`[publish-update] Uploading ${manifestAssetName}...`);
 const manifestAsset = await replaceAsset(manifestAssetName, Buffer.from(manifestText, 'utf8'), 'application/json');
 console.log(`[publish-update] Uploaded manifest: ${manifestAsset.browser_download_url || manifestUrl}`);
@@ -268,6 +309,23 @@ for (let attempt = 1; attempt <= 10; attempt += 1) {
 }
 if (!installerOk) fail(`the installer download address is not ready or has the wrong size: ${downloadUrl}`);
 console.log(`[publish-update] Verified the installer download address: ${installerLength.toLocaleString('en-US')} bytes`);
+
+// The signed portable and standalone files must answer with their signed size too.
+for (const key of Object.keys(extraAssets)) {
+  const extra = extraAssets[key];
+  let extraOk = false;
+  let extraLength = 0;
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    try {
+      const head = await fetch(extra.url, { method: 'HEAD', redirect: 'follow' });
+      extraLength = Number(head.headers.get('content-length') || 0);
+      if (head.ok && extraLength === extra.size) { extraOk = true; break; }
+    } catch (_) { /* retry */ }
+    if (attempt < 10) await sleep(6000);
+  }
+  if (!extraOk) fail(`the ${key} download address is not ready or has the wrong size: ${extra.url}`);
+  console.log(`[publish-update] Verified the ${key} download address: ${extraLength.toLocaleString('en-US')} bytes`);
+}
 
 // 6. Keep the legacy public feed current for copies 1.5.x and older (see publishLegacyFeed).
 let legacyRawUrl = '';

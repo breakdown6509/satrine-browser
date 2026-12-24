@@ -1766,3 +1766,20 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   1.6.7 copy; the portable zip PowerShell fallback inside a full portable build on this
   computer (the fallback ran directly with PowerShell in the probe and unit test); code
   signing.
+
+## 1cc. Follow-up items (1.7.0) — December 24, 2026
+
+The 1.6.x review listed eight follow-ups. This section records what 1.7.0 does for each one.
+
+| # | Item | State in 1.7.0 |
+| --- | --- | --- |
+| 1 | Code-sign installer and builds | **Tooling ready, certificate missing.** `scripts/build-signed.mjs`, `docs/CODE_SIGNING.md` and the new `.github/workflows/signed-build.yml` (runs `npm run dist:signed` when `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets exist) are in place. The installer is not signed until a certificate is bought and the secrets are added. |
+| 2 | Update feed anti-replay, expiry, remember highest version | **Done.** Signed `sequence` + `expiresAt` + `signatureV2` (v1 kept for older copies); main requires v2, refuses expired lists and replays through `update-guard.json` (highest sequence and offered version per channel). |
+| 3 | Portable / single-file update flow | **Done.** Signed `assets.portable` / `assets.standalone` files, build-aware `updateAsset()`, portable downloads checked by size and SHA-256, **Open updates folder** in the update bar and Settings. |
+| 4 | Multiple windows | **Not done.** Still one browser window; needs per-window state moved out of module globals in `main.js`. |
+| 5 | Custom search engine address templates | **Done.** `https://` address with `%s`, name and address settings, Settings UI with refusal of bad addresses, fallback to Satine. |
+| 6 | Finish mouse gestures | **Partly done.** Trail overlay in the page preload (blue line and dot, removed on release/cancel/blur) and the existing page gesture path. Cross-origin iframe gestures stay a limit because the preload runs only in the top frame. |
+| 7 | Restore page state after crash | **Done.** In-memory scroll + typed form text snapshot per tab (never passwords), restored once on reload after `render-process-gone`. Verified with a crash probe on the dev app. |
+| 8 | CI packaged smoke test + opt-in beta channel | **Done.** `test/packaged-smoke.mjs`, npm script `test:packaged`, CI job `packaged`; `updateChannel` setting (`stable` default, `beta` offers prereleases), publish `--prerelease`. |
+
+New files: `lib/page-state.js`, `test/packaged-smoke.mjs`, `.github/workflows/signed-build.yml`.

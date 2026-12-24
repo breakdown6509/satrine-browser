@@ -1,0 +1,49 @@
+name: Signed installer
+
+# Builds the Windows installer with code signing and checks the Authenticode signatures.
+# It runs only when the repository secrets WIN_CSC_LINK (certificate file, base64 text or URL)
+# and WIN_CSC_KEY_PASSWORD are set. Without them the build job stops with a clear message and
+# no unsigned file is uploaded. See docs/CODE_SIGNING.md (Option D).
+# Start it by hand: Actions > Signed installer > Run workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed:
+    runs-on: windows-latest
+    env:
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Check signing secrets
+        shell: pwsh
+        run: |
+          if (-not $env:WIN_CSC_LINK -or -not $env:WIN_CSC_KEY_PASSWORD) {
+            Write-Error "Code signing secrets are not set. Add WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD in Settings > Secrets and variables > Actions. See docs/CODE_SIGNING.md."
+            exit 1
+          }
+      - name: Build and sign installer
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ env.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ env.WIN_CSC_KEY_PASSWORD }}
+        run: npm run dist:signed
+      - name: Upload signed installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Satrine-signed-installer
+          path: |
+            dist/Install Satrine.exe
+            dist/Install-Satrine-*.exe
+          if-no-files-found: warning

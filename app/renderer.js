@@ -51,7 +51,7 @@
   let tabSearchIndex = 0;
   let updateBannerPercent = -1;
   const UPDATE_TOAST_NORMAL = 'Update downloaded and checked. You can install it now.';
-  const UPDATE_TOAST_PORTABLE = 'Update downloaded and checked. Automatic install is not available in portable mode; run the downloaded installer yourself.';
+  const UPDATE_TOAST_PORTABLE = 'Update downloaded and checked. Automatic install is not available in portable mode. Open the updates folder to find the downloaded file.';
   let importState = freshImportState();
   let vaultStatus = null;
   let vaultEntries = null;
@@ -883,7 +883,9 @@
           later = '<button type="button" class="btn small" data-action="dismiss-update-banner">Later</button>';
           announce = `Satrine update: ${errorText}`;
         } else if (u.installSupported === false) {
-          message = `Version ${esc(version)} was downloaded and passed its security check. Automatic install is not available in portable mode; open the Satrine updates folder and run Install-Satrine-${esc(version)}.exe yourself. Your settings, bookmarks and history stay.`;
+          const file = esc(u.fileName || `Install-Satrine-${version}.exe`);
+          message = `Version ${esc(version)} was downloaded and passed its security check. Automatic install is not available in portable mode; open the Satrine updates folder and use ${file} to replace this portable copy. Your settings, bookmarks and history stay.`;
+          button = `<button type="button" class="btn primary small" data-action="update-open-folder">Open updates folder</button>`;
           later = '<button type="button" class="btn small" data-action="dismiss-update-banner">Later</button>';
           announce = `Satrine ${version} was downloaded. Automatic install is not available in portable mode.`;
         } else {
@@ -1174,7 +1176,7 @@
             <select id="fr-theme" data-firstrun-field="theme">${selectOptions(themeOpts, d.theme)}</select>
             <small>Colors for the browser window. You can pick any custom color or background later.</small></div>
           <div class="firstrun-field"><label for="fr-searchEngine">Search engine</label>
-            <select id="fr-searchEngine" data-firstrun-field="searchEngine" aria-label="Search engine">${selectOptions(searchEngineOptions(), d.searchEngine || 'satine')}</select>
+            <select id="fr-searchEngine" data-firstrun-field="searchEngine" aria-label="Search engine">${selectOptions(searchEngineOptions().filter(([id]) => id !== 'custom'), d.searchEngine === 'custom' ? 'satine' : (d.searchEngine || 'satine'))}</select>
             <small>${esc(searchEngineHelp(searchEngineList().find((e) => e.id === (d.searchEngine || 'satine'))))}</small></div>
         </div>
         <div class="firstrun-toggles">
@@ -3230,7 +3232,7 @@
         message = u.error;
         tone = 'warning';
       } else if (u.installSupported === false) {
-        message = `Version ${u.latestVersion} was downloaded and passed its security check (signature, size and SHA-256 fingerprint). Automatic install is not available in portable mode: open the Satrine updates folder and run Install-Satrine-${u.latestVersion}.exe yourself to update. Your settings, bookmarks and history stay.`;
+        message = `Version ${u.latestVersion} was downloaded and passed its security check (signature, size and SHA-256 fingerprint). Automatic install is not available in portable mode: open the Satrine updates folder and use ${esc(u.fileName || `Install-Satrine-${u.latestVersion}.exe`)} to replace this portable copy. Your settings, bookmarks and history stay.`;
         tone = 'ok';
       } else {
         message = `Version ${u.latestVersion} was downloaded and passed its security check (signature, size and SHA-256 fingerprint). Install update closes Satrine and opens the Satrine Setup window, which shows the installer steps and progress. Open Satrine again when setup finishes. Your settings, bookmarks and history stay.`;
@@ -3253,6 +3255,8 @@
     }
     if (status === 'downloaded' && u.installSupported !== false) {
       buttons += `<button type="button" class="btn small primary" data-action="update-install" ${busy ? 'disabled' : ''}>Install update</button>`;
+    } else if (status === 'downloaded' && u.installSupported === false) {
+      buttons += `<button type="button" class="btn small primary" data-action="update-open-folder" ${busy ? 'disabled' : ''}>Open updates folder</button>`;
     }
     buttons += `<button type="button" class="btn small${buttons ? '' : ' primary'}" data-action="update-check" ${busy || status === 'downloading' || status === 'installing' ? 'disabled' : ''}>${status === 'checking' ? 'Checking...' : 'Check for updates'}</button>`;
     const notes = u.notes && (status === 'available' || status === 'downloaded')
@@ -3362,6 +3366,9 @@
         const res = await api.updateInstall();
         if (res && res.ok) showToast('Satrine will close and open Satrine Setup. Follow its steps to finish.', 'success');
         else showToast((res && res.error) || 'Satrine could not start the installer.', 'warning');
+      } else if (action === 'update-open-folder') {
+        const res = api.updateOpenFolder ? await api.updateOpenFolder() : { ok: false, error: 'Open the updates folder from Settings > Updates.' };
+        if (!res || !res.ok) showToast((res && res.error) || 'Could not open the updates folder.', 'warning');
       }
     } catch (err) {
       showToast('The update action could not finish. Try again.', 'warning');
@@ -3776,6 +3783,14 @@
               <div class="setting-control"><select id="setting-searchEngine" data-setting="searchEngine" aria-label="Search engine">${selectOptions(searchEngineOptions(), currentSearchEngine().id)}</select></div>
             </div>
             <div class="setting-row">
+              <div class="setting-label"><span class="name">Custom search name</span><span class="help">Shown in the search engine list when Custom search is selected. For example: My Library. Save the name, then pick Custom search above.</span></div>
+              <div class="setting-control"><input id="setting-customSearchName" type="text" data-setting-text="customSearchName" value="${esc(s.customSearchName || '')}" placeholder="My search" maxlength="30" autocomplete="off"></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-label"><span class="name">Custom search address</span><span class="help">An https address with %s where the search words go. For example: https://example.com/search?q=%s. HTTP and script addresses are refused.</span></div>
+              <div class="setting-control"><input id="setting-customSearchUrl" type="text" data-setting-text="customSearchUrl" value="${esc(s.customSearchUrl || '')}" placeholder="https://example.com/search?q=%s" maxlength="500" autocomplete="off" spellcheck="false"></div>
+            </div>
+            <div class="setting-row">
               <div class="setting-label"><span class="name">Satine index and crawler</span><span class="help">Satine builds its own web index on this computer. Open the dashboard to start a crawl, see live crawl statistics, test the ranking, and remove pages. No other search provider is contacted.</span></div>
               <div class="setting-control"><button type="button" class="btn small primary" data-action="open-satine-admin">Open Satine Dashboard</button></div>
             </div>
@@ -3848,6 +3863,10 @@
           <div class="section-title">Updates</div>
           <div class="settings-card">
             ${toggleRow('autoUpdateCheck', 'Check for updates automatically', 'Satrine checks the GitHub releases of Satrine Browser when it starts and every 6 hours. When a newer version is ready, a bar at the top of the window shows Update Satrine.', s.autoUpdateCheck !== false)}
+            <div class="setting-row">
+              <div class="setting-label"><span class="name">Update channel</span><span class="help">Stable gets full releases only. Beta also gets test releases with a name like 1.8.0-beta.1. You can switch back at any time.</span></div>
+              <div class="setting-control"><select id="setting-updateChannel" data-setting="updateChannel" aria-label="Update channel">${selectOptions([['stable', 'Stable (full releases)'], ['beta', 'Beta (test releases too)']], s.updateChannel === 'beta' ? 'beta' : 'stable')}</select></div>
+            </div>
           </div>
           <div class="settings-card" id="update-section-body" style="margin-top:10px">${updateSectionInner()}</div>
         </div>
@@ -6678,7 +6697,14 @@
         const actionEl = e.target.closest('[data-action]');
         if (!actionEl) return;
         if (actionEl.dataset.action === 'update-now') await runUpdateNow();
-        else if (actionEl.dataset.action === 'dismiss-update-banner') {
+        else if (actionEl.dataset.action === 'update-open-folder') {
+          const res = api.updateOpenFolder ? await api.updateOpenFolder() : { ok: false, error: 'Open the updates folder from Settings > Updates.' };
+          if (!res || !res.ok) {
+            updatePromptError = (res && res.error) || 'Could not open the updates folder.';
+            showToast(updatePromptError, 'warning');
+            renderUpdateBanner();
+          }
+        } else if (actionEl.dataset.action === 'dismiss-update-banner') {
           const u = (state && state.updates) || {};
           updatePromptDismissedVersion = u.latestVersion || '';
           updatePromptError = '';
@@ -6868,7 +6894,7 @@
         else if (action === 'history-clear') await clearData('history', ($('history-clear-range') || {}).value || historyClearRange || 'all');
         else if (action === 'tabgroup-save') await saveTabGroupFromModal();
         else if (action === 'tabgroup-ungroup') await ungroupFromModal();
-        else if (action === 'update-check' || action === 'update-download' || action === 'update-install') await runUpdateAction(action);
+        else if (action === 'update-check' || action === 'update-download' || action === 'update-install' || action === 'update-open-folder') await runUpdateAction(action);
         else if (action === 'update-now') await runUpdateNow();
         else if (action === 'dismiss-update-banner') {
           const u = (state && state.updates) || {};
@@ -7434,7 +7460,11 @@
           showToast('Enter a full address starting with http:// or https://', 'warning');
           return;
         }
-        const res = await saveSetting(key, value, key === 'homepage' ? 'Homepage saved.' : '');
+        if (key === 'customSearchUrl' && value && !/^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/.*%s/i.test(value)) {
+          showToast('Enter an https search address with %s where the search words go, for example https://example.com/search?q=%s', 'warning');
+          return;
+        }
+        const res = await saveSetting(key, value, key === 'homepage' ? 'Homepage saved.' : key === 'customSearchName' ? 'Custom search name saved.' : key === 'customSearchUrl' ? (value ? 'Custom search address saved. Pick Custom search above.' : 'Custom search address cleared.') : '');
         if ((!res || res.ok === false) && modal) renderModal();
       }
     });

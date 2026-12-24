@@ -592,7 +592,12 @@ async function main() {
   const updatePrivateKeyPem = updateKeys.privateKey.export({ type: 'pkcs8', format: 'pem' });
   const updateFeedUrl = `http://127.0.0.1:${port}/update/manifest.json`;
   const updateInstallerUrl = `http://127.0.0.1:${port}/update/installer.exe`;
-  const signFeed = (fields) => JSON.stringify({ ...fields, signature: updater.signUpdateManifest(fields, updatePrivateKeyPem) });
+  const signFeed = (fields) => {
+    const full = { sequence: Math.floor(Date.now() / 1000), expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), ...fields };
+    full.signature = updater.signUpdateManifest(full, updatePrivateKeyPem);
+    full.signatureV2 = updater.signUpdateManifestV2(full, updatePrivateKeyPem);
+    return JSON.stringify(full);
+  };
   const goodBody = Buffer.from('satrine signed update installer payload for the local test');
   const goodSha = crypto.createHash('sha256').update(goodBody).digest('hex');
   // Start with a signed newer version on the loopback feed and a short automatic-check delay, so
@@ -1625,8 +1630,8 @@ async function main() {
       assert.equal(await engineSelect.inputValue(), 'satine', 'Satine is selected by default');
       assert.deepEqual(
         await engineSelect.locator('option').evaluateAll((opts) => opts.map((o) => o.value)),
-        ['satine', 'duckduckgo', 'google', 'bing', 'yahoo', 'brave', 'startpage', 'ecosia'],
-        'Settings lists Satine and seven public search engines',
+        ['satine', 'duckduckgo', 'google', 'bing', 'yahoo', 'brave', 'startpage', 'ecosia', 'custom'],
+        'Settings lists Satine, seven public search engines and Custom search',
       );
       assert.equal(await engineSelect.locator('option').first().innerText(), 'Satine (built in)');
 
@@ -1635,7 +1640,7 @@ async function main() {
       await waitFor(async () => (await getState()).settings.searchEngine === 'duckduckgo', 'search engine setting saves DuckDuckGo', 8000, 150);
       await waitFor(async () => (await page.locator('#address-input').getAttribute('placeholder')) === 'Search with DuckDuckGo or enter an address', 'address bar placeholder shows DuckDuckGo', 8000, 150);
       await waitFor(async () => {
-        const text = await page.locator('#modal-root .setting-row', { hasText: 'Search engine' }).innerText();
+        const text = await page.locator('#modal-root .setting-row').filter({ has: page.locator('#setting-searchEngine') }).innerText();
         return /duckduckgo\.com/i.test(text) ? text : null;
       }, 'Settings help text explains where DuckDuckGo queries go', 5000, 100);
       assert.equal(await page.locator('#setting-searchEngine').inputValue(), 'duckduckgo', 'the Settings select keeps the new choice');
@@ -1681,13 +1686,37 @@ async function main() {
       const newTabEngine = await waitForActive((st, tab) => newTabDuckUrl.test(tab.url), 'New Tab search opens the DuckDuckGo results page', 15000);
       assert.match(newTabEngine.tab.url, newTabDuckUrl, 'the New Tab query is sent to DuckDuckGo');
 
+      // Custom search: save a name and an https address. An http address is refused, and the
+      // saved name shows in the engine list and the address bar placeholder.
+      await clickMenuItem('Settings');
+      await page.waitForSelector('#modal-root:not([hidden])', { timeout: 5000 });
+      await page.fill('#setting-customSearchName', 'My Library');
+      await page.keyboard.press('Tab');
+      await waitFor(async () => (await getState()).settings.customSearchName === 'My Library', 'custom search name saves', 8000, 150);
+      await page.fill('#setting-customSearchUrl', 'http://insecure.example.org/?q=%s');
+      await page.keyboard.press('Tab');
+      await sleep(500);
+      assert.equal((await getState()).settings.customSearchUrl, '', 'an http custom search address is refused');
+      await page.fill('#setting-customSearchUrl', 'https://search.example.org/find?q=%s');
+      await page.keyboard.press('Tab');
+      await waitFor(async () => (await getState()).settings.customSearchUrl === 'https://search.example.org/find?q=%s', 'custom search address saves', 8000, 150);
+      const customEntry = await waitFor(async () => {
+        const s = await getState();
+        const engine = s && s.info && Array.isArray(s.info.searchEngines) ? s.info.searchEngines.find((e) => e.id === 'custom') : null;
+        return engine && engine.name === 'My Library' ? engine : null;
+      }, 'the engine list shows the saved custom search name', 8000, 150);
+      assert.equal(customEntry.host, 'search.example.org');
+      await page.selectOption('#setting-searchEngine', 'custom');
+      await waitFor(async () => (await getState()).settings.searchEngine === 'custom', 'custom search can be selected', 8000, 150);
+      await waitFor(async () => (await page.locator('#address-input').getAttribute('placeholder')) === 'Search with My Library or enter an address', 'address bar placeholder shows the custom search name', 8000, 150);
+
       // Switch back to Satine and check the default is restored for the rest of the run.
       await clickMenuItem('Settings');
       await page.waitForSelector('#modal-root:not([hidden])', { timeout: 5000 });
       await page.selectOption('#setting-searchEngine', 'satine');
       await waitFor(async () => (await getState()).settings.searchEngine === 'satine', 'search engine setting returns to Satine', 8000, 150);
       await waitFor(async () => {
-        const text = await page.locator('#modal-root .setting-row', { hasText: 'Search engine' }).innerText();
+        const text = await page.locator('#modal-root .setting-row').filter({ has: page.locator('#setting-searchEngine') }).innerText();
         return /built into Satrine/i.test(text) ? text : null;
       }, 'Settings help text describes Satine after switching back', 5000, 100);
       await page.click('#modal-root [data-close-modal]');
@@ -5586,11 +5615,13 @@ async function main() {
       }, 'the download result toast appears', 5000, 100);
       assert.match(downloadToast, /^Update downloaded and checked\. /, 'the toast reports the checked download');
       if (E2E_PORTABLE) {
-        assert.match(downloadToast, /Automatic install is not available in portable mode; run the downloaded installer yourself\.$/, 'the portable download toast explains that the installer must be run by hand');
+        assert.match(downloadToast, /Automatic install is not available in portable mode\. Open the updates folder to find the downloaded file\.$/, 'the portable download toast explains that the file is in the updates folder');
         assert.equal(/You can install it now/.test(downloadToast), false, 'the portable download toast does not offer an in-place install');
         assert.equal(await page.locator('#modal-root [data-action="update-install"]').count(), 0, 'portable mode offers no in-place Install button');
-        assert.match(await page.locator('#update-message').innerText(), /Automatic install is not available in portable mode: open the Satrine updates folder and run Install-Satrine-9\.9\.9\.exe yourself to update/, 'Settings explains how to install the update in portable mode');
-        await waitFor(async () => /passed its security check/i.test(await page.locator('#update-banner').innerText()) && /Automatic install is not available in portable mode; open the Satrine updates folder and run Install-Satrine-9\.9\.9\.exe yourself/.test(await page.locator('#update-banner').innerText()), 'the update bar explains how to install the verified update in portable mode', 8000, 100);
+        assert.equal(await page.locator('#modal-root [data-action="update-open-folder"]').count(), 1, 'portable mode offers an Open updates folder button in Settings');
+        assert.match(await page.locator('#update-message').innerText(), /Automatic install is not available in portable mode: open the Satrine updates folder and use Install-Satrine-9\.9\.9\.exe to replace this portable copy/, 'Settings explains how to use the downloaded file in portable mode');
+        await waitFor(async () => /passed its security check/i.test(await page.locator('#update-banner').innerText()) && /Automatic install is not available in portable mode; open the Satrine updates folder and use Install-Satrine-9\.9\.9\.exe to replace this portable copy/.test(await page.locator('#update-banner').innerText()), 'the update bar explains how to use the verified update in portable mode', 8000, 100);
+        assert.equal(await page.locator('#update-banner [data-action="update-open-folder"]').count(), 1, 'the portable update bar offers Open updates folder');
         assert.equal(await page.locator('#update-banner [data-action="update-now"]').count(), 0, 'the portable update bar offers no Install update button');
         assert.equal((await getState()).updates.installSupported, false, 'the portable build reports that in-place install is not supported');
       } else {

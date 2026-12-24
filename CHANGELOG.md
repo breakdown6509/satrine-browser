@@ -4,6 +4,48 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). Downloads are on the
 [Releases page](https://github.com/breakdown6509/satrine-browser/releases).
 
+## 1.7.0 — December 24, 2026
+
+- **Custom search engine:** Settings > Search engine has new **Custom search name** and **Custom
+  search address** fields. The address must start with `https://` and hold `%s` where the
+  search words go (for example `https://example.com/search?q=%s`). An http or other address is
+  refused with a message, and an invalid saved address falls back to Satine. Every `%s` is
+  replaced with the encoded search words.
+- **Update rollback protection and expiry:** the signed update list now carries a publish
+  `sequence` number and an `expiresAt` date, signed by a second Ed25519 signature
+  (`signatureV2`). The v1 fields and signature are unchanged, so older Satrine copies still
+  accept the same list. Satrine 1.7.0 requires the v2 signature, refuses an expired list,
+  remembers the highest sequence and offered version per channel in `update-guard.json`, and
+  refuses a replayed older list. A list that only offers the installed version reports "up to
+  date" and does not change the remembered values.
+- **Portable and single-file updates:** the signed list (and the GitHub release check) can carry
+  `Satrine-Portable-...-win-x64.zip` and `Satrine-Standalone-...-win-x64.exe` files.
+  Portable and standalone builds download the file that matches their build (size and SHA-256
+  checked) and the update bar and Settings show **Open updates folder** instead of an install
+  button. The installed desktop copy still installs in place.
+- **Mouse gesture trail:** during a right-button gesture drag in Advanced Mode, a blue trail and
+  dot follow the pointer, and they are removed when the drag ends. Gestures still apply to the
+  top-level page only; a drag that starts inside a cross-origin iframe keeps the iframe's menu.
+- **Crash restore:** each tab keeps its last scroll position and typed form text (never
+  passwords) in memory only. After a page process stops (`renderer-gone`) and the tab is
+  reloaded, the scroll position and typed text are put back once.
+- **Beta update channel:** Settings > Updates has an **Update channel** selector (Stable or
+  Beta). Stable skips prereleases; Beta also offers prereleases such as `1.8.0-beta.1`. The
+  publish tool takes `--prerelease` for beta releases, and `--portable` / `--standalone`
+  to sign those files into the list.
+- **Packaged build smoke test:** `npm run test:packaged` launches
+  `dist/win-unpacked/Satrine Browser.exe` with Playwright and checks that it starts packaged,
+  reports the package version, defaults to the Stable channel and opens a local web page. CI
+  runs it in a new `packaged` job.
+- **Code signing (not finished):** the new workflow `.github/workflows/signed-build.yml` builds
+  with `npm run dist:signed` when the `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets are
+  set. Buying the certificate and adding the secrets is still required; 1.7.0 is not code-signed.
+- **Multiple windows (not done):** Satrine still runs in one browser window. A second window
+  needs a refactor of the single-window globals in `main.js` and was not started.
+- **Tests:** 166 unit tests (five new), end-to-end 47 checks (the search engine step now saves a
+  custom search), Advanced Mode e2e 23 steps, GitHub update e2e 26 checks, and the packaged
+  smoke test.
+
 ## 1.6.7 — December 24, 2026
 
 - **Follow-up fixes from the 1.6.6 code review:** mouse gestures now reach web page content in

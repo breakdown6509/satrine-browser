@@ -65,9 +65,11 @@ const server = http.createServer((req, res) => {
         const manifest = {
           version: NEW_VERSION, url: installerUrl, sha256: state.releaseMode === 'wrong-fingerprint' ? 'c'.repeat(64) : GOOD_SHA,
           size: BODY.length, notes: 'GitHub signed update', publishedAt: '2026-12-24T00:00:00Z',
+          sequence: Math.floor(Date.now() / 1000), expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         };
         const key = state.releaseMode === 'bad-signature' ? crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) : privateKeyPem;
         manifest.signature = updater.signUpdateManifest(manifest, key);
+        manifest.signatureV2 = updater.signUpdateManifestV2(manifest, key);
         state.manifestText = JSON.stringify(manifest, null, 2);
         assets.push({ name: 'update-manifest.json', size: Buffer.byteLength(state.manifestText), digest: null, browser_download_url: manifestUrl });
       }

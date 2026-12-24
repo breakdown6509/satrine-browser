@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const {
   resolveInput, stripTrackingParams, policyReferer, isTrackerUrl, isLoopbackHost, isLoopbackUrl, buildSatineUrl, SATINE_SEARCH_URL, isSatineUrl,
   TORRENTS_URL, isTorrentsUrl, WELCOME_URL, isWelcomeUrl, findLaunchUrl,
-  DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, buildSearchUrl, normalizeSearchEngine, getSearchEngine, searchEngineConfig,
+  DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, CUSTOM_SEARCH_ENGINE, buildSearchUrl, normalizeSearchEngine, getSearchEngine, searchEngineConfig, cleanCustomSearch,
 } = require('../lib/url-utils.js');
 const { chromeBrandList, chromeHintHeaders, serializeBrandList } = require('../lib/user-agent.js');
 const {
@@ -21,7 +21,7 @@ const {
   LEGACY_UPDATE_FEED_REPO, LEGACY_UPDATE_FEED_BRANCH, legacyFeedRawUrl, cleanReleaseNotes,
   isGithubAssetUrl, githubAssetSha256, parseGithubRelease, selectGithubUpdate, manifestFromGithubRelease,
   canonicalUpdatePayload, isHttpsUrl, isValidVersion, compareVersions,
-  signUpdateManifest, verifyUpdateManifest, sha256File,
+  signUpdateManifest, signUpdateManifestV2, verifyUpdateManifest, sha256File, checkUpdateReplay, isPrereleaseVersion,
 } = require('../lib/updater.js');
 const { PasswordStore, normalizeHost, hostMatches } = require('../lib/passwords.js');
 const {
@@ -2663,7 +2663,7 @@ test('GitHub releases update source: picks the newest newer release and checks i
   assert.ok(main.includes('GitHub refused the update check (code ${res.status})') && main.includes('if (res.status === 403 || res.status === 429)'), 'a GitHub 403 rate-limit answer gets a plain message');
   assert.ok(main.includes('async function checkAndInstallUpdate()') && main.includes('const downloaded = await downloadUpdate();') && main.includes('const installed = await installUpdate();'), 'Check for updates downloads and starts the installer');
   assert.ok(main.includes("if (!UPDATE_USES_GITHUB) return checked;"), 'a custom signed feed keeps the separate steps');
-  assert.ok(main.includes("if (UPDATE_USES_GITHUB && !updaterLib.isGithubAssetUrl(manifest.url, { allowLocalHttp }))"), 'GitHub mode only downloads GitHub release files');
+  assert.ok(main.includes("if (UPDATE_USES_GITHUB && !updaterLib.isGithubAssetUrl(asset.url, { allowLocalHttp }))"), 'GitHub mode only downloads GitHub release files');
   assert.ok(renderer.includes('api.updateCheckAndInstall ? await api.updateCheckAndInstall() : await api.updateCheck()'), 'the Settings Check for updates button uses the check-and-install action');
   assert.ok(renderer.includes('GitHub releases of Satrine Browser'), 'Settings says updates come from GitHub releases');
   assert.ok(preload.includes("updateCheckAndInstall: () => ipcRenderer.invoke('update:checkAndInstall'),"), 'preload exposes the check-and-install action');
@@ -2714,11 +2714,11 @@ test('settings center has search, categories, an updates panel, crash recovery a
     assert.ok(main.includes(`ipcMain.handle('${channel}'`), `main.js registers ${channel}`);
   }
   assert.ok(main.includes('verifyUpdateManifest('), 'update checks verify the manifest signature');
-  assert.ok(main.includes("hash.digest('hex') !== manifest.sha256"), 'downloaded updates are checked against the signed SHA-256');
+  assert.ok(main.includes("hash.digest('hex') !== asset.sha256"), 'downloaded updates are checked against the signed SHA-256');
   assert.ok(main.includes('updaterLib.sha256File(verifiedUpdateFile)'), 'the installer is checked again right before it starts');
   assert.ok(main.includes('installSupported: !PORTABLE_ROOT'), 'portable builds are told that in-place install is not available');
   assert.ok(main.includes('open the Satrine Setup window') || main.includes('opens the normal Satrine Setup window'), 'install opens the setup window so progress is visible');
-  assert.ok(main.includes("Install-Satrine-.*\\.(exe|part)"), 'older downloaded installers are cleaned up');
+  assert.ok(main.includes('^(Install-Satrine-.*|Satrine-(Portable|Standalone)-.*)\\.(exe|zip|part)$'), 'older downloaded installers and portable files are cleaned up');
   assert.ok(main.includes('GITHUB_RELEASES_URL') && main.includes('function fetchGithubManifest(') && main.includes('function startAutoUpdateChecks(') && main.includes('function runAutoUpdateCheck('), 'main.js runs automatic update checks and reads the public GitHub releases');
   assert.ok(main.includes('    startAutoUpdateChecks();'), 'automatic update checks start when the app is ready');
   assert.ok(main.includes("key === 'autoUpdateCheck'"), 'the automatic update check switch is applied');
@@ -3813,7 +3813,7 @@ test('Satrine update installer arguments pin the update to the installed desktop
   assert.ok(main.includes('const installDir = installedDesktopDir();') && main.includes('const installerArgs = updaterLib.updateInstallerArgs(installDir);'), 'installUpdate gets the desktop install folder and its installer arguments');
   assert.ok(main.includes('const launcher = `ping -n 3 127.0.0.1 >nul & start "" "${installerPath}" ${installerArgs}`;'), 'the launcher starts the installer with the desktop target arguments');
   assert.ok(main.includes('log(`Update target folder: ${installDir ||'), 'the update log names the target folder');
-  assert.ok(main.includes("if (PORTABLE_ROOT) {\n    return { ok: false, error: 'Automatic install is not available in portable mode."), 'portable builds still do not auto-install updates');
+  assert.ok(main.includes("if (PORTABLE_ROOT) {\n    return { ok: false, status: 'downloaded', installSupported: false, error: 'Automatic install is not available in portable mode."), 'portable builds still do not auto-install updates');
   const renderer = fs.readFileSync(path.join(appRoot, 'app', 'renderer.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(renderer.includes('Setup installs the update over this Satrine copy (the Desktop version).'), 'the update bar says the update installs over the Desktop version');
   assert.ok(renderer.includes('always installs over the installed desktop copy (the Desktop version) in the same folder'), 'Settings explains that updates install over the installed desktop copy');
@@ -4159,7 +4159,7 @@ test('code review fixes: app wiring for torrent folders, downloads, private tabs
   assert.ok(mainJs.includes('const armIdle = () => {') && mainJs.includes('signal: controller.signal') && mainJs.includes('if (idleTimer) clearTimeout(idleTimer);') && mainJs.includes('armIdle();\n      if (done) break;'), 'a stalled update download stops after 60 seconds without data');
   assert.ok(mainJs.includes('// Also drop the saved session cookies, so cleared cookies cannot come back after a restart.\n      await saveRememberSessionCookies();'), 'clearing cookies also saves the Remember Me cookie file');
   assert.ok(mainJs.includes("if (key === 'theme' && previous !== next) settings.themeAccent = '';"), 'clicking the active theme keeps the custom accent');
-  assert.ok(mainJs.includes('Startpage, Ecosia or Yahoo.'), 'the search engine error names every engine');
+  assert.ok(mainJs.includes('Startpage, Ecosia, Yahoo or Custom search.'), 'the search engine error names every engine');
   assert.ok(mainJs.includes('const visiblePanes = new Set();') && mainJs.includes('sleepCandidates(items, { activeId: activeTabId, now }).filter((id) => !visiblePanes.has(id));') && mainJs.includes('isVisiblePane: (id) => sideBySide.isPane(id)'), 'tab sleep skips tabs in Side By Side and MultiView panes');
   assert.ok(mainJs.includes('appVersion: app.getVersion(),'), 'built-in pages receive the app version');
 
@@ -4296,4 +4296,148 @@ test('follow-up fixes: mouse gestures reach web pages through the preload, main 
   assert.ok(/sendConsentMode\(tab\);\r?\n\s+sendGestureMode\(tab\);/.test(advMain), 'tabs get the gesture flag on every dom-ready');
   const mainJs = readRel('main.js');
   assert.ok(mainJs.includes("if (key === 'experienceMode' && advanced && typeof advanced.sendGestureModeToAllTabs === 'function') {") && mainJs.includes('advanced.sendGestureModeToAllTabs();'), 'switching to or from Advanced Mode updates page gestures in open tabs at once');
+});
+
+test('custom search engine: cleanCustomSearch checks the address, builds encoded searches and falls back to Satine', () => {
+  assert.equal(cleanCustomSearch({ name: 'My Library', url: 'https://search.example.org/find?q=%s' }).host, 'search.example.org');
+  assert.equal(cleanCustomSearch({ name: 'A', url: 'http://search.example.org/?q=%s' }), null, 'http is refused');
+  assert.equal(cleanCustomSearch({ name: 'A', url: 'https://search.example.org/?q=cat' }), null, 'needs %s');
+  assert.equal(cleanCustomSearch({ name: 'A', url: 'https://%s.example.org/?q=%s' }), null, '%s in the host is refused');
+  assert.equal(cleanCustomSearch({ name: 'A', url: 'javascript:alert(%s)' }), null);
+  assert.equal(cleanCustomSearch({ name: 'A', url: 'ftp://search.example.org/?q=%s' }), null, 'only https is accepted');
+  assert.equal(cleanCustomSearch({ name: '', url: 'https://search.example.org/?q=%s' }), null, 'needs a name');
+  assert.equal(cleanCustomSearch({ name: 'x'.repeat(31), url: 'https://search.example.org/?q=%s' }).name, 'x'.repeat(30), 'name limit');
+  assert.equal(cleanCustomSearch({ name: 'Lib', url: `https://search.example.org/?q=${'a'.repeat(490)}%s` }), null, 'address limit');
+  const custom = { name: 'My Library', url: 'https://search.example.org/find?q=%s&lang=en' };
+  assert.equal(buildSearchUrl('cats & dogs', 'custom', custom), 'https://search.example.org/find?q=cats%20%26%20dogs&lang=en');
+  assert.equal(buildSearchUrl('a b', 'custom', { name: 'Twice', url: 'https://search.example.org/%s?ref=%s' }), 'https://search.example.org/a%20b?ref=a%20b', 'every %s is replaced with encoded words');
+  assert.equal(getSearchEngine('custom', custom).name, 'My Library');
+  assert.equal(getSearchEngine('custom', { name: 'Bad', url: 'http://x/?q=%s' }).id, 'satine', 'an invalid custom search falls back to Satine');
+  assert.equal(normalizeSearchEngine('Custom search'), 'custom');
+  assert.equal(resolveInput('cats', 'custom', custom), 'https://search.example.org/find?q=cats&lang=en');
+  const config = searchEngineConfig('custom', { name: 'My Library', url: 'https://search.example.org/?q=%s' });
+  assert.equal(config.id, CUSTOM_SEARCH_ENGINE);
+  assert.equal(config.name, 'My Library');
+  assert.equal(searchEngineConfig('custom', { name: 'Bad', url: 'http://x/?q=%s' }).id, DEFAULT_SEARCH_ENGINE);
+});
+
+test('update rollback protection: signed sequence and expiry, replay guard and beta channel', () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const pub = publicKey.export({ type: 'spki', format: 'pem' });
+  const priv = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const now = Date.parse('2027-01-10T00:00:00Z');
+  const base = {
+    version: '1.8.0', url: 'https://github.com/breakdown6509/satrine-browser/releases/download/v1.8.0/Install-Satrine-1.8.0.exe',
+    sha256: 'a'.repeat(64), size: 1234, notes: 'Release notes', publishedAt: new Date(now).toISOString(),
+    sequence: 1700000000, expiresAt: new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+  const signed = (extra = {}) => { const m = { ...base, ...extra }; m.signature = signUpdateManifest(m, priv); m.signatureV2 = signUpdateManifestV2(m, priv); return JSON.stringify(m); };
+  const ok = verifyUpdateManifest(signed(), { publicKeyPem: pub, requireReplayProtection: true, now });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.manifest.sequence, 1700000000);
+  assert.equal(ok.manifest.expiresAt, base.expiresAt);
+  assert.equal(verifyUpdateManifest(signed(), { publicKeyPem: pub, now }).ok, true, 'old copies still read only the v1 signature');
+  const noV2 = JSON.parse(signed()); delete noV2.signatureV2;
+  assert.match(verifyUpdateManifest(JSON.stringify(noV2), { publicKeyPem: pub, requireReplayProtection: true, now }).error, /rollback protection/);
+  assert.match(verifyUpdateManifest(signed({ expiresAt: new Date(now - 1000).toISOString() }), { publicKeyPem: pub, requireReplayProtection: true, now }).error, /expired/);
+  const changed = JSON.parse(signed()); changed.sequence += 1;
+  assert.match(verifyUpdateManifest(JSON.stringify(changed), { publicKeyPem: pub, requireReplayProtection: true, now }).error, /protection signature/);
+  const first = checkUpdateReplay(ok.manifest, {}, { now, channel: 'stable' });
+  assert.equal(first.ok, true);
+  assert.equal(first.guard.sequence, 1700000000);
+  assert.equal(first.guard.stableVersion, '1.8.0');
+  assert.match(checkUpdateReplay({ ...ok.manifest, sequence: 1699999999 }, first.guard, { now, channel: 'stable' }).error, /older than update information/);
+  assert.match(checkUpdateReplay({ ...ok.manifest, version: '1.7.9' }, first.guard, { now, channel: 'stable', currentVersion: '1.7.0' }).error, /older version/);
+  const sameVersion = checkUpdateReplay({ ...ok.manifest, version: '1.8.0', sequence: 1 }, first.guard, { now, channel: 'stable', currentVersion: '1.8.0' });
+  assert.equal(sameVersion.ok, true, 'a list that offers the installed version is never an offer, so it cannot roll back');
+  assert.equal(sameVersion.guard.sequence, 1700000000, 'the remembered values stay as they were');
+  assert.match(checkUpdateReplay({ ...ok.manifest, expiresAt: new Date(now - 1).toISOString() }, first.guard, { now, channel: 'stable' }).error, /expired/);
+  assert.equal(checkUpdateReplay({ ...ok.manifest, version: '1.7.9' }, first.guard, { now, channel: 'beta' }).ok, true, 'each channel keeps its own highest version');
+  const beta = checkUpdateReplay({ ...ok.manifest, version: '1.9.0-beta.1', sequence: 1700000100 }, first.guard, { now, channel: 'beta' });
+  assert.equal(beta.ok, true);
+  assert.equal(beta.guard.betaVersion, '1.9.0-beta.1');
+  const portable = { name: 'Satrine-Portable-1.8.0-win-x64.zip', url: 'https://github.com/breakdown6509/satrine-browser/releases/download/v1.8.0/Satrine-Portable-1.8.0-win-x64.zip', sha256: 'b'.repeat(64), size: 4321 };
+  const withAssets = verifyUpdateManifest(signed({ assets: { portable } }), { publicKeyPem: pub, requireReplayProtection: true, now });
+  assert.equal(withAssets.ok, true);
+  assert.equal(withAssets.manifest.assets.portable.size, 4321);
+  const tampered = JSON.parse(signed({ assets: { portable } })); tampered.assets.portable.sha256 = 'c'.repeat(64);
+  assert.match(verifyUpdateManifest(JSON.stringify(tampered), { publicKeyPem: pub, requireReplayProtection: true, now }).error, /protection signature/);
+  const badUrl = { ...portable, url: 'http://insecure.example.org/Satrine-Portable-1.8.0-win-x64.zip' };
+  assert.equal(verifyUpdateManifest(signed({ assets: { portable: badUrl } }), { publicKeyPem: pub, requireReplayProtection: true, now }).manifest.assets, undefined, 'an http portable file is dropped');
+});
+
+test('update beta channel and portable release files: prereleases need the beta channel and files keep their fingerprints', () => {
+  const asset = (name, fill) => ({ name, size: 100, digest: `sha256:${fill.repeat(64)}`, browser_download_url: `https://github.com/breakdown6509/satrine-browser/releases/download/v1.8.0-beta.1/${name}` });
+  const release = {
+    tag_name: 'v1.8.0-beta.1', draft: false, prerelease: true, body: 'Beta notes', published_at: '2027-01-01T00:00:00Z',
+    assets: [asset('Install-Satrine-1.8.0-beta.1.exe', 'a'), asset('Satrine-Portable-1.8.0-beta.1-win-x64.zip', 'b'), asset('Satrine-Standalone-1.8.0-beta.1-win-x64.exe', 'c')],
+  };
+  assert.equal(parseGithubRelease(release), null, 'the stable channel skips prereleases');
+  assert.equal(selectGithubUpdate([release], '1.7.0').candidate, null);
+  const beta = selectGithubUpdate([release], '1.7.0', { allowPrerelease: true });
+  assert.equal(beta.ok, true);
+  assert.equal(beta.candidate.version, '1.8.0-beta.1');
+  assert.equal(beta.candidate.assets.portable.sha256, 'b'.repeat(64));
+  assert.equal(beta.candidate.assets.standalone.size, 100);
+  const manifest = manifestFromGithubRelease(beta.candidate);
+  assert.equal(manifest.assets.standalone.name, 'Satrine-Standalone-1.8.0-beta.1-win-x64.exe');
+  assert.equal(manifest.assets.portable.url, release.assets[1].browser_download_url);
+  assert.equal(isPrereleaseVersion('1.8.0-beta.1'), true);
+  assert.equal(isPrereleaseVersion('1.8.0'), false);
+});
+
+test('crash restore: page-state snapshots are limited, skip bad data and match the same page', () => {
+  const { cleanPageStateSnapshot, samePageUrl } = require('../lib/page-state.js');
+  const snap = cleanPageStateSnapshot({
+    url: 'https://example.org/form', scrollY: 812.6,
+    fields: [{ path: '#name', value: 'Ada' }, { path: '#name', value: 'dup' }, { path: 'form > input:nth-of-type(2)', value: 'x'.repeat(900) }, { path: 'bad\npath', value: 'no' }, { path: '#empty', value: '' }],
+  });
+  assert.equal(snap.url, 'https://example.org/form');
+  assert.equal(snap.scrollY, 813);
+  assert.deepEqual(snap.fields, [{ path: '#name', value: 'Ada' }, { path: 'form > input:nth-of-type(2)', value: 'x'.repeat(500) }]);
+  assert.equal(cleanPageStateSnapshot({ url: 'file:///C:/secret.txt', scrollY: 1, fields: [] }), null, 'only web pages are kept');
+  assert.equal(cleanPageStateSnapshot({ url: 'javascript:alert(1)', fields: [] }), null);
+  assert.equal(cleanPageStateSnapshot(null), null);
+  const many = cleanPageStateSnapshot({ url: 'https://example.org/', scrollY: -5, fields: Array.from({ length: 60 }, (_, i) => ({ path: `#f${i}`, value: 'v' })) });
+  assert.equal(many.fields.length, 40);
+  assert.equal(many.scrollY, 0);
+  assert.equal(samePageUrl('https://example.org/form#top', 'https://example.org/form'), true);
+  assert.equal(samePageUrl('https://example.org/form?x=1', 'https://example.org/form?x=2'), false);
+  assert.equal(samePageUrl('https://example.org/a', 'https://example.org/b'), false);
+  assert.equal(samePageUrl('not a url', 'https://example.org/'), false);
+});
+
+test('1.7 features are wired: custom search, update guard and beta channel, portable downloads, gesture trail, crash restore and packaged smoke', () => {
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8').replace(/\r\n/g, '\n');
+  const main = readRel('main.js');
+  const renderer = readRel('app/renderer.js');
+  const preload = readRel('app/tab-preload.js');
+  const shellPreload = readRel('preload.js');
+  const publish = readRel('scripts/publish-update.mjs');
+  const workflow = readRel('.github/workflows/test.yml');
+  const smoke = readRel('test/packaged-smoke.mjs');
+  assert.ok(main.includes('customSearchName') && main.includes('customSearchUrl') && main.includes('customSearch()') && main.includes("customSearchName: ''"), 'main stores the custom search name and address');
+  assert.ok(main.includes('cleanCustomSearch') && main.includes('id: CUSTOM_SEARCH_ENGINE'), 'main checks the custom search address and lists the Custom search entry');
+  assert.ok(renderer.includes('data-setting-text="customSearchName"') && renderer.includes('data-setting-text="customSearchUrl"'), 'Settings has the custom search name and address fields');
+  assert.ok(renderer.includes("key === 'customSearchUrl' && value && !/^https:\\/\\/[A-Za-z0-9.-]+(:\\d{1,5})?\\/.*%s/i.test(value)"), 'Settings refuses a custom search address without https and %s');
+  assert.ok(main.includes("if (cleaned && !cleanCustomSearch({ name: 'x', url: cleaned })) return { ok: false, error: 'Enter an https search address with %s"), 'main checks the custom search address too');
+  assert.ok(main.includes("if (key === 'searchEngine' || key === 'customSearchName' || key === 'customSearchUrl') sendThemeToTabs();"), 'New Tab search labels refresh when the custom search changes');
+  assert.ok(main.includes("if (key === 'updateChannel' && next === 'stable' && pendingUpdate && updaterLib.isPrereleaseVersion(pendingUpdate.version)) {"), 'leaving the Beta channel drops an offered beta update');
+  assert.ok(main.includes("const UPDATE_GUARD_FILE = path.join(USER_DATA_DIR, 'update-guard.json')") && main.includes('updaterLib.checkUpdateReplay(manifest, readUpdateGuard(), { channel: updateChannel(), currentVersion: current })') && main.includes('requireReplayProtection: true'), 'main enforces rollback protection for update manifests');
+  assert.ok(main.includes("updateChannel: 'stable'") && main.includes('function updateChannel()') && main.includes("allowPrerelease: updateChannel() === 'beta'"), 'main has a Stable/Beta update channel');
+  assert.ok(renderer.includes('id="setting-updateChannel" data-setting="updateChannel"') && renderer.includes("['beta', 'Beta (test releases too)']"), 'Settings has the update channel selector');
+  assert.ok(publish.includes('signUpdateManifestV2(manifest, privateKeyPem)') && publish.includes('requireReplayProtection: true') && publish.includes('--prerelease'), 'the publish tool signs v2 fields and supports beta releases');
+  assert.ok(workflow.includes('packaged:') && workflow.includes('npm run pack') && workflow.includes('npm run test:packaged'), 'CI runs the packaged build smoke test');
+  assert.ok(smoke.includes('electron.launch({ executablePath: EXE') && smoke.includes('isPackaged') && smoke.includes('_electron: electron'), 'the packaged smoke test launches the packaged exe');
+  assert.ok(main.includes('function updateBuildKind()') && main.includes('function updateAsset(manifest)') && main.includes("PORTABLE_EXECUTABLE_FILE ? 'standalone' : 'portable'"), 'portable and standalone builds pick their own update file');
+  assert.ok(main.includes("ipcMain.handle('update:openFolder'") && shellPreload.includes("updateOpenFolder: () => ipcRenderer.invoke('update:openFolder')"), 'the updates folder can be opened from the app');
+  assert.ok(renderer.includes('data-action="update-open-folder"') && renderer.includes('Open updates folder'), 'the update bar and Settings offer Open updates folder for portable builds');
+  assert.ok(publish.includes("for (const key of ['portable', 'standalone'])") && publish.includes('manifest.assets = extraAssets'), 'the publish tool signs portable and standalone files');
+  assert.ok(preload.includes('function trailPoint(x, y)') && preload.includes('function trailClear()') && preload.includes('trailClear();') && preload.includes("svg.style.cssText = 'position:fixed!important;"), 'the preload draws and removes a gesture trail');
+  assert.ok(preload.includes("ipcRenderer.send('page:state-snapshot', snap)") && preload.includes("ipcRenderer.on('page:restore-state'") && preload.includes("el.tagName === 'INPUT' && String(el.type || '').toLowerCase() === 'password'"), 'the preload sends page state and skips passwords');
+  assert.ok(main.includes("ipcMain.on('page:state-snapshot', (event, payload) => {") && main.includes('pageStateTabs.set(wc.id, tab)') && main.includes('tab.pendingRestore = { ...tab.pageState, at: Date.now() }') && main.includes("wc.send('page:restore-state', { scrollY: restore.scrollY, fields: restore.fields })"), 'main keeps the page state for a crash reload and sends it back');
+  assert.ok(main.includes("if (key === 'searchEngine' || key === 'customSearchName'") || main.includes("customSearchName: 'Custom search name'"), 'setting history labels cover the new settings');
+  assert.ok(publish.includes("const useLegacyFeed = args['no-legacy'] !== true && !prerelease;"), 'a beta release never updates the legacy feed');
+  assert.ok(publish.includes("Uploading ${manifestAssetName}...") && publish.includes("Uploaded ${key} file:") && publish.includes("Verified the ${key} download address"), 'portable and standalone files are uploaded and checked before the manifest is trusted');
 });

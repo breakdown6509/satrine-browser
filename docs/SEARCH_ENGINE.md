@@ -372,13 +372,19 @@ allow crawling.
 ```powershell
 # development
 npm start                      # run the app from source
-npm run test:unit              # 161 unit tests (includes search-engine.test.mjs)
+npm run test:unit              # 166 unit tests (includes search-engine.test.mjs)
 npm run test:satine            # 9-step Satine E2E against the dev app
 $env:SATRINE_E2E_EXE = "C:\path\to\win-unpacked\Satrine Browser.exe"; npm run test:satine   # packaged build
 npm run dist                   # NSIS installer
 npm run portable               # unpacked portable folder
 npm run standalone             # single-file portable exe
 ```
+
+Custom search engine (1.7.0): Settings → Search engine → save **Custom search name** and
+**Custom search address** (an `https://` address with `%s` where the search words go, for
+example `https://example.com/search?q=%s`), then pick **Custom search**. An http address is
+refused; an invalid saved address falls back to Satine. Satine, the seven public engines and the
+custom engine are described in `lib/url-utils.js` (`cleanCustomSearch`, `buildSearchUrl`).
 
 Dashboard crawl example: open Settings → Satine index and crawler → Open Satine Dashboard → type
 `https://docs.python.org/3/` in "Websites to crawl" → Start crawl.

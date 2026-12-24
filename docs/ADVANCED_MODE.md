@@ -502,7 +502,8 @@ can present a different certificate or address than the report shows.
 | Quick Commands | Built-in actions and sequences of them only; no shell commands or scripts. |
 | Media | Picture-in-Picture window is owned by Chromium; DRM and page restrictions apply; shortcuts need window focus. |
 | Connection Inspector | TLS/DNS probes are direct (not through Tor or VPN); WebSocket/WebRTC traffic is not listed. |
-| Mouse gestures | Top-level page only: a right-drag that starts inside a cross-origin iframe keeps the iframe's menu and runs no action; gestures are off in Easy and Standard Mode and when the layout has them off. |
+| Crash restore | Scroll position and typed form text (never passwords) come back once after a stopped page process and a reload; the snapshot stays in memory for that tab only. |
+| Mouse gestures | Top-level page only: a right-drag that starts inside a cross-origin iframe keeps the iframe's menu and runs no action; gestures are off in Easy and Standard Mode and when the layout has them off. A blue trail shows the drag while the button is held. |
 
 ## Build and Test References
 

@@ -18,3 +18,18 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Run unit tests
         run: npm run test:unit
+
+  packaged:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Build unpacked app
+        run: npm run pack
+      - name: Packaged build smoke test
+        run: npm run test:packaged

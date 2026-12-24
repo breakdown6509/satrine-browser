@@ -15,7 +15,7 @@ const { USQUE_VERSION } = require('./lib/vpn-install');
 const {
   SATINE_SCHEME, SATINE_SEARCH_URL, TORRENTS_URL, WELCOME_URL, resolveInput, stripTrackingParams, policyReferer, isTrackerUrl,
   isLoopbackHost, isOnionHost, isTorrentsUrl, isWelcomeUrl, findLaunchUrl,
-  DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, getSearchEngine, normalizeSearchEngine, searchEngineConfig, buildSearchUrl,
+  DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, CUSTOM_SEARCH_ENGINE, cleanCustomSearch, getSearchEngine, normalizeSearchEngine, searchEngineConfig, buildSearchUrl,
 } = require('./lib/url-utils');
 const { TorrentManager } = require('./lib/torrents');
 const { SOURCES_CHECKED_AT, LEGAL_SOURCES, FEATURED_TORRENTS } = require('./lib/torrent-sources');
@@ -34,6 +34,15 @@ const {
 } = require('./lib/theme-image');
 const updaterLib = require('./lib/updater');
 const { readLimitedResponse } = require('./lib/limited-response');
+const pageStateLib = require('./lib/page-state');
+// Tabs that sent a crash-restore snapshot, by webContents id (one listener for every tab).
+const pageStateTabs = new Map();
+ipcMain.on('page:state-snapshot', (event, payload) => {
+  const tab = event && event.sender ? pageStateTabs.get(event.sender.id) : null;
+  if (!tab) return;
+  const snap = pageStateLib.cleanPageStateSnapshot(payload);
+  if (snap) tab.pageState = snap;
+});
 const { createAdvanced } = require('./lib/adv-main');
 const { SearchEngine } = require('./lib/search/engine');
 let advanced = null;
@@ -247,6 +256,9 @@ const DEFAULT_DASHBOARD = Object.freeze({ clock: true, weather: true, favorites:
 const DEFAULT_SETTINGS = {
   homepage: '',
   searchEngine: DEFAULT_SEARCH_ENGINE,
+  customSearchName: '',
+  customSearchUrl: '',
+  updateChannel: 'stable',
   welcomeSeen: false,
   showBookmarksBar: true,
   verticalTabs: false,
@@ -315,7 +327,8 @@ const SETTING_LABELS = {
   highContrast: 'High contrast', reducedMotion: 'Reduced motion', showShortcuts: 'Website shortcuts',
   passwordManagement: 'Password management', aiEnabled: 'Satrine AI assistance', simpleAi: 'Simple explanations', explainIt: 'Explain it',
   savePasswords: 'Offer to save passwords', rememberMe: 'Remember me', theme: 'Theme', themeAccent: 'Accent color',
-  homepage: 'Homepage', searchEngine: 'Search engine', showBookmarksBar: 'Bookmarks bar', httpsOnly: 'HTTPS-Only mode',
+  homepage: 'Homepage', searchEngine: 'Search engine', customSearchName: 'Custom search name', customSearchUrl: 'Custom search address',
+  updateChannel: 'Update channel', showBookmarksBar: 'Bookmarks bar', httpsOnly: 'HTTPS-Only mode',
   blockTrackers: 'Tracker blocking', blockAds: 'Ad blocking', stripParams: 'Tracking parameter removal',
   verticalTabs: 'Vertical tabs', tabSleepEnabled: 'Sleep tabs after 1 hour unused', askDownloadLocation: 'Ask where to save downloads',
   readableFont: 'Readable font', textSpacing: 'Text spacing', navigationLayout: 'Navigation layout',
@@ -661,6 +674,7 @@ const UPDATE_GITHUB_API_URL = String(process.env.SATRINE_UPDATE_GITHUB_API || up
 const UPDATE_USES_GITHUB = !UPDATE_FEED_URL && Boolean(UPDATE_GITHUB_API_URL);
 const UPDATE_RELEASES_MAX_BYTES = 2 * 1024 * 1024;
 const UPDATE_DOWNLOAD_DIR = path.join(USER_DATA_DIR, 'updates');
+const UPDATE_GUARD_FILE = path.join(USER_DATA_DIR, 'update-guard.json');
 const UPDATE_STATUSES_BUSY = new Set(['checking', 'downloading', 'installing']);
 
 let updateState = {
@@ -696,6 +710,24 @@ function updatePublicKey() {
   return raw ? raw.replace(/\\n/g, '\n') : updaterLib.UPDATE_PUBLIC_KEY_PEM;
 }
 
+// 'stable' (default) offers full releases only; 'beta' also offers prereleases like 1.8.0-beta.1.
+function updateChannel() {
+  return settings.updateChannel === 'beta' ? 'beta' : 'stable';
+}
+// Rollback protection memory: the highest manifest sequence and the highest version offered on
+// each channel. A replayed, older signed manifest is refused after a newer one was seen.
+function readUpdateGuard() {
+  try {
+    const data = JSON.parse(fs.readFileSync(UPDATE_GUARD_FILE, 'utf8'));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch (_) {
+    return {};
+  }
+}
+function writeUpdateGuard(guard) {
+  try { fs.writeFileSync(UPDATE_GUARD_FILE, JSON.stringify(guard, null, 2), 'utf8'); } catch (err) { log(`update guard save error: ${err.message}`); }
+}
+
 function updatePayload() {
   return {
     ...updateState,
@@ -709,6 +741,26 @@ function updatePayload() {
     // Portable and single-file builds live in their own folder, so the Windows installer cannot replace them in place.
     installSupported: !PORTABLE_ROOT,
   };
+}
+
+// Which kind of Satrine is running: the installed desktop copy, a portable folder/zip build, or the
+// single-file standalone exe. Portable and standalone builds download their own release file when
+// the signed update list offers one, then the user replaces that file by hand.
+function updateBuildKind() {
+  if (!PORTABLE_ROOT) return 'installed';
+  return process.env.PORTABLE_EXECUTABLE_FILE ? 'standalone' : 'portable';
+}
+// The file to download for this build and update offer: { url, sha256, size, fileName, kind }.
+function updateAsset(manifest) {
+  const m = manifest || pendingUpdate;
+  if (!m) return null;
+  const kind = updateBuildKind();
+  const extra = kind !== 'installed' && m.assets ? updaterLib.cleanManifestAssets(m.assets)[kind] : null;
+  if (extra) {
+    const safeName = path.basename(String(extra.name || '')).replace(/[^A-Za-z0-9._ -]/g, '');
+    return { url: extra.url, sha256: extra.sha256, size: extra.size, fileName: safeName || `Satrine-${kind}-${m.version}${kind === 'portable' ? '.zip' : '.exe'}`, kind };
+  }
+  return { url: m.url, sha256: m.sha256, size: m.size, fileName: `Install-Satrine-${m.version}.exe`, kind: 'installer' };
 }
 
 function broadcastUpdate() {
@@ -761,7 +813,7 @@ async function fetchFeedManifest() {
     const res = await net.fetch(UPDATE_FEED_URL, { cache: 'no-store', signal });
     if (!res.ok) throw new Error(`The update server answered with code ${res.status}.`);
     const text = await readUpdateText(res, updaterLib.MAX_MANIFEST_BYTES, 'The update information is too large.');
-    const checked = updaterLib.verifyUpdateManifest(text, { publicKeyPem: updatePublicKey(), allowLocalHttp });
+    const checked = updaterLib.verifyUpdateManifest(text, { publicKeyPem: updatePublicKey(), allowLocalHttp, requireReplayProtection: true });
     if (!checked.ok) throw new Error(checked.error);
     return checked.manifest;
   });
@@ -797,7 +849,7 @@ async function fetchGithubManifest() {
     const text = await readUpdateText(res, UPDATE_RELEASES_MAX_BYTES, 'GitHub sent more update information than Satrine can read.');
     let releases = null;
     try { releases = JSON.parse(text); } catch (_) { throw new Error('GitHub sent update information that could not be read.'); }
-    const picked = updaterLib.selectGithubUpdate(releases, app.getVersion(), { allowLocalHttp });
+    const picked = updaterLib.selectGithubUpdate(releases, app.getVersion(), { allowLocalHttp, allowPrerelease: updateChannel() === 'beta' });
     if (!picked.ok) throw new Error(picked.error);
     if (!picked.candidate) return null;
     const candidate = picked.candidate;
@@ -805,13 +857,28 @@ async function fetchGithubManifest() {
     const manifestRes = await net.fetch(candidate.manifestUrl, { cache: 'no-store', signal });
     if (!manifestRes.ok) throw new Error(`The signed update list on GitHub answered with code ${manifestRes.status}.`);
     const manifestText = await readUpdateText(manifestRes, updaterLib.MAX_MANIFEST_BYTES, 'The update information is too large.');
-    const checked = updaterLib.verifyUpdateManifest(manifestText, { publicKeyPem: updatePublicKey(), allowLocalHttp });
+    const checked = updaterLib.verifyUpdateManifest(manifestText, { publicKeyPem: updatePublicKey(), allowLocalHttp, requireReplayProtection: true });
     if (!checked.ok) throw new Error(checked.error);
     const signed = checked.manifest;
     if (signed.version !== candidate.version) throw new Error('The signed update list does not match the GitHub release version.');
     if (signed.url !== candidate.installer.url) throw new Error('The signed update list does not match the GitHub installer file.');
     if (candidate.installer.sha256 && signed.sha256 !== candidate.installer.sha256) throw new Error('The signed update list fingerprint does not match the GitHub installer file.');
     if (signed.size !== candidate.installer.size) throw new Error('The signed update list size does not match the GitHub installer file.');
+    // Portable and standalone files: keep the signed entries; fill a missing entry from the GitHub
+    // release file (already checked above by SHA-256 fingerprint and size). A signed entry that
+    // differs from the GitHub release file is refused.
+    const extra = candidate.assets || {};
+    for (const key of ['portable', 'standalone']) {
+      const c = extra[key];
+      if (!c) continue;
+      const s = signed.assets && signed.assets[key];
+      if (s) {
+        if (s.url !== c.url || s.size !== c.size || (c.sha256 && s.sha256 !== c.sha256)) throw new Error(`The signed update list does not match the GitHub ${key} file.`);
+      } else if (c.sha256) {
+        if (!signed.assets) signed.assets = {};
+        signed.assets[key] = c;
+      }
+    }
     return signed;
   });
 }
@@ -839,13 +906,18 @@ async function checkForUpdates() {
   try {
     const manifest = UPDATE_FEED_URL ? await fetchFeedManifest() : await fetchGithubManifest();
     updateState.checkedAt = Date.now();
-    if (!manifest) {
+    // The Stable channel ignores prerelease offers (for example 1.8.0-beta.1).
+    if (!manifest || (updateChannel() !== 'beta' && updaterLib.isPrereleaseVersion(manifest.version))) {
       updateState.latestVersion = current;
       updateState.status = 'uptodate';
       broadcastUpdate();
       broadcast();
       return { ok: true, status: 'uptodate', version: current };
     }
+    // Refuse a replayed older manifest or an expired one, then remember this offer.
+    const guarded = updaterLib.checkUpdateReplay(manifest, readUpdateGuard(), { channel: updateChannel(), currentVersion: current });
+    if (!guarded.ok) throw new Error(guarded.error);
+    writeUpdateGuard(guarded.guard);
     updateState.latestVersion = manifest.version;
     updateState.notes = manifest.notes;
     updateState.publishedAt = manifest.publishedAt;
@@ -857,7 +929,7 @@ async function checkForUpdates() {
     }
     pendingUpdate = manifest;
     updateState.status = 'available';
-    updateState.totalBytes = manifest.size;
+    updateState.totalBytes = updateAsset(manifest).size;
     broadcastUpdate();
     broadcast();
     return { ok: true, status: 'available', version: manifest.version };
@@ -896,24 +968,25 @@ async function downloadUpdate() {
     return { ok: false, error: 'Check for updates first.' };
   }
   const allowLocalHttp = updateAllowsLoopback();
-  if (!updaterLib.isHttpsUrl(manifest.url, { allowLocalHttp })) {
+  const asset = updateAsset(manifest);
+  if (!updaterLib.isHttpsUrl(asset.url, { allowLocalHttp })) {
     setUpdateFailure('The update download address is not secure. Satrine will not download this update.');
     broadcastUpdate();
     broadcast();
     return { ok: false, error: updateState.error };
   }
-  if (UPDATE_USES_GITHUB && !updaterLib.isGithubAssetUrl(manifest.url, { allowLocalHttp })) {
+  if (UPDATE_USES_GITHUB && !updaterLib.isGithubAssetUrl(asset.url, { allowLocalHttp })) {
     setUpdateFailure('The update download address is not a Satrine GitHub release file. Satrine will not download this update.');
     broadcastUpdate();
     broadcast();
     return { ok: false, error: updateState.error };
   }
-  const target = path.join(UPDATE_DOWNLOAD_DIR, `Install-Satrine-${manifest.version}.exe`);
+  const target = path.join(UPDATE_DOWNLOAD_DIR, asset.fileName);
   const partial = `${target}.part`;
   verifiedUpdateFile = '';
   updateState = {
     ...updateState, status: 'downloading', error: '', progress: 0, receivedBytes: 0,
-    totalBytes: manifest.size, fileName: path.basename(target), verified: false, installing: false,
+    totalBytes: asset.size, fileName: path.basename(target), verified: false, installing: false,
   };
   broadcastUpdate();
   let out = null;
@@ -923,7 +996,7 @@ async function downloadUpdate() {
     // Keep only the newest downloaded installer so old updates do not pile up on disk.
     try {
       for (const name of fs.readdirSync(UPDATE_DOWNLOAD_DIR)) {
-        if (/^Install-Satrine-.*\.(exe|part)$/i.test(name) && name !== path.basename(target) && name !== path.basename(partial)) {
+        if (/^(Install-Satrine-.*|Satrine-(Portable|Standalone)-.*)\.(exe|zip|part)$/i.test(name) && name !== path.basename(target) && name !== path.basename(partial)) {
           try { fs.rmSync(path.join(UPDATE_DOWNLOAD_DIR, name), { force: true }); } catch (_) { /* ignore */ }
         }
       }
@@ -938,7 +1011,7 @@ async function downloadUpdate() {
       idleTimer = setTimeout(() => { try { controller.abort(); } catch (_) { /* ignore */ } }, 60000);
     };
     armIdle();
-    const res = await net.fetch(manifest.url, { cache: 'no-store', signal: controller.signal });
+    const res = await net.fetch(asset.url, { cache: 'no-store', signal: controller.signal });
     if (!res.ok) throw new Error(`The update server answered with code ${res.status}.`);
     if (!res.body) throw new Error('The update server sent an empty reply.');
     out = fs.createWriteStream(partial);
@@ -951,7 +1024,7 @@ async function downloadUpdate() {
       armIdle();
       if (done) break;
       received += value.length;
-      if (received > manifest.size || received > updaterLib.MAX_INSTALLER_BYTES) {
+      if (received > asset.size || received > updaterLib.MAX_INSTALLER_BYTES) {
         try { await reader.cancel(); } catch (_) { /* ignore */ }
         throw new Error('The update file is larger than the signed size. The download was stopped.');
       }
@@ -960,17 +1033,17 @@ async function downloadUpdate() {
         await new Promise((resolve, reject) => { out.once('drain', resolve); out.once('error', reject); });
       }
       const now = Date.now();
-      if (now - lastReport >= 120 || received === manifest.size) {
+      if (now - lastReport >= 120 || received === asset.size) {
         lastReport = now;
         updateState.receivedBytes = received;
-        updateState.progress = Math.min(100, Math.floor((received / manifest.size) * 100));
+        updateState.progress = Math.min(100, Math.floor((received / asset.size) * 100));
         broadcastUpdate();
       }
     }
     await new Promise((resolve, reject) => { out.once('finish', resolve); out.once('error', reject); out.end(); });
     out = null;
-    if (received !== manifest.size) throw new Error('The update file size does not match the signed size. Satrine will not install it.');
-    if (hash.digest('hex') !== manifest.sha256) throw new Error('The update file failed its security check. Satrine will not install it.');
+    if (received !== asset.size) throw new Error('The update file size does not match the signed size. Satrine will not install it.');
+    if (hash.digest('hex') !== asset.sha256) throw new Error('The update file failed its security check. Satrine will not install it.');
     fs.renameSync(partial, target);
     verifiedUpdateFile = target;
     updateState.status = 'downloaded';
@@ -1014,15 +1087,16 @@ async function installUpdate() {
     return { ok: false, error: 'Updates can only be installed from the installed version of Satrine.' };
   }
   if (PORTABLE_ROOT) {
-    return { ok: false, error: 'Automatic install is not available in portable mode. Run the new Install Satrine.exe yourself, or replace the portable app with the new version.' };
+    return { ok: false, status: 'downloaded', installSupported: false, error: 'Automatic install is not available in portable mode. Open the updates folder and use the downloaded file to replace this copy of Satrine.' };
   }
+  const asset = updateAsset(manifest);
   let digest = '';
   let size = -1;
   try {
     digest = updaterLib.sha256File(verifiedUpdateFile);
     size = fs.statSync(verifiedUpdateFile).size;
   } catch (_) { /* checked below */ }
-  if (digest !== manifest.sha256 || size !== manifest.size) {
+  if (digest !== asset.sha256 || size !== asset.size) {
     try { fs.rmSync(verifiedUpdateFile, { force: true }); } catch (_) { /* ignore */ }
     verifiedUpdateFile = '';
     updateState.verified = false;
@@ -1200,7 +1274,7 @@ function themePayload() {
     logoOriginal: logoOriginalFor(themeName, settings.themeAccent, Boolean(settings.highContrast)),
     logoFilter: logoFilterFor(palette, false),
     logoFilterContrast: logoFilterFor(palette, true),
-    searchEngine: searchEngineConfig(settings.searchEngine),
+    searchEngine: searchEngineConfig(settings.searchEngine, customSearch()),
     appVersion: app.getVersion(),
     backgroundUrl: themeBackgroundUrl(),
     backgroundName: settings.themeBackground ? String(settings.themeBackgroundName || 'Custom image') : '',
@@ -2344,9 +2418,12 @@ function snapshot({ lean = false } = {}) {
       chrome: process.versions.chrome,
       tor: TOR_VERSION,
       vpn: USQUE_VERSION,
-      searchEngine: getSearchEngine(settings.searchEngine).name,
+      searchEngine: getSearchEngine(settings.searchEngine, customSearch()).name,
       searchEngineId: settings.searchEngine,
-      searchEngines: SEARCH_ENGINES.map((engine) => ({ id: engine.id, name: engine.name, builtIn: engine.builtIn, host: engine.host, description: engine.description })),
+      searchEngines: [
+        ...SEARCH_ENGINES.map((engine) => ({ id: engine.id, name: engine.name, builtIn: engine.builtIn, host: engine.host, description: engine.description })),
+        ...(() => { const own = cleanCustomSearch(customSearch()); return [own ? { id: CUSTOM_SEARCH_ENGINE, name: own.name, builtIn: false, host: own.host, description: `Your own search site (${own.host}). Queries go to ${own.host} through your current Tor or VPN route.` } : { id: CUSTOM_SEARCH_ENGINE, name: 'Custom search', builtIn: false, host: '', description: 'Your own search site. Set a custom search name and an https address with %s in Settings > Search Engine.' }]; })(),
+      ],
       satineSearchUrl: SATINE_SEARCH_URL,
       theme: themePayload(),
       portable: Boolean(PORTABLE_ROOT),
@@ -2603,6 +2680,17 @@ function attachTabEvents(tab) {
     // The page preload is running now; send the current theme so New Tab, Satine and
     // Torrents pages show the saved accent and background on startup and reload.
     sendThemeToTab(tab);
+    // After a page process stop, put the scroll position and typed form text back (once).
+    if (tab.pendingRestore) {
+      const restore = tab.pendingRestore;
+      tab.pendingRestore = null;
+      try {
+        if (Date.now() - (restore.at || 0) <= 5 * 60 * 1000 && pageStateLib.samePageUrl(restore.url, wc.getURL() || restore.url)) {
+          wc.send('page:restore-state', { scrollY: restore.scrollY, fields: restore.fields });
+          log(`Restoring scroll position and ${restore.fields.length} typed form fields after a page process stop`);
+        }
+      } catch (_) { /* ignore */ }
+    }
   });
 
   wc.on('did-stop-loading', () => {
@@ -2620,6 +2708,8 @@ function attachTabEvents(tab) {
     if (tab.newTab) tab.title = 'New Tab';
     tab.error = null;
     tab.loadFailed = false;
+    // A saved crash-restore state belongs to one page only.
+    if (tab.pendingRestore && !pageStateLib.samePageUrl(tab.pendingRestore.url, url)) tab.pendingRestore = null;
     refreshNavState(tab);
     if (!tab.private && (httpResponseCode === 403 || httpResponseCode === 429) && /^https?:/i.test(url)) {
       notify(`This site refused the request (HTTP ${httpResponseCode}). Some sites block Tor or automated traffic. If the page is blank, turn off the Tor shield or try another network.`, 'warning');
@@ -2727,8 +2817,21 @@ function attachTabEvents(tab) {
     }
   });
 
+  // Crash restore: the tab preload sends the scroll position and typed form text (never passwords)
+  // while the user works. The data stays in memory for this tab only and is used after a reload
+  // when the page process stops (render-process-gone below). One global listener looks the tab up
+  // by its webContents id (pageStateTabs, defined at the top of this file).
+  pageStateTabs.set(wc.id, tab);
+  wc.once('destroyed', () => { try { pageStateTabs.delete(wc.id); } catch (_) { /* ignore */ } });
+
   wc.on('render-process-gone', (_event, details) => {
     tab.loading = false;
+    // Keep the last scroll position and form text so a reload can put the page back.
+    if (tab.pageState && pageStateLib.samePageUrl(tab.pageState.url, tab.url || tab.pageState.url)) {
+      tab.pendingRestore = { ...tab.pageState, at: Date.now() };
+      log(`Page process stopped; saved page state for restore (${tab.pendingRestore.fields.length} fields)`);
+    }
+    tab.pageState = null;
     tab.error = { code: 'renderer-gone', description: `Page process stopped (${details.reason})`, url: tab.url };
     recordActivity('site-error', {
       title: 'A page stopped working',
@@ -4993,6 +5096,9 @@ async function loadConfiguredExtensions() {
 // ---------------------------------------------------------------------------
 // Settings, session, Rescue, Remember Me and Family Assist helpers
 // ---------------------------------------------------------------------------
+function customSearch() {
+  return { name: settings.customSearchName, url: settings.customSearchUrl };
+}
 function sanitizeSettingValue(key, value) {
   if (BOOL_SETTING_KEYS.includes(key)) return { ok: true, value: Boolean(value) };
   if (key === 'experienceMode') {
@@ -5011,7 +5117,14 @@ function sanitizeSettingValue(key, value) {
   if (key === 'weatherCity') return { ok: true, value: String(value || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) };
   if (key === 'searchEngine') {
     const id = normalizeSearchEngine(value, null);
-    return id ? { ok: true, value: id } : { ok: false, error: 'Choose Satine, DuckDuckGo, Google, Bing, Brave Search, Startpage, Ecosia or Yahoo.' };
+    return id ? { ok: true, value: id } : { ok: false, error: 'Choose Satine, DuckDuckGo, Google, Bing, Brave Search, Startpage, Ecosia, Yahoo or Custom search.' };
+  }
+  if (key === 'updateChannel') return value === 'beta' || value === 'stable' ? { ok: true, value } : { ok: false, error: 'Choose the Stable or Beta update channel.' };
+  if (key === 'customSearchName') return { ok: true, value: String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 30) };
+  if (key === 'customSearchUrl') {
+    const cleaned = String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, '').replace(/[\t\r\n]/g, '').trim().slice(0, 500);
+    if (cleaned && !cleanCustomSearch({ name: 'x', url: cleaned })) return { ok: false, error: 'Enter an https search address with %s where the search words go, for example https://example.com/search?q=%s.' };
+    return { ok: true, value: cleaned };
   }
   if (key === 'dashboard') {
     const src = value && typeof value === 'object' ? value : {};
@@ -5063,8 +5176,18 @@ function applySettingValue(key, value, { record = true, batch = false } = {}) {
       try { advanced.sendGestureModeToAllTabs(); } catch (err) { log(`gesture mode sync: ${err.message}`); }
     }
     if (key === 'theme') applyNativeThemeChrome();
-    if (key === 'searchEngine') sendThemeToTabs();
+    if (key === 'searchEngine' || key === 'customSearchName' || key === 'customSearchUrl') sendThemeToTabs();
     if (key === 'textSize') applyTextSizeToAllTabs();
+  }
+  // Leaving the Beta channel drops a beta update that was offered but not downloaded or installed.
+  if (key === 'updateChannel' && next === 'stable' && pendingUpdate && updaterLib.isPrereleaseVersion(pendingUpdate.version)) {
+    pendingUpdate = null;
+    verifiedUpdateFile = '';
+    updateState = {
+      ...updateState, status: 'idle', latestVersion: '', notes: '', publishedAt: '', progress: 0, receivedBytes: 0,
+      totalBytes: 0, error: '', fileName: '', verified: false, installing: false,
+    };
+    broadcastUpdate();
   }
   if (key === 'weatherCity') weatherCache = { city: '', at: 0, data: null };
   if (key === 'voiceEnabled' && !next) stopVoiceListening();
@@ -5644,7 +5767,7 @@ function quickCardsForDashboard() {
     quickLinks: settings.quickLinks,
     custom: settings.quickShortcuts,
     hidden: settings.quickHidden,
-    searchFor: (query) => buildSearchUrl(query, settings.searchEngine),
+    searchFor: (query) => buildSearchUrl(query, settings.searchEngine, customSearch()),
   });
 }
 
@@ -6935,6 +7058,18 @@ function registerIpc() {
     return installUpdate();
   });
 
+  ipcMain.handle('update:openFolder', async (event) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
+    try {
+      if (verifiedUpdateFile && fs.existsSync(verifiedUpdateFile)) { shell.showItemInFolder(verifiedUpdateFile); return { ok: true }; }
+      fs.mkdirSync(UPDATE_DOWNLOAD_DIR, { recursive: true });
+      const opened = await shell.openPath(UPDATE_DOWNLOAD_DIR);
+      return opened ? { ok: false, error: opened } : { ok: true };
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || 'Could not open the updates folder.' };
+    }
+  });
+
   ipcMain.handle('app:zoom', (event, { direction }) => {
     if (!isTrustedSender(event)) return { ok: false };
     zoomActive(direction);
@@ -6943,7 +7078,7 @@ function registerIpc() {
 
   ipcMain.handle('nav:go', async (event, { input, newTab }) => {
     if (!isTrustedSender(event)) return { ok: false };
-    const target = resolveInput(input, settings.searchEngine);
+    const target = resolveInput(input, settings.searchEngine, customSearch());
     if (!target) return { ok: false, error: 'Enter an address or search text.' };
 
     if (newTab) {
@@ -8509,6 +8644,9 @@ if (gotLock) {
     { const rate = sanitizeSettingValue('ttsRate', settings.ttsRate); settings.ttsRate = rate.ok ? rate.value : 1; }
     settings.ttsVoice = sanitizeSettingValue('ttsVoice', settings.ttsVoice).value;
     settings.searchEngine = normalizeSearchEngine(settings.searchEngine);
+    settings.updateChannel = settings.updateChannel === 'beta' ? 'beta' : 'stable';
+    { const ownName = sanitizeSettingValue('customSearchName', settings.customSearchName); settings.customSearchName = ownName.ok ? ownName.value : ''; }
+    { const ownUrl = sanitizeSettingValue('customSearchUrl', settings.customSearchUrl); settings.customSearchUrl = ownUrl.ok ? ownUrl.value : ''; }
     const storedBackgroundMime = isSupportedThemeImage(settings.themeBackground) ? settings.themeBackground : '';
     if (!storedBackgroundMime || themeBackgroundFileMime() !== storedBackgroundMime) {
       settings.themeBackground = '';

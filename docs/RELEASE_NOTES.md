@@ -1,3 +1,86 @@
+# Satrine 1.7.0 — Release Notes
+
+Release date: December 24, 2026
+**SATRINE — Designed for the Way You Browse.**
+
+Satrine 1.7.0 works on the follow-up list from the 1.6.x review. Six items are in this release;
+code signing needs a purchased certificate, and multiple windows are still not done (see the end
+of these notes). This installer is not code-signed (same as 1.6.7).
+
+## Highlights
+
+- **Custom search engine:** pick **Custom search** in Settings > Search engine, save a name and
+  an `https://` address with `%s` where the search words go, and address bar searches use your
+  own site. For example `https://example.com/search?q=%s`. An http address is refused. Until a
+  valid address is saved, Custom search falls back to Satine.
+- **Safer updates:** the signed update list now has a publish sequence number and an expiry date
+  (one year), covered by a second signature. Satrine refuses an expired list and refuses an older
+  list that was already replaced (replay). Older Satrine copies still read the same list, because
+  the original fields and signature are unchanged.
+- **Updates for portable and standalone builds:** the update list now carries the portable zip
+  and the standalone exe. A portable or standalone copy downloads its own file, checks its size
+  and SHA-256, and offers **Open updates folder** so you can replace the file yourself. The
+  installed desktop copy keeps installing in place.
+- **Gesture trail:** a blue line and dot follow the pointer while you draw a mouse gesture in
+  Advanced Mode, so you can see the direction before you release the button.
+- **Crash restore:** when a page process stops, Satrine remembers the scroll position and the
+  text you typed in form fields on that page (passwords are never kept). After you reload the
+  tab, both come back once. This data stays in memory and is never written to disk.
+- **Beta update channel:** Settings > Updates now has **Update channel**: Stable (default, full
+  releases only) or Beta (test releases too, such as 1.8.0-beta.1).
+- **Packaged build smoke test in CI:** every push now also builds the unpacked app and launches
+  the packaged exe with Playwright. This catches packaging problems that a source launch cannot
+  show.
+
+## What changed
+
+- `lib/url-utils.js`, `main.js`, `app/renderer.js`: custom search engine support
+  (`cleanCustomSearch`, `getSearchEngine`/`searchEngineConfig`/`buildSearchUrl` with a
+  custom descriptor, `customSearchName` and `customSearchUrl` settings, two Settings rows with
+  a check that refuses an address without `https://` and `%s`).
+- `lib/updater.js`: `UPDATE_SIGNATURE_CONTEXT_V2` (`satrine-update-v2`),
+  `signUpdateManifestV2`, `canonicalUpdatePayloadV2` (v1 payload, sequence, expiry and
+  optional portable/standalone files), `checkUpdateReplay` (expiry, sequence and version
+  guard per channel), `isPrereleaseVersion`, `cleanManifestAssets`; `parseGithubRelease` and
+  `selectGithubUpdate` accept prereleases only on the Beta channel and read the portable and
+  standalone release files. `verifyUpdateManifest` still accepts a v1-only list unless
+  `requireReplayProtection` is set; Satrine 1.7.0 sets it, with an expiry check.
+- `main.js`: `UPDATE_GUARD_FILE` (`update-guard.json` in the data folder), `updateChannel()`,
+  `updateBuildKind()`, `updateAsset()` (the installer, or the portable/standalone file for
+  those builds), `update:openFolder` IPC, page-state snapshot IPC for crash restore, and
+  restore on `dom-ready` after `render-process-gone`.
+- `app/tab-preload.js`: gesture trail SVG overlay (removed on release, cancel and blur) and
+  the crash-restore snapshot/restore code (text, search, email, url, tel and number inputs and
+  textareas; passwords, checkboxes and files are never sent).
+- `lib/page-state.js` (new): limits and checks for page-state snapshots (40 fields, 500
+  characters per value, http/https pages only) and `samePageUrl`.
+- `preload.js`, `app/renderer.js`: `updateOpenFolder` bridge; update bar and Settings text for
+  portable downloads with **Open updates folder**; Update channel selector; custom search fields.
+- `scripts/publish-update.mjs`: writes `sequence`, `expiresAt`, `signatureV2`, optional
+  `assets` (with `--portable` / `--standalone`) and `--prerelease`.
+- `test/packaged-smoke.mjs` (new), `package.json` (`test:packaged`), `.github/workflows/test.yml`
+  (new `packaged` job), `.github/workflows/signed-build.yml` (new, runs when the signing
+  secrets exist).
+- **Not in this release:**
+  - **Code signing:** needs a purchased certificate (or a cloud signing account) and its two
+    secrets. All build and check tooling is ready (see `docs/CODE_SIGNING.md`).
+  - **Multiple windows:** Satrine still has one browser window. A real second window needs the
+    per-window state (tabs, active tab, views, shortcuts, update bar) moved out of module
+    globals in `main.js`, which was too large to do safely in this change.
+  - **Mouse gestures in cross-origin iframes:** the page preload runs only in the top frame
+    (Electron setting `nodeIntegrationInSubFrames` is off), so a right-drag that starts inside
+    a cross-origin iframe keeps the iframe's menu.
+- **Downloads:** the GitHub release `v1.7.0` holds the installer
+  (`Install-Satrine-1.7.0.exe`), the portable zip, the standalone exe, the clean zip and the
+  signed `update-manifest.json` (with `signatureV2`, sequence, expiry and the portable and
+  standalone files). Installed 1.5.x copies find 1.7.0 on the public legacy feed; 1.6.0 and
+  newer copies find it on the GitHub releases check. The installer is not code-signed.
+- **Tests:** 166 unit tests (five new), end-to-end 47 checks, Advanced Mode e2e 23 steps, GitHub
+  update e2e 26 checks, the packaged smoke test (`npm run test:packaged`), and the installer
+  default-folder check.
+
+---
+
 # Satrine 1.6.7 — Release Notes
 
 Release date: December 24, 2026

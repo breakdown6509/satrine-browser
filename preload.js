@@ -145,6 +145,7 @@ contextBridge.exposeInMainWorld('satrine', {
   updateCheckAndInstall: () => ipcRenderer.invoke('update:checkAndInstall'),
   updateDownload: () => ipcRenderer.invoke('update:download'),
   updateInstall: () => ipcRenderer.invoke('update:install'),
+  updateOpenFolder: () => ipcRenderer.invoke('update:openFolder'),
   zoom: (direction) => ipcRenderer.invoke('app:zoom', { direction }),
   quickProviders: () => ipcRenderer.invoke('quick:providers'),
   quickOpenSignIn: (id) => ipcRenderer.invoke('quick:openSignIn', { id: String(id || '') }),

@@ -5035,3 +5035,99 @@ gained an `app-recovered` entry (log line `UI renderer gone: crashed`). A GPU pr
   portable zip fallback inside a real portable build on this computer (the build used the
   normal zip tool; the fallback was run directly with PowerShell in the probe and unit
   test); code signing.
+
+## 1cc. Follow-up items (1.7.0) — December 24, 2026
+
+Built and checked on December 24, 2026 (release v1.7.0, release id 496653328).
+
+### Checks run
+
+| Check | Result |
+| --- | --- |
+| `npm run test:unit` | 166 / 166 pass (five new tests: custom search engine, update rollback protection/expiry/beta, beta prerelease + portable release files, crash-restore snapshots, 1.7 wiring) |
+| `npm run test:update` | 26 / 26 pass (the mock signed manifest now carries `sequence`, `expiresAt` and `signatureV2`) |
+| `npm run test:e2e` (dev app) | 47 / 47 pass (the search engine step now saves a custom search and checks the http refusal and the address bar placeholder) |
+| `npm run test:advanced` | 23 / 23 steps pass |
+| Crash-restore probe (dev app) | on a local test page with two fields and a tall body: typed text and scroll 1800 came back after `forcefullyCrashRenderer()` and Reload |
+| `npm run test:packaged` (packaged `dist/win-unpacked`) | 7 / 7 checks pass (starts packaged, version 1.7.0, Stable channel, local page DOM runs) |
+| `npm run test:installer` and installed e2e | **not run:** the installed Satrine Browser (1.6.7) was open on the user's desktop, and the installer check refuses to run while it is open. The user's app was not closed. |
+| `node scripts/check-update.mjs` | all live update checks for 1.7.0 pass (installer, portable zip, standalone exe, clean zip: HEAD size and GitHub SHA-256 digest match the local `dist` files) |
+| Live manifest check | `update-manifest.json` on the v1.7.0 release and on the legacy feed: version 1.7.0, `sequence` 1798149760, `expiresAt` 2027-12-24T22:02:40.724Z, `signature` and `signatureV2` present, signed `assets.portable` (184,152,928) and `assets.standalone` (123,461,796); `verifyUpdateManifest(..., { requireReplayProtection: true })` passes |
+
+### What the 1.7.0 checks cover
+
+- **Custom search:** `cleanCustomSearch` (https only, `%s` in path or query but not the host,
+  name limit 30, address limit 500), encoded `%s` replacement, fallback to Satine when invalid,
+  `resolveInput` with a custom engine; e2e saves a name and https address, checks the http
+  refusal, the engine list entry and the address bar placeholder.
+- **Rollback protection:** v1-only lists are still accepted by old code paths; with
+  `requireReplayProtection` a missing or changed `signatureV2`, an expired `expiresAt` or a
+  changed sequence is refused; `checkUpdateReplay` refuses an older sequence, an older offered
+  version and an expired list, keeps separate highest versions for Stable and Beta, and treats a
+  list that offers the installed version as "not an offer" (no guard change).
+- **Beta channel:** `selectGithubUpdate` skips prereleases unless `allowPrerelease` is set;
+  `updateChannel` setting default `stable`; publish tool `--prerelease`.
+- **Portable/standalone files:** signed `assets.portable` / `assets.standalone` inside
+  `signatureV2`; an http file is dropped; GitHub release list reads
+  `Satrine-Portable-<version>-win-x64.zip` and `Satrine-Standalone-<version>-win-x64.exe`;
+  `updateAsset()` picks the file for the running build; `update:openFolder`.
+- **Gesture trail:** source checks for the SVG trail overlay and its removal; the existing
+  Advanced Mode page-gesture e2e step still passes (23/23).
+- **Crash restore:** snapshot limits and page matching; preload skips passwords and other input
+  types; main keeps the snapshot per tab in memory, sets `pendingRestore` on
+  `render-process-gone`, sends it back once on `dom-ready`, and clears it on navigation to a
+  different page.
+- **Packaged smoke test:** `test/packaged-smoke.mjs` launches the packaged exe with Playwright,
+  checks `app.isPackaged`, version, Stable default channel and a local page; CI job
+  `packaged` in `.github/workflows/test.yml`.
+
+### Not checked or not done
+
+- **Code signing:** not done; needs a certificate and the `WIN_CSC_LINK` /
+  `WIN_CSC_KEY_PASSWORD` secrets. The `Signed installer` workflow was not run (no secrets).
+- **Multiple windows:** not done.
+- **Cross-origin iframe gestures:** still a documented limit.
+- **Gesture trail appearance:** the trail is checked by source tests and the gesture step, not
+  by a screenshot or a visual review.
+- **CI:** the new `packaged` job result is recorded after the push.
+
+
+### 1.7.0 build and release (December 24, 2026)
+
+Build command: `(npm run dist && npm run portable && npm run standalone)` (exit 0). No code-signing
+certificate was set; electron-builder reported "no code signing certificate configured, signing is
+skipped" for the installer and the packaged exe.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `dist/Install Satrine.exe` | 140,949,318 | `997355420ae108eaf68c8f72e425f9573c8151bfd3e2ae8322acccf9ec066f83` |
+| `dist/Satrine-Portable-1.7.0-win-x64.zip` | 184,152,928 | `74b9c129925a5d79a69300af3a18fb6005f6bd33e946a56728f56b25187e9ac6` |
+| `dist/Satrine-Standalone-1.7.0-win-x64.exe` | 123,461,796 | `a3773632d7f358338b29dab495701c85796713d762aa21b12021afa96d546dcd` |
+| `dist/Satrine-Browser-1.7.0.zip` | 140,942,463 | `3ae70d68acfb22b0b32d59d7a7987073a047b808a98a18089bbb7ad9e15f9432` |
+| `dist/win-unpacked/resources/app.asar` | 63,611,910 | `648465ca90abb69dbe54dcd0177c78d67c787e905269152c53a27702363d9d64` |
+
+- **Publish tool:** `node scripts/publish-update.mjs --file "dist/Install Satrine.exe" --version
+  1.7.0 --notes-file dist/notes-1.7.0.txt --portable dist/Satrine-Portable-1.7.0-win-x64.zip
+  --standalone dist/Satrine-Standalone-1.7.0-win-x64.exe`. It created the GitHub release v1.7.0,
+  uploaded the installer, the portable zip, the standalone exe and the signed manifest (in that
+  order, each file size checked), verified the uploaded manifest and the HEAD size of all three
+  files, and committed the manifest to the legacy feed `breakdown6509/satrine-updates@main`.
+- **Clean zip:** `python scripts/make-clean-zip.py` made `Satrine-Browser-1.7.0.zip` (two
+  top-level files, README.txt with CRLF line ends, CRC test clean) and it was uploaded to the same
+  release. The release now has five assets: `Install-Satrine-1.7.0.exe`,
+  `Satrine-Portable-1.7.0-win-x64.zip`, `Satrine-Standalone-1.7.0-win-x64.exe`,
+  `Satrine-Browser-1.7.0.zip` and `update-manifest.json`.
+- **Packaged smoke test:** `npm run test:packaged` ran against this build's
+  `dist/win-unpacked/Satrine Browser.exe`: 7 / 7 checks passed (window with address bar,
+  `app.isPackaged`, version 1.7.0, app state version, default Stable channel, local page loads,
+  page DOM runs).
+- **Not run:** `npm run test:installer` and the installed-copy e2e run could not start: the
+  installed 1.6.7 copy was open on the user's desktop (started from Explorer at 4:45 PM), and
+  `test/installer-default-check.mjs` refuses to run while Satrine Browser is open. The app was
+  not closed. So the in-place update of the installed desktop copy to 1.7.0 was not exercised on
+  this computer; the live release files and digests it uses were checked with
+  `scripts/check-update.mjs`.
+- **Not checked:** CI results for the release commit (recorded after the push), the portable e2e
+  branch (`SATRINE_E2E_PORTABLE=1`) against the new portable zip, portable/standalone download
+  through the real GitHub release in a running portable app, a visual check of the gesture trail,
+  a real beta release publish, and the signed-build workflow (no secrets).

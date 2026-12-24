@@ -81,6 +81,11 @@ a small PFX in base64 fits. If yours is larger, use a file path instead.
 Add two repository secrets, `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`, and pass them to the build
 step as environment variables. Do not put the certificate or password in the workflow file.
 
+The workflow `.github/workflows/signed-build.yml` does this for you. After you add both secrets,
+open GitHub > Actions > Signed installer > Run workflow. It builds with `npm run dist:signed`
+(which checks the signatures), and uploads the signed installer as a workflow artifact. Without
+the secrets, the job stops with a clear message and uploads nothing.
+
 ## 3. Build and check the signature
 
 ```bash

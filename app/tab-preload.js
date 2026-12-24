@@ -1192,6 +1192,41 @@
       let gestureDragged = false;
       let suppressMenuUntil = 0;
       const GESTURE_MIN_PX = 70;
+      const GESTURE_TRAIL_PX = 8;
+      // A blue trail and dot follow the right-button drag so the user sees the gesture being drawn.
+      // The overlay is one SVG layer that ignores pointer events and is removed when the drag ends.
+      let trail = null;
+      function trailPoint(x, y) {
+        if (!trail) {
+          try {
+            const ns = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.style.cssText = 'position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;pointer-events:none!important;z-index:2147483647!important;margin:0!important;padding:0!important;overflow:hidden!important;';
+            const path = document.createElementNS(ns, 'path');
+            path.style.cssText = 'fill:none!important;stroke:#3b82f6!important;stroke-width:5px!important;stroke-linecap:round!important;stroke-linejoin:round!important;filter:drop-shadow(0 0 4px rgba(0,0,0,.55))!important;';
+            const dot = document.createElementNS(ns, 'circle');
+            dot.setAttribute('r', '7');
+            dot.style.cssText = 'fill:#3b82f6!important;stroke:#ffffff!important;stroke-width:2px!important;';
+            svg.appendChild(path);
+            svg.appendChild(dot);
+            (document.documentElement || document.body).appendChild(svg);
+            trail = { svg, path, dot, points: [] };
+          } catch (_) { trail = null; return; }
+        }
+        try {
+          const points = trail.points;
+          points.push([Math.round(x), Math.round(y)]);
+          if (points.length > 96) points.shift();
+          trail.path.setAttribute('d', points.map((p, i) => `${i ? 'L' : 'M'} ${p[0]} ${p[1]}`).join(' '));
+          trail.dot.setAttribute('cx', String(Math.round(x)));
+          trail.dot.setAttribute('cy', String(Math.round(y)));
+        } catch (_) { /* ignore */ }
+      }
+      function trailClear() {
+        if (trail) { try { trail.svg.remove(); } catch (_) { /* ignore */ } }
+        trail = null;
+      }
       window.addEventListener('mousedown', (event) => {
         if (!gestureModeOn || event.button !== 2 || !event.isTrusted) return;
         gestureStart = { x: event.clientX, y: event.clientY };
@@ -1200,7 +1235,11 @@
       }, true);
       window.addEventListener('mousemove', (event) => {
         if (!gestureStart || !(event.buttons & 2)) return;
-        if (Math.max(Math.abs(event.clientX - gestureStart.x), Math.abs(event.clientY - gestureStart.y)) >= GESTURE_MIN_PX) {
+        const dx = event.clientX - gestureStart.x;
+        const dy = event.clientY - gestureStart.y;
+        if (!gestureDragged && Math.max(Math.abs(dx), Math.abs(dy)) >= GESTURE_TRAIL_PX) trailPoint(gestureStart.x, gestureStart.y);
+        if (Math.max(Math.abs(dx), Math.abs(dy)) >= GESTURE_TRAIL_PX) trailPoint(event.clientX, event.clientY);
+        if (Math.max(Math.abs(dx), Math.abs(dy)) >= GESTURE_MIN_PX) {
           gestureDragged = true;
           suppressMenuUntil = Date.now() + 700;
         }
@@ -1210,6 +1249,7 @@
         const moved = gestureDragged || Math.max(Math.abs(event.clientX - gestureStart.x), Math.abs(event.clientY - gestureStart.y)) >= GESTURE_MIN_PX;
         gestureStart = null;
         gestureDragged = false;
+        trailClear();
         if (!moved) {
           try { ipcRenderer.send('adv:gesture', { phase: 'cancel' }); } catch (_) { /* ignore */ }
           return;
@@ -1221,10 +1261,114 @@
         if (gestureModeOn && Date.now() < suppressMenuUntil) { suppressMenuUntil = 0; event.preventDefault(); event.stopPropagation(); }
       }, true);
       window.addEventListener('blur', () => {
+        trailClear();
         if (!gestureStart) return;
         gestureStart = null;
         gestureDragged = false;
         try { ipcRenderer.send('adv:gesture', { phase: 'cancel' }); } catch (_) { /* ignore */ }
+      });
+
+      // 6. Crash restore: send the scroll position and typed form text to the browser process, in
+      //    memory only. After a page process stops and the tab reloads, the browser sends this back
+      //    to put the scroll position and typed text in place again. Password fields are never sent.
+      let pageStateTimer = null;
+      let pageStateLast = '';
+      function fieldSelector(el) {
+        if (!el || el.nodeType !== 1) return '';
+        const esc = (v) => (window.CSS && typeof window.CSS.escape === 'function' ? window.CSS.escape(v) : String(v).replace(/[^A-Za-z0-9_-]/g, '\\$&'));
+        if (el.id && document.querySelectorAll(`#${esc(el.id)}`).length === 1) return `#${esc(el.id)}`;
+        const parts = [];
+        let node = el;
+        let depth = 0;
+        while (node && node.nodeType === 1 && node !== document.documentElement && depth < 8) {
+          let part = node.tagName.toLowerCase();
+          if (node.id && document.querySelectorAll(`#${esc(node.id)}`).length === 1) { parts.unshift(`#${esc(node.id)}`); break; }
+          const parent = node.parentElement;
+          if (parent) {
+            const same = [...parent.children].filter((c) => c.tagName === node.tagName);
+            if (same.length > 1) part += `:nth-of-type(${same.indexOf(node) + 1})`;
+          }
+          parts.unshift(part);
+          node = node.parentElement;
+          depth += 1;
+        }
+        return parts.join(' > ');
+      }
+      function formFieldsSnapshot() {
+        const out = [];
+        try {
+          for (const el of document.querySelectorAll('input, textarea')) {
+            if (out.length >= 40) break;
+            if (el.disabled || el.readOnly) continue;
+            if (el.tagName === 'INPUT') {
+              const type = String(el.type || 'text').toLowerCase();
+              // Passwords, checkboxes, files and other input types are never sent.
+              if (!['text', 'search', 'email', 'url', 'tel', 'number'].includes(type)) continue;
+            }
+            let value = '';
+            try { value = String(el.value || ''); } catch (_) { continue; }
+            if (!value || value === String(el.defaultValue || '')) continue;
+            const path = fieldSelector(el);
+            if (!path) continue;
+            out.push({ path, value: value.slice(0, 500) });
+          }
+        } catch (_) { /* ignore */ }
+        return out;
+      }
+      function sendPageState() {
+        pageStateTimer = null;
+        try {
+          if (!/^https?:$/i.test(location.protocol)) return;
+          const snap = { url: location.href, scrollY: Math.round(window.scrollY || 0), fields: formFieldsSnapshot() };
+          const key = JSON.stringify(snap);
+          if (key === pageStateLast) return;
+          pageStateLast = key;
+          ipcRenderer.send('page:state-snapshot', snap);
+        } catch (_) { /* ignore */ }
+      }
+      function schedulePageState(delay) {
+        if (pageStateTimer) return;
+        pageStateTimer = setTimeout(sendPageState, delay);
+      }
+      window.addEventListener('scroll', () => schedulePageState(400), { passive: true });
+      const isFormField = (t) => Boolean(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'));
+      window.addEventListener('input', (event) => { if (isFormField(event.target)) schedulePageState(500); }, true);
+      window.addEventListener('change', (event) => { if (isFormField(event.target)) schedulePageState(500); }, true);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'hidden') return;
+        if (pageStateTimer) { clearTimeout(pageStateTimer); pageStateTimer = null; }
+        sendPageState();
+      });
+      // Put typed text and the scroll position back once after a crash reload.
+      let restoreApplied = '';
+      ipcRenderer.on('page:restore-state', (_event, payload) => {
+        try {
+          if (!payload || typeof payload !== 'object') return;
+          const url = String(location.href || '');
+          if (restoreApplied === url) return;
+          restoreApplied = url;
+          const fields = Array.isArray(payload.fields) ? payload.fields : [];
+          for (const item of fields) {
+            if (!item || typeof item.path !== 'string' || typeof item.value !== 'string') continue;
+            let el = null;
+            try { el = document.querySelector(item.path); } catch (_) { el = null; }
+            if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') || el.disabled || el.readOnly) continue;
+            if (el.tagName === 'INPUT' && String(el.type || '').toLowerCase() === 'password') continue;
+            try {
+              const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+              const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+              setter.call(el, item.value);
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            } catch (_) { try { el.value = item.value; } catch (__) { /* ignore */ } }
+          }
+          const y = Math.max(0, Math.round(Number(payload.scrollY) || 0));
+          if (y > 0) {
+            const jump = () => { try { window.scrollTo(0, y); } catch (_) { /* ignore */ } };
+            requestAnimationFrame(jump);
+            setTimeout(() => { try { if (window.scrollY === 0) jump(); } catch (_) { /* ignore */ } }, 350);
+          }
+        } catch (_) { /* ignore */ }
       });
     }
   } catch (_) { /* never break page scripts */ }
