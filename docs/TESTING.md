@@ -3297,6 +3297,84 @@ make sure to update all github information and files to the latest".
   `webRequest` rule (covered by `isPrivateHost` / `iconTargetAllowed` unit tests and wiring
   assertions only), and code signing.
 
+## 1az. Import Successful message and release 1.6.5 (December 24, 2026)
+
+- **Request:** "also when importing bookmarks make it display 'Import Successful' once importing
+  is done only if it is successful".
+- **Implementation:** the Import bookmarks dialog keeps `importState.result` (`{ title: 'Import
+  Successful', detail }`), sets it only in the `res.ok` branch of `importSelected()` (other
+  browser profiles) and `importHtml()` (bookmarks file), clears it when a scan, a profile import
+  or a file import starts and on every failure branch (including a failed or canceled file
+  dialog), and renders it as a green banner (`class="import-result ok"`, `role="status"`,
+  `aria-live="polite"`) at the top of the modal body; the success toast text is now
+  `Import Successful — <detail>` (the old detail text is unchanged after the dash). The Welcome
+  page `runImport()` success result now has a `strong.bring-result-title` line "Import
+  Successful" above a `span.bring-result-detail` line with the counts (the error path is
+  unchanged). The Advanced Mode `bm-import-file` and `bm-import-text` success toasts say
+  `Import Successful — Imported: N new, M updated.`; errors and a canceled file dialog show no
+  success text. Dark and light theme rules were added for `.import-result` in `app/styles.css` and
+  for the Welcome title/detail lines in `app/welcome.html`. Version 1.6.5 in `package.json`, both
+  top-level `package-lock.json` fields and `test/adblock.test.mjs`; release docs, GitHub Pages,
+  SEARCH_ENGINE counts, MOCK_RUN_README and the clean-zip README updated; built the four files,
+  published release v1.6.5 (id 496001513) with all five assets and updated the legacy feed.
+- **Tests updated:** `test/e2e.mjs` import step checks that no `.import-result` banner exists
+  before the import, that the toast and the dialog banner say "Import Successful" with the
+  counts after the first import, and that the repeat import banner and toast also say "Import
+  Successful"; `test/welcome-e2e.mjs` reads the title and detail elements for the first import,
+  the consent import and the repeat import and asserts the title is "Import Successful";
+  `test/advanced-e2e.mjs` asserts the toast `Import Successful — Imported: N new, M updated.`
+  after the pasted-text import; `test/unit.test.mjs` adds a wiring test (Import Successful is
+  set after the `res.ok` check and cleared on failure in both dialog imports, rendered in the
+  banner, present in the Welcome success path after the error return, in both Advanced Mode ok
+  branches, and styled for dark and light themes).
+- **Checks:** unit 153 of 153; `npm run test:e2e` 47 of 47 on the dev app and, after install,
+  47 of 47 on the installed 1.6.5 desktop copy with a temporary data folder (the import step
+  passed both times); `npm run test:welcome` 5 of 5 steps; `npm run test:advanced` 22 of 22
+  steps; `npm run test:update` 26 of 26 (no update code changed). The dev app was launched with a
+  fake Chrome profile folder (`SATRINE_SCAN_LOCALAPPDATA`) and a temporary data folder; after the
+  import the dialog showed the green "Import Successful / Imported 2 bookmarks from 1 profile"
+  banner at the top and the toast "Import Successful — Imported 2 bookmarks from 1 profile"; the
+  screenshot was viewed and the temporary folder was removed.
+- **Build (from `a4863ae`, exit 0, electron-builder 26.18.0, Electron 45.8.2, unsigned):**
+  `python scripts/make-clean-zip.py` made `Satrine-Browser-1.6.5.zip` (two top-level files, CRC
+  clean, README 5,572 bytes, 104 CRLF ends). The packaged `app.asar` reports version 1.6.5 and
+  holds the dialog banner markup and both `Import Successful` result assignments, the Welcome
+  title element, both Advanced Mode toasts and the `.import-result` CSS.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `dist/Install Satrine.exe` | 140,938,009 | `dc8194c5b81cc92d18edc2788307fa8f203819d5d00193c3a8049d40a1e32acd` |
+| `dist/Satrine-Portable-1.6.5-win-x64.zip` | 184,137,821 | `cd465044a5097bf7e7fd8b8a8bda77590a9827701e257fdab0313171b1a4a762` |
+| `dist/Satrine-Standalone-1.6.5-win-x64.exe` | 123,432,170 | `1419ca03eceb73313ebbd6fb8653209399ffa665de242a0e2eddad37a766895b` |
+| `dist/Satrine-Browser-1.6.5.zip` | 140,930,356 | `65a3fbc29e4728abcdad2b92851ee47dafa5e1b3f0f74206d17331568a5b7ae8` |
+| `dist/win-unpacked/resources/app.asar` | 63,555,064 | `7eae373ab27418788fa3ffde8270ad87e6270a0675a16970f7e13b55214ce250` |
+
+- **Published release:** `node scripts/publish-update.mjs --notes-file dist/notes-1.6.5.txt`
+  exited 0, created GitHub release **v1.6.5** (id 496001513), uploaded
+  `Install-Satrine-1.6.5.exe` (140,938,009 bytes) and `update-manifest.json`, verified the
+  uploaded manifest and installer address, and committed the signed manifest to
+  `breakdown6509/satrine-updates@main`; the legacy feed read-back verified on the first try
+  (notes 1,672 characters). The other three files were uploaded with the release-assets API
+  (HTTP 201 each). The release holds 5 assets.
+- **Live update checks (no GitHub token):** `node scripts/check-update.mjs` on the first run
+  after the uploads exited 0 with 30 PASS lines and printed "ALL LIVE UPDATE CHECKS FOR SATRINE
+  1.6.5 PASSED".
+- **`npm run test:installer`:** exit 0, `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`,
+  "INSTALLER DEFAULT FOLDER CHECK PASSED": silent default-folder install of 1.6.5 over the 1.6.4
+  desktop copy, including launch through the Start Menu shortcut with a temporary data folder.
+- **Installed desktop copy (after `test:installer`):** installed `resources/app.asar` SHA-256
+  `7eae373a…` equals `dist/win-unpacked/resources/app.asar`; exe FileVersion 1.6.5,
+  ProductVersion 1.6.5.0; uninstall `DisplayVersion` 1.6.5 (key
+  `...\Uninstall\366049d3-243e-55d5-9e55-261339bf8862`); the installed asar reports version
+  1.6.5 with the Import Successful result assignments. The installed-exe `npm run test:e2e` run
+  passed 47 of 47, including the import step's "Import Successful" banner and toast checks and
+  the no-banner-before-import check. No Satrine process was left running.
+- **Not checked:** Import Successful in the installed copy by a manual click-through (the
+  installed-exe run is automated, with a temporary data folder); the Welcome page and Advanced
+  Mode results were checked by the dev-app e2e runs, not by a screenshot; the native file dialog
+  failure and cancel paths for the dialog banner are covered by code wiring assertions (the
+  cancel path shows no toast, as before); code signing.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and
