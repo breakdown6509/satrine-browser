@@ -1756,6 +1756,12 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Known limits after this change:** mouse gestures need the top-level page (a drag that
   starts inside a cross-origin iframe keeps the iframe's menu and runs no action); gestures
   stay off in Easy and Standard Mode and when the layout has them off.
+- **GitHub Actions and Pages:** "Unit tests" run 51666008691 and "pages build and deployment"
+  run 51666006420 succeeded for `fe60653` (the first run on `8d28a33` failed two new tests:
+  CRLF reads in source checks, and a PowerShell 7 module in `PSModulePath` that made
+  `Compress-Archive` write an incomplete zip with exit code 0; both fixed). The live Pages page
+  https://breakdown6509.github.io/satrine-browser/ shows "Download Satrine 1.6.7", "What's new
+  in 1.6.7" and "Version 1.6.7" with 19 mentions of 1.6.7 and four v1.6.7 download links.
 - **Not checked:** manual UI click-through and screenshots; page gestures on the installed
   1.6.7 copy; the portable zip PowerShell fallback inside a full portable build on this
   computer (the fallback ran directly with PowerShell in the probe and unit test); code

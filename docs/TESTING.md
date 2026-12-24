@@ -5017,6 +5017,17 @@ gained an `app-recovered` entry (log line `UI renderer gone: crashed`). A GPU pr
 | `dist/Satrine-Browser-1.6.7.zip` | 140,935,373 | `35c6b457515f9a3057fa712834e315dcc65c1cac98eea73882b6ec096e96a9f0` |
 | `dist/win-unpacked/resources/app.asar` | 63,578,986 | `0cbd23c0463e7097e5fcb5468de9d5048ec7bd6670372e1f5601f8a41bd95d16` |
 
+- **GitHub Actions and Pages:** the first "Unit tests" run on the release commit failed two
+  new tests: source checks in the bookmark icon and gesture tests read CRLF files from the
+  Windows checkout without normalizing line ends (fixed in `test/unit.test.mjs`), and the
+  PowerShell unzip check on the runner failed because `PSModulePath` pointed `powershell.exe`
+  at the PowerShell 7 Archive module (`Expand-Archive` error, exit code 0) and
+  `Compress-Archive` made a 189-byte zip without the file. The fallback command now uses .NET
+  `ZipFile.CreateFromDirectory` and the test extracts with `ZipFile.ExtractToDirectory`;
+  commit `fe60653` passed "Unit tests" run 51666008691 and "pages build and deployment" run
+  51666006420 (the docs commit that records these runs follows). Live
+  https://breakdown6509.github.io/satrine-browser/ shows "Download Satrine 1.6.7", "What's
+  new in 1.6.7" and "Version 1.6.7" with 19 mentions of 1.6.7 and four v1.6.7 download links.
 - **Not checked:** manual UI click-through and screenshots (the page-gesture step and the
   probe drive a real Electron window with synthetic input); page gestures on the installed
   1.6.7 copy (the gesture e2e step ran on the dev app; the installed copy ran the 47-check
