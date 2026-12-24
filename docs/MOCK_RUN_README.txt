@@ -100,5 +100,5 @@ Notes
 - The Password Vault, Tor and the Free VPN work only inside Satrine. They
   do not cover other apps on the computer.
 - File details for Install Satrine.exe:
-  Size:    140,938,009 bytes
-  SHA-256: dc8194c5b81cc92d18edc2788307fa8f203819d5d00193c3a8049d40a1e32acd
+  Size:    140,938,024 bytes
+  SHA-256: 07527ace02ab6cbd7a1b26ee784aef95cbd78c5ac54b7964a0025b0413aea72f

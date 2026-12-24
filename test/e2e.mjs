@@ -2515,6 +2515,17 @@ async function main() {
       assert.equal(sourceCount, 2, 'exactly the two fixture browsers should be listed');
       const historyBefore = (await getState()).history.length;
       assert.equal(await page.locator('#modal-root .import-result').count(), 0, 'no Import Successful message before an import runs');
+      const prevBounds = await app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && String(x.webContents.getURL()).includes('app/index.html'));
+        if (!w) return null;
+        const b = w.getBounds();
+        w.setSize(1000, 600);
+        return b;
+      });
+      await sleep(500);
+      await page.evaluate(() => { const body = document.querySelector('#modal-root .modal-body'); if (body) body.scrollTop = body.scrollHeight; });
+      const scrolledBefore = await page.evaluate(() => { const body = document.querySelector('#modal-root .modal-body'); return body ? body.scrollTop : 0; });
+      assert.ok(scrolledBefore > 0, 'the import dialog body is scrolled down before the import starts');
       await page.click('#modal-root [data-action="import-selected"]');
       const st = await waitFor(async () => {
         const s = await getState();
@@ -2544,6 +2555,23 @@ async function main() {
       }, 'import dialog shows Import Successful after the import is done', 10000, 100);
       assert.match(importBanner, /Import Successful/);
       assert.match(importBanner, /Imported 4 bookmarks and 4 history entries from 2 profiles/);
+      const bannerInView = await waitFor(async () => {
+        const value = await page.evaluate(() => {
+          const b = document.querySelector('#modal-root .import-result');
+          const body = document.querySelector('#modal-root .modal-body');
+          if (!b || !body) return null;
+          const br = b.getBoundingClientRect();
+          const vr = body.getBoundingClientRect();
+          return { visible: br.top >= vr.top - 1 && br.bottom <= vr.bottom + 1 && br.height > 0, scrollTop: body.scrollTop };
+        });
+        return value && value.visible && value.scrollTop === 0 ? value : null;
+      }, 'the Import Successful banner is scrolled into view at the top of the dialog', 5000, 100);
+      assert.equal(bannerInView.scrollTop, 0, 'the import dialog scrolls back to the top when the import result shows');
+      if (prevBounds) await app.evaluate(({ BrowserWindow }, b) => {
+        const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && String(x.webContents.getURL()).includes('app/index.html'));
+        if (w) w.setSize(b.width, b.height);
+      }, prevBounds);
+      await sleep(300);
       assert.ok(st.bookmarks.some((b) => b.url === pageUrl), 'existing bookmark must be kept');
       // Importing the same profiles again must not duplicate bookmarks or add older history.
       await page.click('#modal-root [data-action="import-selected"]');

@@ -9,9 +9,11 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 - **"Import Successful" after a bookmark import:** when a bookmark import finishes and worked,
   Satrine shows **Import Successful** with the result details. This covers the Import bookmarks
   dialog (other browser profiles and files), the Welcome page Bring your data step and the
-  Advanced Mode bookmark import (file or pasted text). The dialog keeps the message in view
-  until the next import, scan or close, and the toast also says Import Successful. The message is
-  never shown before an import finishes, or when an import fails or is canceled.
+  Advanced Mode bookmark import (file or pasted text). The dialog scrolls back to the top so the
+  banner is in view, and keeps it until the next import, scan or close; Advanced Mode keeps an
+  inline Import Successful status line in the bookmarks panel (also in Quiet Browsing Mode). The
+  toast also says Import Successful. The message is never shown before an import finishes, or
+  when an import fails or is canceled (a selection with no readable profile is an error).
 - **Release files:** the GitHub release `v1.6.5` holds the installer, portable zip, standalone
   exe and clean zip. Installed 1.5.x copies find 1.6.5 on the public legacy feed; installed 1.6.0
   and newer copies find it with Check for updates. The installer is not code-signed.

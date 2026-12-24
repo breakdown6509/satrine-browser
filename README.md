@@ -62,7 +62,8 @@ missing at start, the app runs the same checked setup again.
   `F11` full screen with `Esc` to return; private tabs; bookmarks bar and manager; history;
   downloads; find in page; zoom; PDF viewer; unpacked extensions; bookmark, history and password
   import from other browsers (a finished, successful bookmark import shows **Import Successful**
-  with the counts).
+  with the counts; the dialog scrolls the result into view, and Advanced Mode keeps an inline
+  Import Successful line in the bookmarks panel).
 - **Privacy:** free **Tor shield** and free **Free VPN** (Cloudflare WARP), both for browser
   traffic only; full **ad blocking** (EasyList, EasyPrivacy and uBlock Origin lists) and tracker
   blocking; HTTPS-Only mode; fingerprint shielding; camera, microphone, location, notification,

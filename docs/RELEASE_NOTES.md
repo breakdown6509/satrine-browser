@@ -9,13 +9,16 @@ worked. This installer is not code-signed (same as 1.6.4).
 ## Highlights
 
 - **Import Successful:** after a bookmark import completes and worked, Satrine shows **Import
-  Successful** with the counts (for example "Import Successful · Imported 4 bookmarks and 4
+  Successful** with the counts (for example "Import Successful — Imported 4 bookmarks and 4
   history entries from 2 profiles"). It appears in the Import bookmarks dialog (other browser
   profiles and files), the Welcome page Bring your data step and the Advanced Mode bookmark
   import (file or pasted text), and in a toast.
 - **Only when it worked:** the message is set after the import has finished and only when the
   import succeeded. It is cleared when a new import or scan starts, when an import fails, and
-  when the file dialog is canceled. The dialog keeps the result in view until then.
+  when the file dialog is canceled. The dialog scrolls back to the top so the result banner is
+  in view and keeps it there until then; Advanced Mode keeps an inline Import Successful status
+  line in the bookmarks panel, so the message also shows in Quiet Browsing Mode (errors always
+  show).
 - **All 1.6.4 features are included:** the improved bookmark website icons (letter fallback for
   damaged icons, no lost AVIF icons, no localhost or LAN icon lookups from public sites, batched
   icon saves, cache reuse after restart), the 1.6.3 bookmark website icons, the 1.6.2

@@ -6494,6 +6494,9 @@ async function importBrowserProfiles({ sourceIds = [], includeSettings = false, 
       collect();
     } catch (_) { /* use what was already collected */ }
   }
+  if (!profileSources.length) {
+    return { ok: false, error: 'None of the selected browser profiles could be read. Scan again and retry.' };
+  }
   const bookResult = addImportedBookmarks(entries);
   const historyResult = addImportedHistory(historyEntries);
   const settingsResult = includeSettings

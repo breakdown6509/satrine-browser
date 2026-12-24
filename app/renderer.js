@@ -1794,7 +1794,7 @@
       }
 
       const resultPart = importState.result
-        ? `<div class="import-result ok" role="status" aria-live="polite"><strong>${esc(importState.result.title || 'Import Successful')}</strong><span>${esc(importState.result.detail || '')}</span></div>`
+        ? `<div class="import-result ok" role="status" aria-live="polite"><strong>Import Successful</strong><span>${esc(importState.result)}</span></div>`
         : '';
       body = `${resultPart}${optionsPart}${listPart}
         <div class="import-html-row">
@@ -5690,13 +5690,13 @@
       if (passwordsFailed) parts.push(`· ${passwordsFailed} saved password${passwordsFailed === 1 ? '' : 's'} could not be read`);
       if (res.duplicatesRemoved) parts.push(duplicateBookmarksNote(res.duplicatesRemoved));
       const detail = `${parts.join(' ')} from ${profileCount} profile${profileCount === 1 ? '' : 's'}`;
-      importState.result = { title: 'Import Successful', detail };
+      importState.result = detail;
       showToast(`Import Successful — ${detail}`, 'success');
     } else {
       importState.result = null;
       showToast((res && res.error) || 'Could not import browser profiles.', 'error');
     }
-    if (modal && modal.type === 'import') renderModal();
+    if (modal && modal.type === 'import') { modal._scrollTop = 0; renderModal(); }
   }
 
   async function importHtml() {
@@ -5713,13 +5713,13 @@
       if (historyAdded) parts.push(`and ${historyAdded} history entr${historyAdded === 1 ? 'y' : 'ies'}`);
       if (res.duplicatesRemoved) parts.push(duplicateBookmarksNote(res.duplicatesRemoved));
       const detail = parts.join(' ');
-      importState.result = { title: 'Import Successful', detail };
+      importState.result = detail;
       showToast(`Import Successful — ${detail}`, 'success');
     } else {
       importState.result = null;
       if (res && !res.canceled) showToast(res.error || 'Could not import that bookmarks file.', 'error');
     }
-    if (modal && modal.type === 'import') renderModal();
+    if (modal && modal.type === 'import') { modal._scrollTop = 0; renderModal(); }
   }
 
   // -------------------------------------------------------------------------

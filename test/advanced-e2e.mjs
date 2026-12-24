@@ -582,6 +582,12 @@ async function run() {
       return /Import Successful/.test(t) ? t : null;
     }, 'the advanced bookmark import reports Import Successful', 8000, 100);
     assert.match(advImportToast, /Import Successful — Imported: \d+ new, \d+ updated\./);
+    const advImportStatus = await waitFor(async () => {
+      const t = await page.locator('#adv-bm-import-status').innerText().catch(() => '');
+      return /Import Successful/.test(t) ? t : null;
+    }, 'the bookmarks panel keeps an Import Successful status line (also shown in Quiet Mode)', 6000, 100);
+    assert.match(advImportStatus, /Import Successful/);
+    assert.match(advImportStatus, /Imported: \d+ new, \d+ updated\./);
     // Backup file on disk, export text via API
     await page.click('#modal-root [data-adv-action="bm-backup-now"]');
     await waitFor(async () => fs.existsSync(path.join(USER_DATA, 'bookmarks-adv-backups.json')), 'bookmark backup file written', 6000);

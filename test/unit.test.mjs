@@ -4017,34 +4017,42 @@ test('bookmark import shows Import Successful only after a successful import', (
   const renderer = readRel('app/renderer.js').replace(/\r\n/g, '\n');
   const welcome = readRel('app/welcome.js');
   const advanced = readRel('app/advanced-r1.js');
+  const mainJs = readRel('main.js').replace(/\r\n/g, '\n');
   const css = readRel('app/styles.css');
   const welcomeHtml = readRel('app/welcome.html');
-  // Bookmarks dialog: success result is set only in the ok branch, cleared when a new import starts.
+  // Bookmarks dialog: the result detail is set only in the ok branch and cleared when a new
+  // import or scan starts, and the dialog scrolls back to the top so the banner is in view.
   assert.ok(renderer.includes('includeSettings: false, includePasswords: false, result: null,') && renderer.includes('importState.result = null;'), 'the import state starts with no result and clears it before a new import or scan');
-  assert.equal((renderer.match(/importState\.result = \{ title: 'Import Successful', detail \};/g) || []).length, 2, 'both the profile import and the file import set the Import Successful result');
+  assert.equal((renderer.match(/importState\.result = detail;/g) || []).length, 2, 'both the profile import and the file import set the Import Successful result');
   assert.equal((renderer.match(/showToast\(`Import Successful — \$\{detail\}`, 'success'\);/g) || []).length, 2, 'both successful imports show Import Successful in the toast');
+  assert.equal((renderer.match(/if \(modal && modal\.type === 'import'\) \{ modal\._scrollTop = 0; renderModal\(\); \}/g) || []).length, 2, 'both imports reset the dialog scroll so the result banner is visible');
   const selectedBlock = renderer.slice(renderer.indexOf('async function importSelected()'), renderer.indexOf('async function importHtml()'));
   const htmlBlock = renderer.slice(renderer.indexOf('async function importHtml()'), renderer.indexOf('// Render: AI panel'));
   for (const [name, block, failMarker] of [['profile import', selectedBlock, "showToast((res && res.error) || 'Could not import browser profiles.', 'error');"], ['file import', htmlBlock, "showToast(res.error || 'Could not import that bookmarks file.', 'error');"]]) {
     const okAt = block.indexOf('if (res && res.ok) {');
-    const resultAt = block.indexOf("title: 'Import Successful'");
+    const resultAt = block.indexOf('importState.result = detail;');
     const failAt = block.indexOf(failMarker);
     const clearAt = block.lastIndexOf('importState.result = null;', failAt);
     assert.ok(okAt >= 0 && resultAt > okAt && failAt > resultAt && clearAt > resultAt, `${name}: Import Successful is set after the ok check and cleared on failure`);
     assert.ok(!block.slice(okAt, resultAt).includes('Import Successful'), `${name}: Import Successful is not set before the import finishes`);
   }
-  assert.ok(renderer.includes('class="import-result ok" role="status" aria-live="polite"><strong>${esc(importState.result.title || \'Import Successful\')}</strong>'), 'the Bookmarks dialog renders the Import Successful result banner');
+  assert.ok(renderer.includes('class="import-result ok" role="status" aria-live="polite"><strong>Import Successful</strong><span>${esc(importState.result)}</span></div>'), 'the Bookmarks dialog renders the Import Successful result banner with the escaped detail');
   assert.ok(css.includes('.import-result {') && css.includes('.import-result strong') && css.includes('body[data-theme="light"]:not(.high-contrast) .import-result {'), 'the import result banner has dark and light styles');
+  // A selection with no readable profile is an error, not a success.
+  assert.ok(mainJs.includes("if (!profileSources.length) {\n    return { ok: false, error: 'None of the selected browser profiles could be read. Scan again and retry.' };"), 'importing zero readable profiles returns an error');
   // Welcome page: Import Successful is set after the error return only.
   const errAt = welcome.indexOf('if (!res || !res.ok) {');
   const titleAt = welcome.indexOf("resultTitle.textContent = 'Import Successful';");
   assert.ok(errAt > 0 && titleAt > errAt, 'the Welcome page shows Import Successful only after the ok check');
   assert.ok(welcome.includes("resultTitle.className = 'bring-result-title';") && welcome.includes("resultDetail.className = 'bring-result-detail';") && welcomeHtml.includes('.bring-result.ok .bring-result-title {') && welcomeHtml.includes('.bring-result.ok .bring-result-detail {'), 'the Welcome result has a title line and a detail line');
-  // Advanced Mode: both bookmark import actions report Import Successful on ok only.
-  assert.equal((advanced.match(/Import Successful — Imported: \$\{res\.added\} new, \$\{res\.updated\} updated\./g) || []).length, 2, 'both Advanced Mode bookmark import actions show Import Successful');
+  // Advanced Mode: both bookmark import actions report Import Successful on ok only and keep an inline status line (also shown in Quiet Mode).
+  assert.equal((advanced.match(/C\.st\.bmImportResult = \{ detail: `Imported: \$\{res\.added\} new, \$\{res\.updated\} updated\.` \};/g) || []).length, 2, 'both Advanced Mode bookmark import actions store the Import Successful detail');
+  assert.equal((advanced.match(/C\.toast\(`Import Successful — \$\{C\.st\.bmImportResult\.detail\}`, 'success'\);/g) || []).length, 2, 'both Advanced Mode bookmark import actions show Import Successful in the toast');
+  assert.ok(advanced.includes('id="adv-bm-import-status" role="status" aria-live="polite">${C.pill(\'Import Successful\', \'ok\')}<span class="adv-hint" style="margin:0">${C.h(st.bmImportResult.detail)}</span>'), 'the bookmarks panel shows an inline Import Successful status with the escaped detail');
   const advFileLine = advanced.split('\n').find((line) => line.includes("R.actions['bm-import-file']")) || '';
   const advTextLine = advanced.split('\n').find((line) => line.includes("R.actions['bm-import-text']")) || '';
   for (const line of [advFileLine, advTextLine]) {
-    assert.ok(line.includes('Import Successful') && line.indexOf('Import Successful') > line.indexOf('if (res.ok)') && line.indexOf('Import Successful') < line.lastIndexOf("'error')"), 'the Advanced Mode Import Successful toast is in the ok branch, not the error branch');
+    assert.ok(line.includes('Import Successful') && line.indexOf('Import Successful') > line.indexOf('if (res.ok)') && line.indexOf('Import Successful') < line.lastIndexOf("'error')"), 'the Advanced Mode Import Successful message is shown in the ok branch, not the error branch');
+    assert.ok(line.indexOf('C.st.bmImportResult = null;') > 0 && line.indexOf('C.st.bmImportResult = null;') < line.indexOf("await C.call("), 'the Advanced Mode Import Successful status is cleared before a new import');
   }
 });
