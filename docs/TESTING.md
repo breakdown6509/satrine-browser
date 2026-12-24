@@ -3045,6 +3045,133 @@ make sure to update all github information and files to the latest".
   pages read the same switches); the portable folder and clean zip on a clean PC; code signing
   (still not configured, SmartScreen may warn).
 
+## 1ax. Bookmark website icons and release 1.6.3 (December 24, 2026)
+
+- **Request:** "also add the official website icons to the bookmarks if available instead of the
+  Letter".
+- **Implementation (commit `15d9954`):**
+  - `lib/bookmark-icons.js` (new, pure helpers): `iconOrigin` (http/https origin only;
+    javascript:, file:, data: and bad URLs give no origin), `parseIconLinks` (`<link rel="icon">`
+    and `shortcut icon` links first, then `apple-touch-icon` / `precomposed`, relative links
+    resolved against the page address, inline `data:image` icons checked, `mask-icon`,
+    stylesheets, preload and unsafe links ignored, at most 4 candidates), `dataUrlForIcon` (byte
+    sniffing and canonical base64 data URL for PNG, JPEG, GIF, ICO, WebP, BMP and a sanitized
+    static SVG: no script, event handlers, foreignObject, external href/use, `url(...)`, style
+    imports, doctype entities; max 64 KB, SVG max 24 KB, page HTML max 250 KB), `sanitizeIconDataUrl`
+    (re-checks stored data URLs and rewrites the real image type) and `cleanIconCache` (drops bad
+    origins and bad data, misses only for origins without an icon, newest 400 entries).
+  - `main.js`: constants `BOOKMARK_ICONS_FILE` (`bookmark-icons.json` in the data folder), TTLs
+    30 days for icons and 24 h for misses, 250 origins per run, concurrency 3. A dedicated
+    in-memory session `session.fromPartition('satrine-bookmark-icons', { cache: false })` with the
+    normal user agent and denied permissions is added to `proxySessions()`, so icon requests
+    follow Tor, Free VPN or direct. `applyProxy()` calls `scheduleBookmarkIcons(600)`, so icons
+    load only when `activeRouteReady()` (after Tor is ready); `saveBookmarks()` resets
+    `lastSentCollections.icons = -1` and schedules a run. Fetch order per origin: GET `<origin>/`
+    HTML (credentials omitted, no-store, 7–8 s timeouts, 250 KB limit) → first valid icon link,
+    else GET `<origin>/favicon.ico`. No third-party icon host is contacted; responses are read
+    with a byte cap. State carries `bookmarkIcons` (origin → data URL) only when `iconsRev`
+    changes; dashboard favorites get `iconImage`; cache loads at startup and is saved after each
+    run. Log line: `Bookmark icons: N website icon(s) loaded, M not available.`
+  - `app/renderer.js`: `bookmarkIconForUrl()` and `bookmarkBadgeHtml()` pick the website icon
+    first, else the custom bookmark letters (dialog) or the colored site letter. The bar, the
+    Bookmarks dialog, and the overflow menu use it. The native menu needs PNG data URLs, so
+    `bookmarkFaviconPng()` draws the icon on a 32×32 canvas (cached) and `bookmarkMenuIcon()`
+    falls back to `bookmarkLetterIcon()`. `app/styles.css`: `.bm-letter.has-favicon` (17×17 px)
+    and `.row-favicon.has-favicon` (28×28 px) keep the badge size with a white tile and inset
+    border so dark icons stay visible; the image is `object-fit: contain`.
+  - `app/tab-preload.js` and `app/newtab.html`: homepage favorites (My Favorite Websites) show the
+    icon image in `.dash-fav-icon.has-icon` (white tile, 7 px inner radius; Easy Mode padding 9 px)
+    and keep the letter badge when there is no icon. History and tab badges are unchanged.
+- **Tests:**
+  - `test/unit.test.mjs`: 2 new tests (icon helpers; main, renderer, CSS, newtab and preload
+    wiring, and no third-party icon host). The bookmark overflow wiring assertion follows
+    `bookmarkOverflowItems.map(async (b) => {`. Version check in `test/adblock.test.mjs` is
+    1.6.3. Total 151 unit tests, 151 pass, exit 0.
+  - `test/bookmark-overflow-e2e.mjs` now serves a 16×16 PNG at `/official-icon.png` with
+    `<link rel="icon">` on the first local website, and a second local website on another port
+    with no icon. New checks: the icon is fetched as a PNG data URL; all 12 bar chips show the
+    icon (0 letters) at 17×17 px and the image is loaded; every More menu item uses a 32×32 PNG
+    native icon; a second website without an icon keeps the `N` letter (state has no icon for it,
+    the existing 12 keep theirs); `bookmark-icons.json` holds the icon and a miss for the other
+    origin; the More menu with mixed icons lists hidden bookmarks with PNG icons; the Bookmarks
+    dialog shows 12 icons (28×28 px, loaded) and 2 `N` letters; homepage favorites show the icon
+    image for the icon site and the `N` letter for the plain site. 41 checks in total.
+    `npm run test:bookmark-overflow` on the dev app: 41 of 41 pass, exit 0.
+  - Packaged build (`SATRINE_E2E_EXE=dist/win-unpacked/Satrine Browser.exe`): 41 of 41 pass.
+  - Installed desktop copy (`SATRINE_E2E_EXE=C:\Users\Twist\AppData\Local\Programs\Satrine
+    Browser\Satrine Browser.exe`, temporary data folder): 41 of 41 pass. The first try timed out
+    because a packaged/installed build lists the new tab view before the browser UI window, so
+    `app.firstWindow()` returned the new tab page; the test now waits for the page whose URL holds
+    `app/index.html` (follow-up commit).
+  - `npm run test:e2e`: 47 of 47 pass; `npm run test:update`: 26 of 26 pass.
+  - Visual check: temporary screenshots (deleted) of the dev app with three local icon designs
+    and one plain site showed the icons in the bar and the dialog, the white tiles, and the
+    homepage favorites card with three icons and one `P` letter tile.
+- **Version bump:** `package.json` and both top-level fields of `package-lock.json` 1.6.2 → 1.6.3;
+  `test/adblock.test.mjs` checks `pkg.version === '1.6.3'`.
+- **Docs updated in `15d9954`:** `CHANGELOG.md`, `docs/RELEASE_NOTES.md` (1.6.3 section),
+  `README.md` (1.6.3 links, bookmark icons feature, data folder, security wording about tab and
+  history letters, tests count), `docs/index.html` (hero, download cards, "What's new in 1.6.3",
+  change log 1.6.3), `docs/SEARCH_ENGINE.md` (151 tests), `docs/MOCK_RUN_README.txt` (1.6.3 notes
+  and installer hash, used inside the clean zip).
+- **Build (from `15d9954`, `npm run dist && npm run portable && npm run standalone`, exit 0):**
+  electron-builder 26.18.0, Electron 45.8.2, unsigned. `python scripts/make-clean-zip.py`: two
+  top-level files, CRC clean, README with CRLF (5,164 bytes, 98 CRLF ends). The packaged
+  `app.asar` reports version 1.6.3 and holds `lib/bookmark-icons.js`, the `satrine-bookmark-icons`
+  session in `main.js`, `bookmarkBadgeHtml` in `app/renderer.js` and `fav.iconImage` in
+  `app/tab-preload.js`.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `dist/Install Satrine.exe` | 140,935,926 | `806a7c126e2af3f8492380aa4636866c033d2b88f92887041db9a4d745043f3d` |
+| `dist/Satrine-Portable-1.6.3-win-x64.zip` | 184,135,510 | `8b3cb619ae6511297b0c64c3756e688f5fab41a81fa689644f004ae88bb02eb3` |
+| `dist/Satrine-Standalone-1.6.3-win-x64.exe` | 123,433,566 | `976106f13679c27eb6fc5188ceab2a05af3fba873133396b306e4ea295ccde3c` |
+| `dist/Satrine-Browser-1.6.3.zip` | 140,928,126 | `bccb262a34ea80cf3afd84b8eb292cdb7dac0bf52a81949e64bd7ec26d90d434` |
+| `dist/win-unpacked/resources/app.asar` | 63,546,064 | `4e166c48e3c9c1f1aba64696ba7902c56d60c29351e0744e1b7e42e97252a160` |
+
+- **Published release:** `node scripts/publish-update.mjs --notes-file dist/notes-1.6.3.txt`
+  exited 0, created GitHub release **v1.6.3** (id 495932976), uploaded the installer
+  (`Install-Satrine-1.6.3.exe`, 140,935,926 bytes) and `update-manifest.json` (1,591 bytes,
+  SHA-256 `8a47b29a37b92c12946f436387846316acdfdf03b277838b9d2ea27180c63e11`), verified the
+  uploaded manifest and installer address, and committed the signed manifest to
+  `breakdown6509/satrine-updates@main`; the legacy feed read-back verified on the first try
+  (notes 1,176 characters). The other three files were uploaded with the release-assets API (HTTP
+  201 each): `Satrine-Portable-1.6.3-win-x64.zip`, `Satrine-Standalone-1.6.3-win-x64.exe`,
+  `Satrine-Browser-1.6.3.zip`. The release now holds 5 assets; GitHub's sha256 digests of the four
+  binaries equal the local SHA-256 values above.
+- **Live update checks (no GitHub token):** the first `node scripts/check-update.mjs` right after
+  the uploads exited 1 with 15 failures because GitHub's unauthenticated releases list did not yet
+  show the three new assets (the release lookup a moment later showed all 5). The rerun exited 0
+  with 29 PASS lines: releases list, `selectGithubUpdate` picks v1.6.3 for 1.6.2 / 1.5.x, 1.6.3
+  is up to date, installer address, release manifest and legacy feed verify (version 1.6.3), the
+  release body equals the signed notes, and all four binaries answer HEAD 200 with matching
+  length, digest and size.
+- **`npm run test:installer`:** exit 0, `INSTALL_CHECK_PASS=38`, `INSTALL_CHECK_FAILS=0`,
+  "INSTALLER DEFAULT FOLDER CHECK PASSED": silent default-folder install of 1.6.3 over the 1.6.2
+  desktop copy; files, app.asar hash, exe version, registry, Desktop and Start Menu shortcuts,
+  uninstall entry, launch through the Start Menu shortcut with a temporary data folder and clean
+  close all passed.
+- **Installed desktop copy (after `test:installer`):** installed `resources/app.asar` SHA-256
+  `4e166c48…` equals `dist/win-unpacked/resources/app.asar`; exe FileVersion 1.6.3,
+  ProductVersion 1.6.3.0; uninstall entry `DisplayVersion` 1.6.3, `UninstallString` runs the
+  installed uninstaller with `/currentuser`; install registry `InstallLocation`
+  `C:\Users\Twist\AppData\Local\Programs\Satrine Browser`, `KeepShortcuts` true; Desktop
+  (`C:\Users\Twist\OneDrive\Desktop\Satrine Browser.lnk`) and Start Menu shortcuts target the
+  installed exe. The installed asar reports version 1.6.3 and holds `lib/bookmark-icons.js`,
+  `bookmarkBadgeHtml` and the icon session. The installed-exe `bookmark-overflow-e2e` run (above)
+  passed 41 of 41 with a temporary data folder; no Satrine process was left running, and the real
+  user data folder was not changed.
+- **GitHub Pages live check:** https://breakdown6509.github.io/satrine-browser/ shows "Download
+  Satrine 1.6.3", "What's new in 1.6.3", "Version 1.6.3", the 1.6.3 download links and "Bookmark
+  website icons" (14 mentions of 1.6.3; the remaining 1.6.2 mentions are the historical label and
+  change log entry). GitHub Actions "Unit tests" passed for `15d9954` (run 51562139547) and the
+  Pages deployment succeeded (run 51562137254).
+- **Not checked:** icons from real Internet websites (the icon tests use local HTTP test
+  websites), icon fetching through a live Tor or Free VPN connection (the code only schedules a
+  run after the route is ready and uses the shared proxy session list), HTTPS icon downloads on
+  the real web, and a Windows cold start after installing. Code signing is still not configured,
+  so SmartScreen may warn.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

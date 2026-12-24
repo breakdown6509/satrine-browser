@@ -1550,3 +1550,29 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   graphical assisted Setup wizard with `/currentuser /D=<folder>` (the switches were run on the
   real installer in silent mode and come from the electron-builder templates), portable and
   clean zip on a clean PC, code signing.
+
+## 45. Bookmark website icons and release 1.6.3 (December 24, 2026)
+
+- **Request:** "also add the official website icons to the bookmarks if available instead of the
+  Letter".
+- **Implementation (commit `15d9954`):** new `lib/bookmark-icons.js` (origin key, icon link
+  parser, image byte checks and SVG sanitizing, data URL check, cache cleanup) and a main-process
+  fetcher in `main.js` that asks the bookmarked website itself for its icon (`<link rel="icon">`
+  or apple-touch links in the page, then `/favicon.ico`) through a dedicated in-memory session
+  that follows Tor, Free VPN or direct, with no cookies, no third-party icon service, byte limits
+  and a 30-day cache in `bookmark-icons.json`. The bar, Bookmarks dialog and More menu use the
+  icon in place of the letter; the native menu gets a 32×32 PNG converted on a canvas; homepage
+  favorites show `iconImage`; a website without an icon keeps the letter badge. Version 1.6.3 in
+  `package.json`, `package-lock.json` and `test/adblock.test.mjs`; release docs, GitHub Pages site
+  and clean-zip README updated; built the four files, published release v1.6.3 (id 495932976)
+  with all five assets and updated the legacy feed.
+- **Checks:** unit 151 of 151; `npm run test:bookmark-overflow` 41 of 41 on the dev app, the
+  packaged `win-unpacked` exe and the installed 1.6.3 desktop copy; `npm run test:e2e` 47 of 47;
+  `npm run test:update` 26 of 26; live no-token update checks 29 of 29; `npm run test:installer`
+  38 of 38 (installed 1.6.3 over the desktop copy, asar hash equals the build, FileVersion 1.6.3,
+  registry and shortcuts correct); installed copy e2e shows the local website icon in the bar,
+  menu, dialog and homepage and the letter fallback; GitHub Pages live page shows 1.6.3; GitHub
+  Actions "Unit tests" passed for `15d9954` (run 51562139547).
+- **Audit:** pending.
+- **Not checked:** icons from real Internet websites, live Tor / Free VPN icon fetches, HTTPS
+  icon downloads, code signing.

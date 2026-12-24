@@ -183,7 +183,13 @@ const opts = { cwd: ROOT, env, timeout: 60000 };
 if (EXE) { opts.executablePath = EXE; opts.args = []; } else { opts.args = [ROOT]; }
 const app = await electron.launch(opts);
 try {
-  const page = await app.firstWindow();
+  // A packaged or installed build can list the new tab view before the browser UI window.
+  let page = await app.firstWindow();
+  for (let i = 0; i < 40 && !String(page.url()).includes('app/index.html'); i += 1) {
+    const mainPage = app.windows().find((p) => String(p.url()).includes('app/index.html'));
+    if (mainPage) { page = mainPage; break; }
+    await sleep(250);
+  }
   await page.waitForSelector('#address-input', { timeout: 30000 });
   await sleep(1200);
 
