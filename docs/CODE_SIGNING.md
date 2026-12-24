@@ -109,9 +109,9 @@ Windows Explorer also shows **Digital Signatures** on the file Properties window
 ## 4. Two keys are different
 
 - **Code signing certificate:** proves who built the installer (this file). Uses `CSC_LINK`.
-- **Update manifest key:** `keys/update-private.pem` (not committed) signs `update-manifest.json`
-  for automatic updates. It is a separate key (`scripts/make-update-manifest.cjs`). A code signing
-  certificate does not replace it.
+- **Update manifest key:** `keys/satrine-update-private.pem` (not committed) signs
+  `update-manifest.json` for automatic updates (`scripts/make-update-manifest.cjs`). A code
+  signing certificate does not replace it.
 
 ## 5. If signing fails
 

@@ -630,16 +630,21 @@ function isTrustedSender(event) {
 // ---------------------------------------------------------------------------
 // Application updates
 // ---------------------------------------------------------------------------
-// The feed address comes from SATRINE_UPDATE_FEED at start time, or from the
-// public signed feed in lib/updater.js (DEFAULT_UPDATE_FEED_URL) when the
-// environment variable is not set. Satrine checks this feed automatically a few
-// seconds after it starts and then every 6 hours; when a newer version is ready
-// it shows the update bar with the Update Satrine button. When no feed is set,
-// the Updates section in Settings says so plainly instead of pretending to
-// check. Every manifest must carry a valid Ed25519 signature from the Satrine
-// key in lib/updater.js, and the downloaded file must match the signed size
-// and SHA-256 fingerprint before the installer is allowed to start.
-const UPDATE_FEED_URL = String(process.env.SATRINE_UPDATE_FEED || updaterLib.DEFAULT_UPDATE_FEED_URL || '').trim();
+// By default Satrine checks the public GitHub releases of Satrine Browser
+// (updaterLib.GITHUB_RELEASES_URL). A release can carry the installer and the signed
+// update-manifest.json file; when the signed list is missing, the GitHub SHA-256
+// fingerprint (the asset digest) and the size are used. SATRINE_UPDATE_FEED points
+// Satrine at a signed manifest file instead (local tests and other feeds), and
+// SATRINE_UPDATE_GITHUB_API replaces the GitHub releases address (local tests only).
+// Satrine checks automatically a few seconds after it starts and then every 6 hours;
+// a newer version shows the update bar with the Update Satrine button. Check for
+// updates in Settings asks GitHub, then downloads, checks and starts the installer
+// automatically. Every signed manifest must pass its Ed25519 check, and the downloaded
+// file must match the size and SHA-256 fingerprint before the installer can start.
+const UPDATE_FEED_URL = String(process.env.SATRINE_UPDATE_FEED || '').trim();
+const UPDATE_GITHUB_API_URL = String(process.env.SATRINE_UPDATE_GITHUB_API || updaterLib.GITHUB_RELEASES_URL || '').trim();
+const UPDATE_USES_GITHUB = !UPDATE_FEED_URL && Boolean(UPDATE_GITHUB_API_URL);
+const UPDATE_RELEASES_MAX_BYTES = 2 * 1024 * 1024;
 const UPDATE_DOWNLOAD_DIR = path.join(USER_DATA_DIR, 'updates');
 const UPDATE_STATUSES_BUSY = new Set(['checking', 'downloading', 'installing']);
 
@@ -663,7 +668,12 @@ let verifiedUpdateFile = ''; // downloaded installer that passed the SHA-256 che
 
 // Loopback HTTP is allowed only for a local test feed; all other feeds must be HTTPS.
 function updateAllowsLoopback() {
-  return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//i.test(UPDATE_FEED_URL);
+  const urls = [UPDATE_FEED_URL, UPDATE_USES_GITHUB ? UPDATE_GITHUB_API_URL : ''];
+  return urls.some((url) => /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//i.test(url));
+}
+
+function updateConfigured() {
+  return Boolean(UPDATE_FEED_URL) || UPDATE_USES_GITHUB;
 }
 
 function updatePublicKey() {
@@ -675,7 +685,8 @@ function updatePayload() {
   return {
     ...updateState,
     currentVersion: app.getVersion(),
-    configured: Boolean(UPDATE_FEED_URL),
+    configured: updateConfigured(),
+    source: UPDATE_FEED_URL ? 'feed' : 'github',
     autoCheck: settings.autoUpdateCheck !== false,
     canCheck: !UPDATE_STATUSES_BUSY.has(updateState.status),
     canDownload: Boolean(pendingUpdate) && !verifiedUpdateFile && (updateState.status === 'available' || updateState.status === 'error'),
@@ -703,6 +714,83 @@ function friendlyUpdateError(err, fallback) {
   return raw || fallback;
 }
 
+// Run one update network task with a 15 second limit. The controller aborts the fetch when
+// the time is over, so a stuck server cannot hold the update check.
+async function withUpdateTimeout(task, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => { try { controller.abort(); } catch (_) { /* ignore */ } }, timeoutMs);
+  try {
+    return await task(controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchFeedManifest() {
+  const allowLocalHttp = updateAllowsLoopback();
+  if (!updaterLib.isHttpsUrl(UPDATE_FEED_URL, { allowLocalHttp })) {
+    throw new Error('The update address is not a secure HTTPS address.');
+  }
+  return withUpdateTimeout(async (signal) => {
+    const res = await net.fetch(UPDATE_FEED_URL, { cache: 'no-store', signal });
+    if (!res.ok) throw new Error(`The update server answered with code ${res.status}.`);
+    const text = await res.text();
+    const checked = updaterLib.verifyUpdateManifest(text, { publicKeyPem: updatePublicKey(), allowLocalHttp });
+    if (!checked.ok) throw new Error(checked.error);
+    return checked.manifest;
+  });
+}
+
+// Read the releases of the Satrine Browser GitHub repository and return the manifest for the
+// newest release that is newer than this copy, or null when this copy is up to date.
+// A release with the signed update-manifest.json asset uses that signed list (the signature,
+// version, download address, size and fingerprint must all match the GitHub release). A
+// release without it uses the installer asset and the SHA-256 digest GitHub reports for it.
+async function fetchGithubManifest() {
+  const allowLocalHttp = updateAllowsLoopback();
+  if (!updaterLib.isHttpsUrl(UPDATE_GITHUB_API_URL, { allowLocalHttp })) {
+    throw new Error('The GitHub update address is not a secure HTTPS address.');
+  }
+  return withUpdateTimeout(async (signal) => {
+    let res;
+    try {
+      res = await net.fetch(UPDATE_GITHUB_API_URL, {
+        cache: 'no-store',
+        signal,
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Satrine-Browser', 'X-GitHub-Api-Version': '2022-11-28' },
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      throw new Error('GitHub could not be reached. Check your internet connection and try again.');
+    }
+    if (res.status === 403 || res.status === 429) {
+      throw new Error(`GitHub refused the update check (code ${res.status}). The GitHub request limit may be reached. Try again later.`);
+    }
+    if (res.status === 404) throw new Error('GitHub did not answer with Satrine releases (code 404).');
+    if (!res.ok) throw new Error(`GitHub answered with code ${res.status} when Satrine checked for updates.`);
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > UPDATE_RELEASES_MAX_BYTES) throw new Error('GitHub sent more update information than Satrine can read.');
+    let releases = null;
+    try { releases = JSON.parse(text); } catch (_) { throw new Error('GitHub sent update information that could not be read.'); }
+    const picked = updaterLib.selectGithubUpdate(releases, app.getVersion(), { allowLocalHttp });
+    if (!picked.ok) throw new Error(picked.error);
+    if (!picked.candidate) return null;
+    const candidate = picked.candidate;
+    if (!candidate.manifestUrl) return updaterLib.manifestFromGithubRelease(candidate);
+    const manifestRes = await net.fetch(candidate.manifestUrl, { cache: 'no-store', signal });
+    if (!manifestRes.ok) throw new Error(`The signed update list on GitHub answered with code ${manifestRes.status}.`);
+    const manifestText = await manifestRes.text();
+    const checked = updaterLib.verifyUpdateManifest(manifestText, { publicKeyPem: updatePublicKey(), allowLocalHttp });
+    if (!checked.ok) throw new Error(checked.error);
+    const signed = checked.manifest;
+    if (signed.version !== candidate.version) throw new Error('The signed update list does not match the GitHub release version.');
+    if (signed.url !== candidate.installer.url) throw new Error('The signed update list does not match the GitHub installer file.');
+    if (candidate.installer.sha256 && signed.sha256 !== candidate.installer.sha256) throw new Error('The signed update list fingerprint does not match the GitHub installer file.');
+    if (signed.size !== candidate.installer.size) throw new Error('The signed update list size does not match the GitHub installer file.');
+    return signed;
+  });
+}
+
 async function checkForUpdates() {
   if (updateState.status === 'checking') return { ok: false, error: 'Satrine is already checking for updates.' };
   if (updateState.status === 'downloading') return { ok: false, error: 'Wait for the update download to finish.' };
@@ -714,35 +802,28 @@ async function checkForUpdates() {
     status: 'idle', currentVersion: current, latestVersion: '', notes: '', publishedAt: '',
     progress: 0, receivedBytes: 0, totalBytes: 0, error: '', fileName: '', verified: false, installing: false, checkedAt: Date.now(),
   };
-  if (!UPDATE_FEED_URL) {
+  if (!updateConfigured()) {
     updateState.status = 'unconfigured';
     updateState.error = 'This build of Satrine has no update source, so updates cannot be checked.';
     broadcastUpdate();
     broadcast();
     return { ok: false, unconfigured: true, error: updateState.error };
   }
-  const allowLocalHttp = updateAllowsLoopback();
-  if (!updaterLib.isHttpsUrl(UPDATE_FEED_URL, { allowLocalHttp })) {
-    setUpdateFailure('The update address is not a secure HTTPS address.');
-    broadcastUpdate();
-    broadcast();
-    return { ok: false, error: updateState.error };
-  }
   updateState.status = 'checking';
   broadcastUpdate();
-  const controller = new AbortController();
-  const timer = setTimeout(() => { try { controller.abort(); } catch (_) { /* ignore */ } }, 15000);
   try {
-    const res = await net.fetch(UPDATE_FEED_URL, { cache: 'no-store', signal: controller.signal });
-    if (!res.ok) throw new Error(`The update server answered with code ${res.status}.`);
-    const text = await res.text();
-    const checked = updaterLib.verifyUpdateManifest(text, { publicKeyPem: updatePublicKey(), allowLocalHttp });
-    if (!checked.ok) throw new Error(checked.error);
-    const manifest = checked.manifest;
+    const manifest = UPDATE_FEED_URL ? await fetchFeedManifest() : await fetchGithubManifest();
+    updateState.checkedAt = Date.now();
+    if (!manifest) {
+      updateState.latestVersion = current;
+      updateState.status = 'uptodate';
+      broadcastUpdate();
+      broadcast();
+      return { ok: true, status: 'uptodate', version: current };
+    }
     updateState.latestVersion = manifest.version;
     updateState.notes = manifest.notes;
     updateState.publishedAt = manifest.publishedAt;
-    updateState.checkedAt = Date.now();
     if (updaterLib.compareVersions(manifest.version, current) <= 0) {
       updateState.status = 'uptodate';
       broadcastUpdate();
@@ -761,9 +842,26 @@ async function checkForUpdates() {
     broadcastUpdate();
     broadcast();
     return { ok: false, error: updateState.error };
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+// Settings > Updates > Check for updates: ask GitHub and, when a newer GitHub release is
+// uploaded, download it, check its size and fingerprint, and start the installer at once.
+// A custom SATRINE_UPDATE_FEED (signed test feed) keeps the separate check, download and
+// install steps.
+async function checkAndInstallUpdate() {
+  const checked = await checkForUpdates();
+  if (!checked || !checked.ok || checked.status !== 'available' || !pendingUpdate) return checked;
+  if (!UPDATE_USES_GITHUB) return checked;
+  const version = pendingUpdate.version;
+  const downloaded = await downloadUpdate();
+  if (!downloaded || !downloaded.ok) return downloaded;
+  if (PORTABLE_ROOT) return { ok: true, status: 'downloaded', version, installSupported: false };
+  const installed = await installUpdate();
+  if (!installed || !installed.ok) {
+    return { ok: false, status: 'downloaded', version, downloaded: true, error: (installed && installed.error) || 'Satrine could not start the update installer.' };
+  }
+  return { ok: true, status: 'installing', version };
 }
 
 async function downloadUpdate() {
@@ -775,6 +873,12 @@ async function downloadUpdate() {
   const allowLocalHttp = updateAllowsLoopback();
   if (!updaterLib.isHttpsUrl(manifest.url, { allowLocalHttp })) {
     setUpdateFailure('The update download address is not secure. Satrine will not download this update.');
+    broadcastUpdate();
+    broadcast();
+    return { ok: false, error: updateState.error };
+  }
+  if (UPDATE_USES_GITHUB && !updaterLib.isGithubAssetUrl(manifest.url, { allowLocalHttp })) {
+    setUpdateFailure('The update download address is not a Satrine GitHub release file. Satrine will not download this update.');
     broadcastUpdate();
     broadcast();
     return { ok: false, error: updateState.error };
@@ -929,7 +1033,7 @@ function stopAutoUpdateChecks() {
 }
 
 function autoUpdateChecksEnabled() {
-  return process.env.SATRINE_DISABLE_AUTO_UPDATE !== '1' && settings.autoUpdateCheck !== false && Boolean(UPDATE_FEED_URL);
+  return process.env.SATRINE_DISABLE_AUTO_UPDATE !== '1' && settings.autoUpdateCheck !== false && updateConfigured();
 }
 
 function runAutoUpdateCheck() {
@@ -6489,6 +6593,11 @@ function registerIpc() {
   ipcMain.handle('update:check', async (event) => {
     if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
     return checkForUpdates();
+  });
+
+  ipcMain.handle('update:checkAndInstall', async (event) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed.' };
+    return checkAndInstallUpdate();
   });
 
   ipcMain.handle('update:download', async (event) => {

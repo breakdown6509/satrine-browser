@@ -141,6 +141,7 @@ contextBridge.exposeInMainWorld('satrine', {
   clearData: (scope, range) => ipcRenderer.invoke('app:clearData', { scope, range: range || 'all' }),
   updateGetState: () => ipcRenderer.invoke('update:getState'),
   updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateCheckAndInstall: () => ipcRenderer.invoke('update:checkAndInstall'),
   updateDownload: () => ipcRenderer.invoke('update:download'),
   updateInstall: () => ipcRenderer.invoke('update:install'),
   zoom: (direction) => ipcRenderer.invoke('app:zoom', { direction }),

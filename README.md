@@ -45,6 +45,7 @@ npm run portable   # builds the portable folder and zip in dist/
 npm run standalone # builds the single-file app in dist/
 npm run test:google-signin # Google sign-in bar check on the real GitHub and Google pages
 npm run test:phase1       # tab search, vertical tabs and restore-last-session check (22 checks, dev app)
+npm run test:update       # GitHub releases update check with a local mock GitHub API (26 checks, dev app)
 ```
 
 `npm install` runs `scripts/setup.mjs`. It downloads the Tor Expert Bundle and the `usque` Free VPN
@@ -72,7 +73,8 @@ missing at start, the app runs the same checked setup again.
 - **Security:** **Password Vault** (Windows DPAPI encryption, master password, Windows Hello
   one-tap unlock, one-time codes, weak and reused password checks, import/export, Forgotten
   Password Assistant); **Satrine Safe Browsing** warnings; **Satrine Rescue**; local **Satrine
-  Family Assist**; **Back up my Satrine** and **Restore my Satrine**; signed automatic updates.
+  Family Assist**; **Back up my Satrine** and **Restore my Satrine**; automatic updates from the
+  Satrine Browser GitHub releases.
 - **Look and feel:** 14 themes, custom accent color, background image, light and high contrast
   styles; **Easy, Standard and Advanced Modes**; text size, interface scaling and reduced motion;
   a Welcome page and first-time setup card.
@@ -158,9 +160,14 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
   app icon. **Code signing:** `npm run dist:signed` signs the build with `CSC_LINK` and
   `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and then checks the signatures. How to get a
   certificate and where to put it: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
-- **Tests:** `npm test` runs 139 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
-  Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar, and `npm run test:phase1`
-  runs 22 checks of tab search, vertical tabs and the restore bar.
+- **Tests:** `npm test` runs 140 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
+  Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar,
+  `npm run test:phase1` runs 22 checks of tab search, vertical tabs and the restore bar, and
+  `npm run test:update` runs 26 checks of the GitHub releases update check.
+- **Updates:** Satrine reads the public GitHub releases of `breakdown6509/satrine-browser`.
+  Check for updates in Settings downloads and starts the installer at once when a newer release
+  is uploaded; `npm run publish:update` uploads the installer and the signed
+  `update-manifest.json` to a new release.
   `npm run test:standalone` and `npm run test:installer` check the built files. Set
   `SATRINE_E2E_EXE` to a packaged exe to test a build. Full results and hashes are in
   [docs/TESTING.md](docs/TESTING.md). GitHub Actions runs `npm run test:unit` on every push

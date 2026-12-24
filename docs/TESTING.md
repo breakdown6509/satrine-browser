@@ -2504,6 +2504,57 @@ with Restore last session and Start fresh, vertical strip styles (page area shif
   30 seconds). No installer or build was made; the installed app stays at 1.5.0 until the 1.6.0
   build at the end of the plan.
 
+## 1ar. Updates from GitHub releases (December 24, 2026)
+
+Start of 1.6.0, still before the 1.6.0 build. The default update source changed from the empty
+`breakdown6509/satrine-updates` feed (which answered HTTP 404 in Settings) to the public GitHub
+releases of `breakdown6509/satrine-browser`.
+
+- **`lib/updater.js`:** `GITHUB_UPDATE_REPO`, `GITHUB_RELEASES_URL`
+  (`https://api.github.com/repos/breakdown6509/satrine-browser/releases?per_page=30`),
+  `GITHUB_RELEASE_DOWNLOAD_PREFIX`, `GITHUB_MANIFEST_ASSET`; `isGithubAssetUrl`,
+  `githubAssetSha256`, `parseGithubRelease`, `selectGithubUpdate`, `manifestFromGithubRelease`.
+  Drafts, prereleases and non-version tags are skipped. The newest newer release must carry
+  `Install-Satrine-<version>.exe` (or `Install Satrine.exe`) on a Satrine GitHub release URL;
+  download addresses on other hosts, plain HTTP, sizes over 700 MB, and files with no digest
+  and no signed list are refused. `DEFAULT_UPDATE_FEED_URL` is removed.
+- **`main.js`:** `fetchGithubManifest()` reads the releases list with the GitHub API headers,
+  gives plain messages for 403/429 (rate limit), 404 and other codes, and for each release uses
+  the signed `update-manifest.json` asset when present (its Ed25519 signature, version, download
+  address, size and fingerprint must match the GitHub release) or the GitHub SHA-256 digest.
+  Downloads in GitHub mode must be Satrine GitHub release files. `checkAndInstallUpdate()`
+  (IPC `update:checkAndInstall`) checks, downloads, checks size and SHA-256, then starts the
+  installer. A custom `SATRINE_UPDATE_FEED` keeps the separate check, download and install
+  steps for the old signed-feed tests. `SATRINE_UPDATE_GITHUB_API` replaces the releases
+  address for local tests only.
+- **`app/renderer.js` / `preload.js`:** the Settings Check for updates button calls
+  `updateCheckAndInstall`; Settings texts now name the GitHub releases; the update bar's
+  Update Satrine button is unchanged (download, check, install).
+- **`scripts/publish-update.mjs`:** defaults to `breakdown6509/satrine-browser`, refuses an
+  existing release tag unless `--force`, uploads `Install-Satrine-<version>.exe` and the signed
+  `update-manifest.json` as release assets, and checks both uploaded files.
+- **Checks:**
+  - `npm run test:unit`: 140 of 140 (new test: GitHub release selection, signed manifest asset,
+    name fallback, wrong host/HTTP/oversize/no-digest/no-installer refusals, digest parsing,
+    wiring).
+  - `npm run test:update`: 26 of 26, exit 0, development app against a local mock GitHub API.
+    Startup check finds release 9.9.8 and shows the bar; Check for updates in Settings
+    downloads and verifies the installer from one click, then the install step reports the
+    development limit; a signed manifest asset is fetched and checked; a wrong fingerprint, a
+    bad signature, a missing digest/signed list and a 403 answer are refused with plain
+    messages; an older release reports up to date and hides the bar.
+  - Real GitHub check (development app, no test overrides): `{"status":"uptodate",
+    "latestVersion":"1.6.0","source":"github","configured":true,"error":"","checkedAt":true}`
+    (GitHub's newest release is v1.5.1; the development app is 1.6.0).
+  - `npm run test:phase1` after this change: 22 of 22 pass (no regression in the browser UI).
+  - `test/update-github-e2e.mjs` runs on the development app only: it uses a fake installer, so a
+    packaged exe is refused on purpose. All update network calls share one 15 second limit
+    (`withUpdateTimeout`).
+- **Not checked:** a full install and restart from a real published 1.6.0+ GitHub release (no
+  newer release exists yet; the install step cannot run from the development app), and
+  `publish:update` against GitHub (it would publish a release; not run now). The installed
+  1.5.1 copy still checks the old feed address, so it needs one manual install of 1.6.0.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

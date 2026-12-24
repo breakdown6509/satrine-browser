@@ -3037,10 +3037,11 @@
       message = 'This build of Satrine has no update source configured, so updates cannot be checked here. All other features work as usual.';
       tone = 'muted';
     } else if (status === 'idle') {
-      message = 'Satrine checks the signed update list automatically when Check for updates automatically is on. You can also check for updates now.';
+      const fromGithub = u.source !== 'feed';
+      message = `Satrine checks ${fromGithub ? 'the GitHub releases of Satrine Browser' : 'the signed update list'} automatically when Check for updates automatically is on. Check for updates now asks ${fromGithub ? 'GitHub' : 'the update list'}, then downloads and installs a newer release.`;
       tone = 'muted';
     } else if (status === 'checking') {
-      message = 'Checking for updates and checking the signature of the update list...';
+      message = `Checking ${u.source === 'feed' ? 'the signed update list' : 'GitHub releases'} for a newer version of Satrine...`;
     } else if (status === 'uptodate') {
       message = `Satrine ${current} is the newest version.`;
       tone = 'ok';
@@ -3087,7 +3088,7 @@
         <div class="setting-control"><span class="pill-static" id="update-current">Satrine ${esc(current)}</span></div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><span class="name">Available version</span><span class="help">The newest version in the signed update feed. It appears only after Satrine checks the signature of the feed.</span></div>
+        <div class="setting-label"><span class="name">Available version</span><span class="help">The newest version published on the GitHub releases of Satrine Browser. It appears only after Satrine checks the release and its fingerprint.</span></div>
         <div class="setting-control"><span class="pill-static ${u.latestVersion ? '' : 'gray'}" id="update-latest">${esc(u.latestVersion || 'Not checked yet')}</span></div>
       </div>
       <div class="setting-row update-row" id="update-row">
@@ -3100,7 +3101,7 @@
         <div class="setting-control button-row" id="update-actions">${buttons}</div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><span class="name">How updates are protected</span><span class="help">Satrine accepts an update list only when its signature from the Satrine update key is valid. The signed data covers the version number, download address, size, release notes, publish date and the installer's SHA-256 fingerprint. The downloaded installer must match the signed size and fingerprint before Install update appears, and the fingerprint is checked again from disk right before the Satrine Setup window opens. Unsigned or changed updates are refused. Only the newest downloaded installer is kept, in the updates folder inside the Satrine data folder. When Check for updates automatically is on, Satrine checks the signed feed a few seconds after it starts and every 6 hours; a newer version shows the update bar at the top of the window with the Update Satrine button, and nothing is downloaded or installed until you click Update Satrine or a button here. Install update works for installed copies of Satrine; portable and single-file builds must be replaced with the new version by hand. To go back to an earlier version, run that version's Install Satrine.exe again; your settings, bookmarks, history and saved passwords stay.</span></div>
+        <div class="setting-label"><span class="name">How updates are protected</span><span class="help">Satrine reads the public GitHub releases of breakdown6509/satrine-browser. A release must carry Install-Satrine-&lt;version&gt;.exe with a SHA-256 fingerprint from GitHub. When the release also carries the signed update-manifest.json file, Satrine checks its signature from the Satrine update key first, and the signed version, download address, size and release notes must match the GitHub release. The downloaded installer must match the size and SHA-256 fingerprint before the installer starts, and the fingerprint is checked again from disk right before the Satrine Setup window opens. A changed signed list is refused. Only the newest downloaded installer is kept, in the updates folder inside the Satrine data folder. When Check for updates automatically is on, Satrine checks GitHub a few seconds after it starts and every 6 hours; a newer version shows the update bar at the top of the window with the Update Satrine button, and nothing is installed until you click Update Satrine. Check for updates in Settings downloads and starts the installer at once when a newer GitHub release is ready. Install update works for installed copies of Satrine; portable and single-file builds must be replaced with the new version by hand. To go back to an earlier version, run that version's Install Satrine.exe again; your settings, bookmarks, history and saved passwords stay.</span></div>
         <div class="setting-control"></div>
       </div>`;
   }
@@ -3167,12 +3168,14 @@
     refreshUpdateSection();
     try {
       if (action === 'update-check') {
-        const res = await api.updateCheck();
+        const res = api.updateCheckAndInstall ? await api.updateCheckAndInstall() : await api.updateCheck();
         if (!res || !res.ok) {
           if (res && res.unconfigured) showToast('No update source is set for this build of Satrine.', 'info');
           else showToast((res && res.error) || 'Satrine could not check for updates.', 'warning');
         } else if (res.status === 'uptodate') showToast('Satrine is up to date.', 'success');
         else if (res.status === 'available') showToast(`Satrine ${res.version} is ready to download.`, 'success');
+        else if (res.status === 'downloaded') showToast(UPDATE_TOAST_PORTABLE, 'success');
+        else if (res.status === 'installing') showToast('Satrine will close and open Satrine Setup. Follow its steps to finish.', 'success');
       } else if (action === 'update-download') {
         const res = await api.updateDownload();
         if (res && res.ok) {
@@ -3668,7 +3671,7 @@
         <div class="settings-section" data-cat="updates" id="settings-section-updates">
           <div class="section-title">Updates</div>
           <div class="settings-card">
-            ${toggleRow('autoUpdateCheck', 'Check for updates automatically', 'Satrine checks the signed update list when it starts and every 6 hours. When a newer version is ready, a bar at the top of the window shows Update Satrine.', s.autoUpdateCheck !== false)}
+            ${toggleRow('autoUpdateCheck', 'Check for updates automatically', 'Satrine checks the GitHub releases of Satrine Browser when it starts and every 6 hours. When a newer version is ready, a bar at the top of the window shows Update Satrine.', s.autoUpdateCheck !== false)}
           </div>
           <div class="settings-card" id="update-section-body" style="margin-top:10px">${updateSectionInner()}</div>
         </div>

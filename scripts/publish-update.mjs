@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// Publish a signed Satrine update: upload the new installer to a GitHub release and commit the
-// signed update-manifest.json to the public update feed repository.
+// Publish a signed Satrine update to GitHub releases. Uploads the installer and the signed
+// update-manifest.json to a release of the Satrine Browser repository. Installed copies of
+// Satrine check the GitHub releases of breakdown6509/satrine-browser.
 //
 // Usage:
 //   npm run publish:update -- --notes "What is new in this version."
-//   node scripts/publish-update.mjs --file "dist/Install Satrine.exe" --version 1.1.0 ^
-//     --notes "What is new." [--repo breakdown6509/satrine-updates] [--tag v1.1.0] [--force]
+//   node scripts/publish-update.mjs --file "dist/Install Satrine.exe" --version 1.6.0 ^
+//     --notes "What is new." [--repo breakdown6509/satrine-browser] [--tag v1.6.0] [--force]
 //
 // Guards: --version must equal the version in package.json (the installer is built from that
-// version). The script refuses to publish a version that the public feed already offers, or a
-// version older than that; use --force only to publish the same version again after a rebuild.
+// version). The script refuses to publish a version whose GitHub release already exists;
+// use --force only to replace the files of the same release after a rebuild.
 //
 // Token: set GITHUB_TOKEN (a GitHub token with repo access). When GITHUB_TOKEN is not set, the
 // script asks Git Credential Manager (git credential fill for github.com), so the same computer
@@ -18,14 +19,16 @@
 // What it does:
 //  1. Signs a manifest (version, installer URL, size, SHA-256, notes, publish date) with the
 //     Satrine update private key (keys/satrine-update-private.pem).
-//  2. Creates the GitHub release for the tag (default v<version>), or reuses it.
-//  3. Uploads the installer as the release asset Install-Satrine-<version>.exe.
-//  4. Commits update-manifest.json (the feed) to the default branch of the feed repository.
-//  5. Checks the raw feed address (signature and version) and the installer download address.
+//  2. Creates the GitHub release for the tag (default v<version>), or reuses it with --force.
+//  3. Uploads the installer as Install-Satrine-<version>.exe and the manifest as
+//     update-manifest.json (replacing old assets of the same names).
+//  4. Checks the uploaded files: the manifest verifies with the embedded Satrine update key,
+//     its version, size and SHA-256 match the release asset, and the installer download
+//     address answers with the right size.
 //
-// Installed copies of Satrine read the raw feed a few seconds after they start and then every
-// 6 hours. When the signed version is newer than the installed one, they show the update bar
-// with the Update Satrine button.
+// Installed copies of Satrine read the releases list a few seconds after they start and then
+// every 6 hours. When a newer release is ready they show the update bar with the Update Satrine
+// button. Check for updates in Settings downloads and starts the installer at once.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +37,9 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { signUpdateManifest, verifyUpdateManifest, sha256File, isValidVersion, isHttpsUrl, compareVersions } = require('../lib/updater.js');
+const {
+  signUpdateManifest, verifyUpdateManifest, sha256File, isValidVersion, isHttpsUrl, GITHUB_UPDATE_REPO,
+} = require('../lib/updater.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
@@ -77,11 +82,12 @@ function gitCredentialToken() {
 const args = parseArgs(process.argv.slice(2));
 const file = path.resolve(ROOT, typeof args.file === 'string' ? args.file : 'dist/Install Satrine.exe');
 const version = String(typeof args.version === 'string' ? args.version : pkg.version).trim();
-const repo = String(typeof args.repo === 'string' ? args.repo : 'breakdown6509/satrine-updates').trim();
+const repo = String(typeof args.repo === 'string' ? args.repo : GITHUB_UPDATE_REPO).trim();
 const tag = String(typeof args.tag === 'string' ? args.tag : `v${version}`).trim();
 const notes = (typeof args.notes === 'string' ? args.notes : '').trim().slice(0, 2000);
 const keyPath = path.resolve(ROOT, typeof args.key === 'string' ? args.key : 'keys/satrine-update-private.pem');
 const outPath = path.resolve(ROOT, typeof args.out === 'string' ? args.out : 'dist/update-manifest.json');
+const manifestAssetName = 'update-manifest.json';
 
 if (!fs.existsSync(file)) fail(`installer not found: ${file}. Run "npm run dist" first.`);
 if (!isValidVersion(version)) fail(`invalid --version: ${version}`);
@@ -121,6 +127,7 @@ function apiError(what, res) {
 
 const assetName = `Install-Satrine-${version}.exe`;
 const downloadUrl = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${assetName}`;
+const manifestUrl = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${manifestAssetName}`;
 if (!isHttpsUrl(downloadUrl)) fail('the download address is not HTTPS');
 
 // 1. Sign the manifest first, so nothing is uploaded unless the manifest is valid.
@@ -141,32 +148,20 @@ fs.writeFileSync(outPath, manifestText, 'utf8');
 console.log(`[publish-update] Signed manifest for Satrine ${version} (${manifest.size.toLocaleString('en-US')} bytes, SHA-256 ${manifest.sha256})`);
 console.log(`[publish-update] Local manifest: ${path.relative(ROOT, outPath)}`);
 
-// 2. Repository information (default branch and the raw feed address).
+// 2. Repository information.
 const repoRes = await api('GET', `/repos/${owner}/${repoName}`);
-if (!repoRes.ok) fail(apiError('reading the feed repository', repoRes));
+if (!repoRes.ok) fail(apiError('reading the repository', repoRes));
 const branch = (repoRes.data && repoRes.data.default_branch) || 'main';
-const rawUrl = `https://raw.githubusercontent.com/${repo}/${branch}/update-manifest.json`;
-console.log(`[publish-update] Feed address: ${rawUrl}`);
-
-// The published feed must move forward, so installed copies always see a newer version.
-if (!args.force) {
-  try {
-    const feedRes = await fetch(`${rawUrl}?t=${Date.now()}`, { cache: 'no-store' });
-    if (feedRes.ok) {
-      const published = verifyUpdateManifest(await feedRes.text());
-      if (published.ok && compareVersions(version, published.manifest.version) <= 0) {
-        fail(`the public feed already offers Satrine ${published.manifest.version}. Raise the version in package.json and rebuild, or pass --force to publish ${version} again.`);
-      }
-    }
-  } catch (_) { /* a missing or unreachable feed is fine for the first publish */ }
-}
 
 // 3. Release for this version.
 let release = null;
 const existing = await api('GET', `/repos/${owner}/${repoName}/releases/tags/${encodeURIComponent(tag)}`);
 if (existing.ok && existing.data && existing.data.id) {
+  if (!args.force) {
+    fail(`GitHub release ${tag} already exists in ${repo}. Raise the version in package.json and rebuild, or pass --force to replace its files.`);
+  }
   release = existing.data;
-  console.log(`[publish-update] Using the existing release ${tag} (id ${release.id})`);
+  console.log(`[publish-update] Replacing the files of the existing release ${tag} (id ${release.id})`);
 } else if (existing.status === 404) {
   const created = await api('POST', `/repos/${owner}/${repoName}/releases`, {
     json: {
@@ -185,72 +180,71 @@ if (existing.ok && existing.data && existing.data.id) {
 } else {
   fail(apiError('reading the release', existing));
 }
+if (release.prerelease) fail(`GitHub release ${tag} is a prerelease. Satrine updates only read full releases.`);
 
-// Replace an existing asset with the same name (GitHub assets cannot be overwritten in place).
-const oldAsset = (release.assets || []).find((asset) => asset.name === assetName);
-if (oldAsset) {
-  const removed = await api('DELETE', `/repos/${owner}/${repoName}/releases/assets/${oldAsset.id}`);
-  if (!removed.ok && removed.status !== 404) fail(apiError('removing the old release asset', removed));
-  console.log(`[publish-update] Removed the old ${assetName} asset (id ${oldAsset.id})`);
+// Replace existing assets with the same names (GitHub assets cannot be overwritten in place).
+async function replaceAsset(name, bytes, type) {
+  const oldAsset = ((release.assets || []).find((asset) => asset.name === name)) || null;
+  if (oldAsset) {
+    const removed = await api('DELETE', `/repos/${owner}/${repoName}/releases/assets/${oldAsset.id}`);
+    if (!removed.ok && removed.status !== 404) fail(apiError(`removing the old ${name} asset`, removed));
+    console.log(`[publish-update] Removed the old ${name} asset (id ${oldAsset.id})`);
+  }
+  const upload = await api('POST', `https://uploads.github.com/repos/${owner}/${repoName}/releases/${release.id}/assets?name=${encodeURIComponent(name)}`, {
+    body: bytes,
+    contentType: type,
+  });
+  if (!upload.ok) fail(apiError(`uploading the ${name} asset`, upload));
+  if (!upload.data || upload.data.size !== bytes.length) {
+    fail(`the uploaded ${name} size does not match (${upload.data ? upload.data.size : '?'} vs ${bytes.length})`);
+  }
+  return upload.data;
 }
 
-// 4. Upload the installer (GitHub release assets allow files up to 2 GB).
+// 4. Upload the installer and the signed manifest (GitHub release assets allow files up to 2 GB).
 const installerBytes = fs.readFileSync(file);
 console.log(`[publish-update] Uploading ${assetName} (${(installerBytes.length / (1024 * 1024)).toFixed(1)} MB) to release ${tag}...`);
-const upload = await api('POST', `https://uploads.github.com/repos/${owner}/${repoName}/releases/${release.id}/assets?name=${encodeURIComponent(assetName)}`, {
-  body: installerBytes,
-  contentType: 'application/octet-stream',
-});
-if (!upload.ok) fail(apiError('uploading the installer asset', upload));
-const asset = upload.data;
-if (!asset || asset.size !== manifest.size) {
-  fail(`the uploaded asset size does not match the installer (${asset ? asset.size : '?'} vs ${manifest.size})`);
-}
-console.log(`[publish-update] Uploaded asset: ${asset.browser_download_url || downloadUrl}`);
+const installerAsset = await replaceAsset(assetName, installerBytes, 'application/octet-stream');
+console.log(`[publish-update] Uploaded installer: ${installerAsset.browser_download_url || downloadUrl}`);
+console.log(`[publish-update] Uploading ${manifestAssetName}...`);
+const manifestAsset = await replaceAsset(manifestAssetName, Buffer.from(manifestText, 'utf8'), 'application/json');
+console.log(`[publish-update] Uploaded manifest: ${manifestAsset.browser_download_url || manifestUrl}`);
 
-// 5. Commit update-manifest.json to the default branch of the feed repository.
-const existingFile = await api('GET', `/repos/${owner}/${repoName}/contents/update-manifest.json?ref=${encodeURIComponent(branch)}`);
-const currentSha = existingFile.ok && existingFile.data && existingFile.data.sha ? existingFile.data.sha : '';
-const committed = await api('PUT', `/repos/${owner}/${repoName}/contents/update-manifest.json`, {
-  json: {
-    message: `Satrine ${version} update manifest`,
-    content: Buffer.from(manifestText, 'utf8').toString('base64'),
-    branch,
-    ...(currentSha ? { sha: currentSha } : {}),
-  },
-});
-if (!committed.ok) fail(apiError('committing the update manifest', committed));
-console.log(`[publish-update] Committed update-manifest.json to ${repo}@${branch}`);
-
-// 6. Verify the public feed and the installer download address.
-let feedOk = false;
-let feedText = '';
+// 5. Verify the uploaded manifest and installer download address.
+let manifestOk = false;
 for (let attempt = 1; attempt <= 10; attempt += 1) {
   try {
-    const res = await fetch(`${rawUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${manifestUrl}?t=${Date.now()}`, { cache: 'no-store' });
     if (res.ok) {
-      feedText = await res.text();
-      if (feedText.trim() === manifestText.trim()) { feedOk = true; break; }
+      const text = await res.text();
+      const feedCheck = verifyUpdateManifest(text);
+      if (feedCheck.ok && feedCheck.manifest.version === version && feedCheck.manifest.sha256 === manifest.sha256 && feedCheck.manifest.url === downloadUrl) {
+        manifestOk = true;
+        break;
+      }
     }
   } catch (_) { /* retry */ }
   if (attempt < 10) await sleep(6000);
 }
-if (!feedOk) fail(`the raw feed did not return the new manifest yet: ${rawUrl}. Check it again in a few minutes.`);
-const feedCheck = verifyUpdateManifest(feedText);
-if (!feedCheck.ok || feedCheck.manifest.version !== version || feedCheck.manifest.sha256 !== manifest.sha256) {
-  fail(`the public feed manifest did not verify: ${feedCheck.error || 'different version or fingerprint'}`);
-}
-console.log(`[publish-update] Verified the public feed: signed by the Satrine key, version ${feedCheck.manifest.version}`);
+if (!manifestOk) fail(`the uploaded manifest did not verify yet: ${manifestUrl}. Check the release again in a few minutes.`);
+console.log(`[publish-update] Verified the uploaded manifest: signed by the Satrine key, version ${version}`);
 
-const head = await fetch(downloadUrl, { method: 'HEAD', redirect: 'follow' });
-const length = Number(head.headers.get('content-length') || 0);
-if (!head.ok) fail(`the installer download address answered HTTP ${head.status}: ${downloadUrl}`);
-if (length && length !== manifest.size) fail(`the installer download size (${length}) does not match the manifest (${manifest.size})`);
-console.log(`[publish-update] Verified the installer download address: HTTP ${head.status}, ${length ? `${length.toLocaleString('en-US')} bytes` : 'size not reported by HEAD'}`);
+let installerOk = false;
+let installerLength = 0;
+for (let attempt = 1; attempt <= 10; attempt += 1) {
+  try {
+    const head = await fetch(downloadUrl, { method: 'HEAD', redirect: 'follow' });
+    installerLength = Number(head.headers.get('content-length') || 0);
+    if (head.ok && (!installerLength || installerLength === manifest.size)) { installerOk = true; break; }
+  } catch (_) { /* retry */ }
+  if (attempt < 10) await sleep(6000);
+}
+if (!installerOk) fail(`the installer download address is not ready or has the wrong size: ${downloadUrl}`);
+console.log(`[publish-update] Verified the installer download address: ${installerLength ? `${installerLength.toLocaleString('en-US')} bytes` : 'size not reported by HEAD'}`);
 
 console.log('');
 console.log(`Published Satrine ${version}.`);
 console.log(`  Release page:    ${release.html_url}`);
 console.log(`  Installer:       ${downloadUrl}`);
-console.log(`  Update feed:     ${rawUrl}`);
-console.log('Installed copies of Satrine check this feed at startup and every 6 hours, then show the Update Satrine bar.');
+console.log(`  Signed manifest: ${manifestUrl}`);
+console.log('Installed copies of Satrine check the GitHub releases a few seconds after start and every 6 hours, then show the Update Satrine bar.');

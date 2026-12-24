@@ -1388,3 +1388,17 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Checks:** missing values give a clear error; the full signed build was tried with a
   self-signed test certificate. A public certificate was not available, so `Valid` status was not
   seen.
+
+## 39. Updates from GitHub releases (December 24, 2026)
+
+- **Request:** Settings update check failed with 403/404 (old feed repo is empty). Make Satrine
+  check the Satrine Browser GitHub releases for updates and install a new release automatically
+  from GitHub.
+- **Implementation:** `lib/updater.js` GitHub release parsing and selection;
+  `main.js` GitHub releases fetch, signed manifest asset check, digest fallback, 403/429
+  messages, `checkAndInstallUpdate`; `preload.js` and `app/renderer.js` Settings check-and-install
+  and new texts; `scripts/publish-update.mjs` uploads installer and signed manifest to the
+  GitHub release; unit test, `test/update-github-e2e.mjs` (`npm run test:update`), docs.
+- **Checks:** unit 140 of 140; GitHub update E2E 26 of 26; live GitHub check in the dev app
+  returned up to date with source github.
+- **Not checked:** full install from a real newer GitHub release; `publish:update` live run.

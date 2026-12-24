@@ -9,9 +9,9 @@
 //     --notes "What is new in this version." [--key keys/satrine-update-private.pem]
 //     [--out update-manifest.json]
 //
-// Upload the manifest JSON to the HTTPS address in SATRINE_UPDATE_FEED and the
-// installer to the HTTPS address given with --url. The manifest is signed with
-// the private key that matches UPDATE_PUBLIC_KEY_PEM in lib/updater.js.
+// Upload the installer and the manifest JSON (as update-manifest.json) to a GitHub release of
+// breakdown6509/satrine-browser; `npm run publish:update` does that for you. The manifest is
+// signed with the private key that matches UPDATE_PUBLIC_KEY_PEM in lib/updater.js.
 
 const fs = require('fs');
 const path = require('path');
@@ -65,4 +65,4 @@ console.log(`Wrote ${outPath}`);
 console.log(`  version ${manifest.version}`);
 console.log(`  size    ${manifest.size} bytes`);
 console.log(`  sha256  ${manifest.sha256}`);
-console.log('Upload the manifest and the installer to HTTPS addresses, then set SATRINE_UPDATE_FEED to the manifest address.');
+console.log('Upload the installer and update-manifest.json to a GitHub release of breakdown6509/satrine-browser (or run npm run publish:update).');

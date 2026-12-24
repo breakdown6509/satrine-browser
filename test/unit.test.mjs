@@ -16,7 +16,9 @@ const {
 } = require('../lib/url-utils.js');
 const { chromeBrandList, chromeHintHeaders, serializeBrandList } = require('../lib/user-agent.js');
 const {
-  UPDATE_PUBLIC_KEY_PEM, DEFAULT_UPDATE_FEED_URL, canonicalUpdatePayload, isHttpsUrl, isValidVersion, compareVersions,
+  UPDATE_PUBLIC_KEY_PEM, GITHUB_UPDATE_REPO, GITHUB_RELEASES_URL, GITHUB_RELEASE_DOWNLOAD_PREFIX, GITHUB_MANIFEST_ASSET,
+  isGithubAssetUrl, githubAssetSha256, parseGithubRelease, selectGithubUpdate, manifestFromGithubRelease,
+  canonicalUpdatePayload, isHttpsUrl, isValidVersion, compareVersions,
   signUpdateManifest, verifyUpdateManifest, sha256File,
 } = require('../lib/updater.js');
 const { PasswordStore, normalizeHost, hostMatches } = require('../lib/passwords.js');
@@ -2499,8 +2501,11 @@ test('companion: Companion stores and warm theme are wired into the app', () => 
 
 test('update manifests need a valid Satrine signature, HTTPS address, size and SHA-256 fingerprint', () => {
   assert.equal(crypto.createPublicKey(UPDATE_PUBLIC_KEY_PEM).asymmetricKeyType, 'ed25519', 'the embedded update key is an Ed25519 public key');
-  assert.equal(isHttpsUrl(DEFAULT_UPDATE_FEED_URL), true, 'the public update feed is an HTTPS address');
-  assert.match(DEFAULT_UPDATE_FEED_URL, /^https:\/\/raw\.githubusercontent\.com\/breakdown6509\/satrine-updates\/main\/update-manifest\.json$/, 'the public update feed points at the signed manifest in the satrine-updates repository');
+  assert.equal(GITHUB_UPDATE_REPO, 'breakdown6509/satrine-browser', 'the default update source is the Satrine Browser GitHub repository');
+  assert.equal(GITHUB_RELEASES_URL, 'https://api.github.com/repos/breakdown6509/satrine-browser/releases?per_page=30');
+  assert.equal(isHttpsUrl(GITHUB_RELEASES_URL), true, 'the public update source is an HTTPS address');
+  assert.equal(GITHUB_RELEASE_DOWNLOAD_PREFIX, 'https://github.com/breakdown6509/satrine-browser/releases/download/');
+  assert.equal(GITHUB_MANIFEST_ASSET, 'update-manifest.json');
   assert.equal(canonicalUpdatePayload({ version: '1.0.0', url: 'https://example.com/a.exe', sha256: 'A'.repeat(64), size: 3, notes: ' Notes ', publishedAt: '2026-12-21T00:00:00.000Z' }).toString('utf8'), `satrine-update-v1\n1.0.0\nhttps://example.com/a.exe\n${'a'.repeat(64)}\n3\nNotes\n2026-12-21T00:00:00.000Z`, 'the signed payload has a fixed field order and covers notes and date');
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' });
@@ -2567,6 +2572,103 @@ test('update manifests need a valid Satrine signature, HTTPS address, size and S
   }
 });
 
+test('GitHub releases update source: picks the newest newer release and checks its installer', () => {
+  const sha = 'a'.repeat(64);
+  const sha2 = 'b'.repeat(64);
+  const asset = (name, extra = {}) => ({ name, size: 1234, digest: `sha256:${sha}`, browser_download_url: `https://github.com/breakdown6509/satrine-browser/releases/download/v1.7.0/${name}`, ...extra });
+  const release = (tag, extra = {}) => ({ tag_name: tag, draft: false, prerelease: false, body: ` Notes for ${tag} \r\n`, published_at: '2026-12-24T00:00:00Z', assets: [asset(`Install-Satrine-${tag.replace(/^v/, '')}.exe`)], ...extra });
+  // Up to date: no release is newer than the installed version.
+  assert.deepEqual(selectGithubUpdate([release('v1.6.0'), release('v1.5.1')], '1.6.0'), { ok: true, candidate: null });
+  assert.equal(selectGithubUpdate([], '1.6.0').candidate, null);
+  // The newest newer full release is picked; drafts, prereleases and non-version tags are skipped.
+  const picked = selectGithubUpdate([release('v1.5.1'), release('v1.7.0'), release('v1.6.0', { draft: true })], '1.6.0');
+  assert.equal(picked.ok, true, picked.error);
+  assert.equal(picked.candidate.version, '1.7.0');
+  assert.equal(picked.candidate.installer.sha256, sha);
+  assert.equal(picked.candidate.installer.size, 1234);
+  assert.equal(picked.candidate.notes, 'Notes for v1.7.0');
+  assert.deepEqual(manifestFromGithubRelease(picked.candidate), {
+    version: '1.7.0',
+    url: 'https://github.com/breakdown6509/satrine-browser/releases/download/v1.7.0/Install-Satrine-1.7.0.exe',
+    sha256: sha,
+    size: 1234,
+    notes: 'Notes for v1.7.0',
+    publishedAt: '2026-12-24T00:00:00Z',
+  });
+  assert.equal(selectGithubUpdate([release('v1.5.0'), release('v9.0.0', { prerelease: true }), release('nightly')], '1.6.0').candidate, null);
+  // A release can carry the signed update-manifest.json asset; then no digest is needed.
+  const withManifest = release('v1.8.0');
+  withManifest.assets[0].digest = null;
+  withManifest.assets.push(asset('update-manifest.json', { size: 400, digest: null }));
+  const p2 = selectGithubUpdate([withManifest], '1.6.0');
+  assert.equal(p2.ok, true, p2.error);
+  assert.equal(p2.candidate.manifestUrl, 'https://github.com/breakdown6509/satrine-browser/releases/download/v1.7.0/update-manifest.json');
+  assert.equal(p2.candidate.installer.sha256, '');
+  // Install Satrine.exe (without the version in the name) is also accepted.
+  const spaced = release('v1.7.0');
+  spaced.assets = [asset('Install Satrine.exe')];
+  assert.equal(selectGithubUpdate([spaced], '1.6.0').candidate.installer.name, 'Install Satrine.exe');
+  // No digest and no signed list: a clear error, not offered.
+  const noDigest = release('v1.9.0');
+  noDigest.assets[0].digest = null;
+  const bad = selectGithubUpdate([noDigest], '1.6.0');
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /SHA-256 fingerprint or signed update list/);
+  // No installer file in the newest release: a clear error.
+  const noInstaller = release('v1.9.0');
+  noInstaller.assets = [];
+  assert.match(selectGithubUpdate([noInstaller], '1.6.0').error, /no installer file/);
+  // Download addresses outside the Satrine GitHub releases, plain HTTP, or too large are refused.
+  const wrongHost = release('v1.9.0');
+  wrongHost.assets[0].browser_download_url = 'https://evil.example.com/Install-Satrine-1.9.0.exe';
+  assert.equal(selectGithubUpdate([wrongHost], '1.6.0').ok, false);
+  const otherRepo = release('v1.9.0');
+  otherRepo.assets[0].browser_download_url = 'https://github.com/someone/other/releases/download/v1.9.0/Install-Satrine-1.9.0.exe';
+  assert.equal(selectGithubUpdate([otherRepo], '1.6.0').ok, false);
+  const httpHost = release('v1.9.0');
+  httpHost.assets[0].browser_download_url = 'http://github.com/breakdown6509/satrine-browser/releases/download/v1.9.0/Install-Satrine-1.9.0.exe';
+  assert.equal(selectGithubUpdate([httpHost], '1.6.0').ok, false);
+  const huge = release('v1.9.0');
+  huge.assets[0].size = 5 * 1024 * 1024 * 1024;
+  assert.equal(selectGithubUpdate([huge], '1.6.0').ok, false);
+  const local = release('v1.9.0');
+  local.assets[0].browser_download_url = 'http://127.0.0.1:8080/Install-Satrine-1.9.0.exe';
+  assert.equal(selectGithubUpdate([local], '1.6.0').ok, false, 'loopback HTTP is refused for normal builds');
+  assert.equal(selectGithubUpdate([local], '1.6.0', { allowLocalHttp: true }).ok, true, 'a local test API may point at loopback HTTP');
+  // Bad answers from GitHub are refused.
+  assert.equal(selectGithubUpdate(null, '1.6.0').ok, false);
+  assert.equal(selectGithubUpdate({ message: 'rate limit' }, '1.6.0').ok, false);
+  // Digest parsing and asset address checks.
+  assert.equal(githubAssetSha256({ digest: `sha256:${sha.toUpperCase()}` }), sha);
+  assert.equal(githubAssetSha256({ digest: `sha512:${sha2}` }), '');
+  assert.equal(githubAssetSha256({ digest: null }), '');
+  assert.equal(githubAssetSha256(null), '');
+  assert.equal(isGithubAssetUrl(`https://github.com/breakdown6509/satrine-browser/releases/download/v1.7.0/${encodeURIComponent('Install Satrine.exe')}`), true);
+  assert.equal(isGithubAssetUrl('https://github.com/breakdown6509/satrine-browser/releases/download/../../x'), false);
+  assert.equal(isGithubAssetUrl('https://github.com/breakdown6509/other/releases/download/v1.0.0/a.exe'), false);
+  assert.equal(isGithubAssetUrl('http://github.com/breakdown6509/satrine-browser/releases/download/v1.0.0/a.exe'), false);
+  assert.equal(isGithubAssetUrl('https://objects.githubusercontent.com/x.exe'), false);
+  assert.equal(isGithubAssetUrl('javascript:alert(1)'), false);
+  // Wiring: Settings checks GitHub, downloads and installs at once; the signed feed override stays check-only.
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const main = fs.readFileSync(path.join(appRoot, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const renderer = fs.readFileSync(path.join(appRoot, 'app', 'renderer.js'), 'utf8').replace(/\r\n/g, '\n');
+  const preload = fs.readFileSync(path.join(appRoot, 'preload.js'), 'utf8');
+  assert.ok(main.includes("const UPDATE_USES_GITHUB = !UPDATE_FEED_URL && Boolean(UPDATE_GITHUB_API_URL);"), 'GitHub is the default update source');
+  assert.ok(main.includes('function fetchGithubManifest()') && main.includes('selectGithubUpdate(releases, app.getVersion()') && main.includes("headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Satrine-Browser'"), 'main reads the GitHub releases list');
+  assert.ok(main.includes('The signed update list does not match the GitHub installer file') && main.includes('The signed update list fingerprint does not match the GitHub installer file'), 'a signed manifest on the release must match the GitHub installer');
+  assert.ok(main.includes('GitHub refused the update check (code ${res.status})') && main.includes('if (res.status === 403 || res.status === 429)'), 'a GitHub 403 rate-limit answer gets a plain message');
+  assert.ok(main.includes('async function checkAndInstallUpdate()') && main.includes('const downloaded = await downloadUpdate();') && main.includes('const installed = await installUpdate();'), 'Check for updates downloads and starts the installer');
+  assert.ok(main.includes("if (!UPDATE_USES_GITHUB) return checked;"), 'a custom signed feed keeps the separate steps');
+  assert.ok(main.includes("if (UPDATE_USES_GITHUB && !updaterLib.isGithubAssetUrl(manifest.url, { allowLocalHttp }))"), 'GitHub mode only downloads GitHub release files');
+  assert.ok(renderer.includes('api.updateCheckAndInstall ? await api.updateCheckAndInstall() : await api.updateCheck()'), 'the Settings Check for updates button uses the check-and-install action');
+  assert.ok(renderer.includes('GitHub releases of Satrine Browser'), 'Settings says updates come from GitHub releases');
+  assert.ok(preload.includes("updateCheckAndInstall: () => ipcRenderer.invoke('update:checkAndInstall'),"), 'preload exposes the check-and-install action');
+  const pub = fs.readFileSync(path.join(appRoot, 'scripts', 'publish-update.mjs'), 'utf8');
+  assert.ok(pub.includes("const manifestAssetName = 'update-manifest.json';") && pub.includes('replaceAsset(manifestAssetName,') && pub.includes('replaceAsset(assetName,'), 'publish:update uploads the installer and the signed manifest to the GitHub release');
+  assert.ok(!pub.includes('contents/update-manifest.json'), 'publish:update no longer commits to the empty feed repository');
+});
+
 test('settings center has search, categories, an updates panel, crash recovery and date-range history clearing', () => {
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const readRel = (rel) => fs.readFileSync(path.join(appRoot, rel), 'utf8');
@@ -2601,11 +2703,11 @@ test('settings center has search, categories, an updates panel, crash recovery a
   assert.ok(renderer.includes('class="firstrun-brand"') && renderer.includes('class="firstrun-privacy"'), 'first-run shows the Satrine logo and a privacy explanation');
   assert.ok(renderer.includes('data-action="open-bookmarks"') && renderer.includes('data-action="open-downloads"') && renderer.includes('data-action="open-passwords"'), 'settings link to the bookmark, download and password tools');
   const preload = readRel('preload.js');
-  for (const name of ['updateCheck', 'updateDownload', 'updateInstall', 'updateGetState', 'onUpdateState']) {
+  for (const name of ['updateCheck', 'updateCheckAndInstall', 'updateDownload', 'updateInstall', 'updateGetState', 'onUpdateState']) {
     assert.ok(preload.includes(`${name}:`), `preload exposes ${name}`);
   }
   const main = readRel('main.js');
-  for (const channel of ['update:check', 'update:download', 'update:install', 'update:getState']) {
+  for (const channel of ['update:check', 'update:checkAndInstall', 'update:download', 'update:install', 'update:getState']) {
     assert.ok(main.includes(`ipcMain.handle('${channel}'`), `main.js registers ${channel}`);
   }
   assert.ok(main.includes('verifyUpdateManifest('), 'update checks verify the manifest signature');
@@ -2614,7 +2716,7 @@ test('settings center has search, categories, an updates panel, crash recovery a
   assert.ok(main.includes('installSupported: !PORTABLE_ROOT'), 'portable builds are told that in-place install is not available');
   assert.ok(main.includes('open the Satrine Setup window') || main.includes('opens the normal Satrine Setup window'), 'install opens the setup window so progress is visible');
   assert.ok(main.includes("Install-Satrine-.*\\.(exe|part)"), 'older downloaded installers are cleaned up');
-  assert.ok(main.includes('DEFAULT_UPDATE_FEED_URL') && main.includes('function startAutoUpdateChecks(') && main.includes('function runAutoUpdateCheck('), 'main.js runs automatic update checks and uses the public signed feed');
+  assert.ok(main.includes('GITHUB_RELEASES_URL') && main.includes('function fetchGithubManifest(') && main.includes('function startAutoUpdateChecks(') && main.includes('function runAutoUpdateCheck('), 'main.js runs automatic update checks and reads the public GitHub releases');
   assert.ok(main.includes('    startAutoUpdateChecks();'), 'automatic update checks start when the app is ready');
   assert.ok(main.includes("key === 'autoUpdateCheck'"), 'the automatic update check switch is applied');
   assert.ok(main.includes("updateState.status === 'downloaded') return;"), 'an automatic check never drops an update that is already downloaded');
