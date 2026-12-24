@@ -18,6 +18,8 @@
     "standalone": "electron-builder --win portable --x64",
     "predist": "npm run icon",
     "dist": "electron-builder --win nsis",
+    "dist:signed": "node scripts/build-signed.mjs",
+    "verify:signature": "node scripts/build-signed.mjs --verify-only",
     "test:unit": "node --test test/unit.test.mjs test/advanced.test.mjs test/quick-links.test.mjs test/search-engine.test.mjs test/adblock.test.mjs",
     "test:advanced": "node test/advanced-e2e.mjs",
     "test:satine": "node test/satine-e2e.mjs",

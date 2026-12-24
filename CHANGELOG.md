@@ -18,6 +18,9 @@ All versions of Satrine Browser for Windows. The full notes for each version are
 - **New Tor circuit for this site:** the tab menu asks Tor for a fresh circuit (SIGNAL NEWNYM) and
   reloads the site when the Tor shield is connected.
 - Tests: 139 unit tests (2 new for Phase 1) and `npm run test:phase1` (22 checks).
+- **Code signing (build):** `npm run dist:signed` signs the installer with `CSC_LINK` and
+  `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and checks the result; `npm run
+  verify:signature` checks the files only. See `docs/CODE_SIGNING.md`.
 
 ## 1.5.1 — December 24, 2026
 

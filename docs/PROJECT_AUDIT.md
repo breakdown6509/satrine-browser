@@ -1375,3 +1375,16 @@ same computer. It was a normal tab, with Tor and Free VPN off.
   bar and side tab strip; Settings switches.
 - **Checks:** unit 139 of 139; `npm run test:phase1` 22 of 22 in the development app.
 - **Not checked:** a real Tor route change and a real 1-hour sleep wait; no build yet.
+
+## 38. Windows code signing support (December 24, 2026)
+
+- **Request:** prepare the Windows build for code signing with `CSC_LINK` and
+  `CSC_KEY_PASSWORD`, and say how to get and provide a certificate.
+- **Implementation:** `scripts/build-signed.mjs` reads `.signing.env` (or the environment),
+  checks both values, runs `npm run dist` with them, then checks the Authenticode signatures with
+  PowerShell. `dist:signed` and `verify:signature` scripts. `.gitignore` excludes `.signing.env`
+  and certificate files. `docs/CODE_SIGNING.md` gives the certificate routes, current prices and
+  limits, and the ways to set the values.
+- **Checks:** missing values give a clear error; the full signed build was tried with a
+  self-signed test certificate. A public certificate was not available, so `Valid` status was not
+  seen.

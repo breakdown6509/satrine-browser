@@ -10,3 +10,8 @@ keys/
 releases/
 .freebuff/
 update-manifest.json
+# Code signing files: never commit the certificate or its password.
+.signing.env
+*.pfx
+*.p12
+certificates/

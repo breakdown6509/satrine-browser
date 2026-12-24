@@ -26,8 +26,9 @@ Satrine 1.5.1 files (version 1.6.0 is in progress):
   (warm) or about 2 seconds on a cold start.
 - The **standalone exe** unpacks itself on every launch. It needs about 11 to 13 seconds before the
   app starts.
-- The installer is not code-signed. Windows SmartScreen may warn you. Choose **More info → Run
-  anyway** if you trust the file and got it from the links above.
+- The 1.5.1 files above are not code-signed. Windows SmartScreen may warn you. Choose **More info
+  → Run anyway** if you trust the file and got it from the links above. The 1.6.0 build scripts
+  can sign the installer: see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 - Portable mode keeps data in `SatrineData` and downloads in `Downloads` next to the exe. Nothing
   goes to `%APPDATA%`.
 
@@ -38,6 +39,8 @@ npm install    # installs Electron and downloads + checks Tor and the Free VPN e
 npm start      # opens Satrine from source
 npm test       # 137 unit tests + 47 end-to-end + 22 Advanced Mode + 10 Quick Shortcuts tests
 npm run dist       # builds dist/Install Satrine.exe
+npm run dist:signed    # same, with code signing (needs CSC_LINK and CSC_KEY_PASSWORD)
+npm run verify:signature # checks the Authenticode signatures of the built files
 npm run portable   # builds the portable folder and zip in dist/
 npm run standalone # builds the single-file app in dist/
 npm run test:google-signin # Google sign-in bar check on the real GitHub and Google pages
@@ -152,7 +155,9 @@ Right-click a tab for pin, duplicate, group and color options. Right-click a pag
   logs, Tor and VPN data). Portable builds use `SatrineData` next to the exe.
 - **Build output:** `dist/` (installer, portable folder and zip, standalone exe, `win-unpacked`,
   clean zip). Run `npm run pack` for only `dist/win-unpacked`, and `npm run icon` to rebuild the
-  app icon.
+  app icon. **Code signing:** `npm run dist:signed` signs the build with `CSC_LINK` and
+  `CSC_KEY_PASSWORD` (or a local `.signing.env` file) and then checks the signatures. How to get a
+  certificate and where to put it: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 - **Tests:** `npm test` runs 139 unit tests, 47 end-to-end checks, 22 Advanced Mode steps and 10
   Quick Shortcuts steps. `npm run test:google-signin` runs 21 checks of the Google sign-in bar, and `npm run test:phase1`
   runs 22 checks of tab search, vertical tabs and the restore bar.
