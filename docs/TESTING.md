@@ -2789,6 +2789,103 @@ to a database, add synonyms and better ranking, and add an index health panel to
   the GitHub Actions runner (local runs use Node 24.22 and Electron 45 Node 24.24; the Actions run
   for the pushed commit is checked after the push).
 
+## 1av. Release Satrine 1.6.1: bookmarks bar arrow and new Satine search for installed copies (December 24, 2026)
+
+Start of 1.6.0 Phase 2 session 2. The user asked: "Build and publish the next Satrine update so
+installed copies get the new bookmarks bar arrow, and confirm the update check finds it. also
+make sure to update all github information and files to the latest".
+
+- **What is in the update:** the bookmarks bar overflow arrow » (commit `d668401`, section 1at)
+  and the Satine search changes (commit `979cf45`, section 1au). The published 1.6.0 release was
+  built from `26e9ed5` before both, so installed 1.6.0 copies did not have them. The next version
+  is **1.6.1**.
+- **Version bump (commit `d01f306`):** `package.json` and both top-level fields of
+  `package-lock.json` 1.6.0 → 1.6.1; `test/adblock.test.mjs` checks `pkg.version === '1.6.1'`.
+  Unit tests after the bump: 148 of 148, exit 0.
+- **Docs and GitHub files updated in `d01f306`:** `docs/RELEASE_NOTES.md` (new 1.6.1 section),
+  `CHANGELOG.md` (1.6.1 section and 1.6.0 marked released), `README.md` (download table with the
+  four 1.6.1 files, code-signing wording, release-notes link, legacy-feed wording),
+  `docs/index.html` (the GitHub Pages site: hero button, "Download Satrine 1.6.1", four download
+  cards, "What's new in 1.6.1", change log entries 1.6.1 and 1.6.0, Satine feature card,
+  downloads note), `docs/MOCK_RUN_README.txt` (1.6.1, current notes, new installer size and
+  SHA-256, used inside the clean zip).
+- **Build (from `d01f306`, exit 0):** `npm run dist && npm run portable && npm run standalone`
+  (electron-builder 26.18.0, Electron 45.8.2, unsigned: the log shows "no code signing
+  certificate configured, signing is skipped" for every file), then
+  `python scripts/make-clean-zip.py` (two top-level files, CRC test clean, README with CRLF).
+  The packaged `dist/win-unpacked/resources/app.asar` reports version 1.6.1 and holds
+  `lib/bookmark-overflow.js`, `lib/search/health.js`, `storage.js`, `synonyms.js` and `engine.js`.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `dist/Install Satrine.exe` | 140,930,456 | `1a9d1041f650479f5ecae58a9a03b7e9b9a0ab3a6421aa04242e64863a4e4e8b` |
+| `dist/Satrine-Portable-1.6.1-win-x64.zip` | 184,128,364 | `13dc52f425b0b284618e8adde1293635a2477ba9dd6cf925a205b4edd95716d4` |
+| `dist/Satrine-Standalone-1.6.1-win-x64.exe` | 123,437,286 | `7d8eb54d9bc3cbe4586ae0e73465c550e7cb8d60ea114b94419e32165e988be9` |
+| `dist/Satrine-Browser-1.6.1.zip` | 140,922,170 | `c0554d66ace7a58086e2d45366644a2cd39d1882ad14f8dd43d60e4274569763` |
+| `dist/win-unpacked/resources/app.asar` | 63,521,425 | `46f3fe908537e5f55fd8e295761ae14b59d89910dffb812f7a179f7035b9e434` |
+
+- **Published release:** `node scripts/publish-update.mjs --notes-file dist/notes-1.6.1.txt`
+  exited 0 from `d01f306`. It signed the manifest, created GitHub release **v1.6.1** (id
+  495825202, name "Satrine 1.6.1", published 2026-12-24T08:26:08Z), uploaded
+  `Install-Satrine-1.6.1.exe` and `update-manifest.json`, verified the uploaded manifest and the
+  installer address, committed the signed manifest to `breakdown6509/satrine-updates@main` and
+  verified the raw legacy feed. Manifest: version 1.6.1, size 140,930,456, SHA-256 `1a9d1041…`,
+  publishedAt 2026-12-24T08:26:07.261Z, notes 8 lines (from `--notes-file`, so multi-line notes
+  were kept). Then the other three build files were uploaded to the same release with the
+  GitHub release-assets API (HTTP 201 each). The release now holds 5 uploaded assets:
+  `Install-Satrine-1.6.1.exe`, `update-manifest.json`, `Satrine-Portable-1.6.1-win-x64.zip`,
+  `Satrine-Standalone-1.6.1-win-x64.exe` and `Satrine-Browser-1.6.1.zip`; GitHub's sha256
+  digests of the four binaries equal the local SHA-256 values in the table above.
+- **Standalone smoke test:** `npm run test:standalone` passed (exit 0): data folders next to
+  the copied exe, Tor connected on 127.0.0.1:19050, link opened on first launch, default-browser
+  registration pointed to the copied exe, second launch handed its link to the first window, app
+  closed, registry restored and temp folder removed.
+- **Live update checks (no GitHub token, like the installed app; `dist/live-check-161.mjs`
+  exited 0, 31 checks):**
+  - `GET https://api.github.com/repos/breakdown6509/satrine-browser/releases?per_page=30`
+    answers HTTP 200. `selectGithubUpdate(releases, '1.6.0')`, `'1.5.0'` and `'1.5.1'` pick
+    release 1.6.1 with the signed `update-manifest.json` asset; `'1.6.1'` reports up to date.
+  - The installer asset address is
+    `https://github.com/breakdown6509/satrine-browser/releases/download/v1.6.1/Install-Satrine-1.6.1.exe`;
+    its GitHub size and SHA-256 digest match the local installer.
+  - The release manifest asset and the legacy feed
+    `https://raw.githubusercontent.com/breakdown6509/satrine-updates/main/update-manifest.json`
+    both verify with the embedded Satrine key, version 1.6.1, same size and SHA-256; the
+    manifest address is a Satrine GitHub release asset; the release page body equals the signed
+    notes and names the bookmarks bar arrow and Satine search; the latest release is v1.6.1
+    "Satrine 1.6.1".
+  - HEAD requests for all four binaries answer HTTP 200 with the right content length.
+- **Installed 1.6.0 copy check (`dist/live-installed-check.mjs`, exit 0, 6 checks):** the
+  installed `%LOCALAPPDATA%\Programs\Satrine Browser\Satrine Browser.exe` (version 1.6.0) was
+  started with a temporary data folder, Tor and VPN off, `SATRINE_UPDATE_AUTOCHECK_MS=2000`,
+  and no mock API or feed override. Its automatic check reached GitHub and set status
+  `available`, latestVersion `1.6.1`, source `github`; the update bar showed "Satrine 1.6.1 is
+  ready." with Update Satrine and Later, and the notes named the bookmarks bar arrow. The log
+  line was "Automatic update check: Satrine 1.6.1 is ready. The update bar offers Update
+  Satrine." No installer was downloaded by the automatic check (`updates` folder empty). The
+  temporary folder was removed and the app closed.
+- **GitHub information updated:** repository description now names the Satine search engine
+  (local SQLite index, synonyms, Index health panel) and tab tools; homepage stays
+  `https://breakdown6509.github.io/satrine-browser/`; topics set to `browser`, `electron`,
+  `privacy`, `tor`, `vpn`, `adblocker`, `search-engine`, `satine`, `windows`,
+  `password-manager`; GitHub Projects turned off (wiki already off, issues on). The legacy feed
+  repository `breakdown6509/satrine-updates` stays public with its description and the 1.6.1
+  manifest.
+- **GitHub Pages live check:** https://breakdown6509.github.io/satrine-browser/ shows "Download
+  Satrine 1.6.1", "What's new in 1.6.1", "Version 1.6.1", the arrow and Index health panel
+  text, and 1.6.1 download links; the only remaining "1.5.1" text is the historical change log
+  entry. Range requests to all five release files answer HTTP 206.
+- **Regression checks:** `npm run test:unit` 148 of 148; `npm run test:update` 26 of 26 (local
+  mock GitHub API, exit 0); `npm run test:standalone` passed (above).
+- **Not checked:** clicking **Update Satrine** in the installed 1.6.0 copy was not pressed (it
+  would download the 141 MB installer and replace the installed app); the download and install
+  path is covered by `npm run test:update` and the live installer HEAD/size/digest checks. The
+  portable folder and clean zip were not started on a clean PC (portable is the same
+  `win-unpacked` content; the standalone exe passed its smoke test). Code signing is still not
+  configured, so SmartScreen may warn. The `test:installer` default-folder test was not run
+  because it installs over the user's installed copy; that copy stayed at 1.6.0 and shows the
+  update bar instead.
+
 ## 2. End-to-end coverage (47 checks)
 
 The E2E script runs the real browser against a local test server, a local WebTorrent seeder and

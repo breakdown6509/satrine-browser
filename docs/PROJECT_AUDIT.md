@@ -1485,3 +1485,25 @@ same computer. It was a normal tab, with Tor and Free VPN off.
 - **Not checked:** real screen reader output, the light-theme panel colors on screen, a power cut
   during a database write, indexes larger than the 500-page synthetic benchmark, and Node 22 vs
   Node 24 behaviour of `node:sqlite` beyond the GitHub Actions unit run.
+
+## 43. Release Satrine 1.6.1: update for installed copies and latest GitHub information (December 24, 2026)
+
+- **Request:** build and publish the next Satrine update so installed copies get the new
+  bookmarks bar arrow, confirm the update check finds it, and update all GitHub information and
+  files to the latest.
+- **Implementation:** version 1.6.1 in `package.json`, `package-lock.json` and
+  `test/adblock.test.mjs`; updated `docs/RELEASE_NOTES.md`, `CHANGELOG.md`, `README.md`,
+  `docs/index.html` (GitHub Pages download links, What's new, change log 1.6.1 and 1.6.0,
+  feature card, update note), `docs/MOCK_RUN_README.txt` (1.6.1 notes and installer hash);
+  built installer, portable zip, standalone exe and clean zip from commit `d01f306`; published
+  GitHub release v1.6.1 with the four build files and the signed `update-manifest.json`, and
+  updated the public legacy feed `breakdown6509/satrine-updates`; updated the GitHub repository
+  description, homepage, topics and project settings; docs (TESTING 1av).
+- **Checks:** unit 148 of 148; `npm run test:update` 26 of 26; `npm run test:standalone`
+  passed; live no-token checks 31 of 31 (GitHub releases list, signed release manifest, legacy
+  feed, asset sizes/digests/HEAD); installed 1.6.0 copy live check 6 of 6 (status available,
+  version 1.6.1, update bar "Satrine 1.6.1 is ready."); GitHub Pages live page shows 1.6.1;
+  GitHub Actions Unit tests for the pushed commits.
+- **Not checked:** clicking Update Satrine in the installed 1.6.0 copy (would replace the
+  installed app); starting the portable folder and clean zip; code signing; `test:installer`
+  (installs over the user's copy).
